@@ -240,25 +240,35 @@ public static class ScoreMetrics
         // AUC по рангам: доля пар, в которых дефолтник получил больший балл
         double auc = RankAuc(probabilities, defaults);
 
-        var fpr = new Vector(n + 1);
-        var tpr = new Vector(n + 1);
+        // Порог проходит между различными баллами: заёмщики с равным баллом переходят через порог все вместе.
+        // Прежде каждый шёл отдельно, и при всех равных баллах KS выходил 1 вместо 0 (scipy ks_2samp), а ROC — лесенкой
+        // вместо диагонали
+        var fprPoints = new List<double> { 0 };
+        var tprPoints = new List<double> { 0 };
         double ks = 0, ksThreshold = 0;
         int cumulativeBad = 0, cumulativeGood = 0;
 
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < n;)
         {
-            if (ordered[i].Bad) cumulativeBad++;
-            else cumulativeGood++;
+            double score = ordered[i].Score;
+            for (; i < n && ordered[i].Score == score; i++)
+            {
+                if (ordered[i].Bad) cumulativeBad++;
+                else cumulativeGood++;
+            }
 
             double badRate = (double)cumulativeBad / bad;
             double goodRate = (double)cumulativeGood / good;
 
-            tpr[i + 1] = badRate;
-            fpr[i + 1] = goodRate;
+            tprPoints.Add(badRate);
+            fprPoints.Add(goodRate);
 
             double separation = Math.Abs(badRate - goodRate);
-            if (separation > ks) { ks = separation; ksThreshold = ordered[i].Score; }
+            if (separation > ks) { ks = separation; ksThreshold = score; }
         }
+
+        var fpr = new Vector([.. fprPoints]);
+        var tpr = new Vector([.. tprPoints]);
 
         double brier = 0;
         for (int i = 0; i < n; i++)

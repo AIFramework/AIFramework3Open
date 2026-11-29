@@ -135,7 +135,11 @@ public class RiskPortfolioTests
 
         Assert.True(good.KupiecPValue > 0.05,
             $"Верная модель отвергнута тестом Купца, p = {good.KupiecPValue:F4}.");
-        Assert.Equal("зелёная", good.TrafficLight);
+        // Светофор — по биномиальному закону (базельская таблица): 16 пробоев из 1000 при ожидаемых 10 дают
+        // P(X ≤ 16) = 0,974 ≥ 0,95 — жёлтая зона, хотя Купец модель принимает (p = 0,079). Верная модель попадает
+        // в жёлтую зону примерно в 5 % выборок; прежнее правило E + 2√E на годовом окне давало здесь «зелёная»
+        Assert.Equal(16, good.Exceptions);
+        Assert.Equal("жёлтая", good.TrafficLight);
 
         Assert.True(bad.Exceptions > good.Exceptions * 3);
         Assert.True(bad.KupiecPValue < 0.01, "Заниженная модель обязана отвергаться.");

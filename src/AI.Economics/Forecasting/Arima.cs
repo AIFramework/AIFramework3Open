@@ -341,16 +341,21 @@ public sealed class Arima
         return phi;
     }
 
+    private static double[] Negate(double[] values) => [.. values.Select(v => -v)];
+
     private static (double[] Ar, double[] Ma) Split(double[] parameters, ArimaOrder order)
     {
         int offset = 0;
         double[] ar = ToStationary(parameters.Skip(offset).Take(order.P).ToArray());
         offset += order.P;
-        double[] ma = ToStationary(parameters.Skip(offset).Take(order.Q).ToArray());
+        // Многочлен MA 1 + θ₁B + … обратим, когда 1 − (−θ₁)B − … стационарен: коэффициенты MA — стационарная AR со
+        // сменой знака. Прежде знак не менялся, область поиска при q ≥ 2 была зеркальна области обратимости, и MA(2)
+        // с θ = (1,0; 0,5) упиралась в её границу: (0,7495; 0,2505) вместо (0,9896; 0,5193) у statsmodels
+        double[] ma = Negate(ToStationary(parameters.Skip(offset).Take(order.Q).ToArray()));
         offset += order.Q;
         double[] seasonalAr = ToStationary(parameters.Skip(offset).Take(order.SeasonalP).ToArray());
         offset += order.SeasonalP;
-        double[] seasonalMa = ToStationary(parameters.Skip(offset).Take(order.SeasonalQ).ToArray());
+        double[] seasonalMa = Negate(ToStationary(parameters.Skip(offset).Take(order.SeasonalQ).ToArray()));
 
         return ([.. ar, .. seasonalAr], [.. ma, .. seasonalMa]);
     }

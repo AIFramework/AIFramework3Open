@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
+using AI.Solvers.Optimization;
 
 namespace AI.Economics.Portfolio;
 
@@ -224,7 +225,9 @@ public static class MeanVariance
         Matrix sigma = covariance;
         Vector mu = expectedReturns;
 
-        double minReturn = mu.Min(), maxReturn = mu.Max();
+        // Диапазон целей — доходности, достижимые при границах весов (а не просто min μ и max μ)
+        double minReturn = ExtremeReturn(mu, constraints, highest: false);
+        double maxReturn = ExtremeReturn(mu, constraints, highest: true);
         var frontier = new List<FrontierPoint>(frontierPoints);
 
         for (int i = 0; i < frontierPoints; i++)
@@ -327,45 +330,17 @@ public static class MeanVariance
         return sample;
     }
 
-    /// <summary>Решает задачу оптимизации проекционным градиентным спуском.</summary>
+    /// <summary>Решает задачу оптимизации портфеля точно — квадратичным программированием.</summary>
+    /// <remarks>
+    /// Прежде — проекционный градиент со штрафом за целевую доходность: он не сходился, и на μ = [0,08; 0,12; 0,04; 0,15]
+    /// все 25 точек границы были мимо эталона scipy SLSQP, 13 из них — равные веса.
+    /// </remarks>
     private static Vector Solve(
         Vector mu, Matrix sigma, double target,
         PortfolioConstraints constraints, bool targetReturn)
     {
-        int n = mu.Count;
-        var weights = new Vector(n);
-        for (int i = 0; i < n; i++) weights[i] = 1.0 / n;
-
-        double scale = 0;
-        for (int i = 0; i < n; i++) scale += Math.Abs(sigma[i, i]);
-        double step = scale > 0 ? 1.0 / (4 * scale) : 1e-3;
-
-        // Штраф за отклонение от целевой доходности растёт по ходу спуска
-        for (int iteration = 0; iteration < 4000; iteration++)
-        {
-            double penalty = targetReturn ? 50.0 * (1 + (iteration / 500.0)) : 0;
-            var gradient = new double[n];
-
-            Vector sigmaW = sigma.MulMatrOnVectColumn(weights);
-            double currentReturn = weights.Dot(mu);
-
-            for (int i = 0; i < n; i++)
-            {
-                gradient[i] = 2 * sigmaW[i];
-                if (targetReturn) gradient[i] += 2 * penalty * (currentReturn - target) * mu[i];
-            }
-
-            double shift = 0;
-            for (int i = 0; i < n; i++)
-            {
-                double updated = weights[i] - (step * gradient[i]);
-                shift += Math.Abs(updated - weights[i]);
-                weights[i] = updated;
-            }
-
-            Project(weights, constraints);
-            if (shift < 1e-14) break;
-        }
+        Vector weights = MinimumVariance(sigma, constraints.MinimumWeight, constraints.MaximumWeight,
+            targetReturn ? mu : null, target);
 
         if (constraints.LotSize > 0) RoundToLots(weights, constraints.LotSize);
         if (constraints.MaximumAssets > 0) LimitAssets(weights, constraints);
@@ -373,33 +348,50 @@ public static class MeanVariance
         return weights;
     }
 
-    /// <summary>Проекция весов на допустимое множество.</summary>
-    private static void Project(Vector weights, PortfolioConstraints constraints)
+    /// <summary>
+    /// Минимум дисперсии wᵀΣw при Σw = 1, границах весов и, если задано, μᵀw = цель — канон <see cref="QpSolver"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Задача несовместна или решатель не нашёл оптимума.</exception>
+    internal static Vector MinimumVariance(Matrix sigma, double minimumWeight, double maximumWeight, Vector? mu = null, double target = 0)
     {
-        int n = weights.Count;
+        int n = sigma.Height;
+        var program = new QuadraticProgram(sigma * 2.0, new Vector(n), "Портфель минимальной дисперсии");
 
-        for (int pass = 0; pass < 50; pass++)
+        var ones = new Vector(n);
+        for (int i = 0; i < n; i++)
         {
-            for (int i = 0; i < n; i++)
-                weights[i] = Math.Clamp(weights[i], constraints.MinimumWeight, constraints.MaximumWeight);
-
-            double sum = weights.Sum();
-            double excess = sum - 1;
-
-            if (Math.Abs(excess) < 1e-12) return;
-
-            // Излишек распределяется только между весами, которые могут двигаться
-            var adjustable = Enumerable.Range(0, n)
-                .Where(i => excess > 0
-                    ? weights[i] > constraints.MinimumWeight + 1e-12
-                    : weights[i] < constraints.MaximumWeight - 1e-12)
-                .ToList();
-
-            if (adjustable.Count == 0) return;
-
-            double share = excess / adjustable.Count;
-            foreach (int i in adjustable) weights[i] -= share;
+            ones[i] = 1;
+            program.AddBounds(i, minimumWeight, maximumWeight);
         }
+
+        program.AddEquality(ones, 1, "сумма весов");
+        if (mu is not null) program.AddEquality(mu, target, "целевая доходность");
+
+        QpSolution solution = QpSolver.Solve(program);
+        if (!solution.IsOptimal)
+            throw new InvalidOperationException(
+                $"Задача портфеля не решена ({solution.Status}): проверьте границы весов и целевую доходность.");
+
+        return solution.Values;
+    }
+
+    /// <summary>Наименьшая или наибольшая доходность, достижимая при Σw = 1 и границах весов (жадное заполнение).</summary>
+    private static double ExtremeReturn(Vector mu, PortfolioConstraints constraints, bool highest)
+    {
+        int n = mu.Count;
+        double remaining = 1 - (n * constraints.MinimumWeight);
+        if (remaining < -1e-12 || (n * constraints.MaximumWeight) < 1 - 1e-12)
+            throw new ArgumentException("Границы весов несовместны с полным вложением (сумма весов 1).", nameof(constraints));
+
+        double result = 0;
+        foreach (int i in Enumerable.Range(0, n).OrderBy(i => highest ? -mu[i] : mu[i]))
+        {
+            double extra = Math.Clamp(remaining, 0, constraints.MaximumWeight - constraints.MinimumWeight);
+            result += mu[i] * (constraints.MinimumWeight + extra);
+            remaining -= extra;
+        }
+
+        return result;
     }
 
     /// <summary>Округление весов до размера лота с сохранением полноты.</summary>

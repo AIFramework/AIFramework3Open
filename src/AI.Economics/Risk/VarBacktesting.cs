@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 using AI.Insights;
 using AI.Econometrics.Numerics;
 
@@ -426,33 +427,42 @@ public static class VarBacktesting
         }
 
         int total = n00 + n01 + n10 + n11;
-        if (total == 0 || n01 + n11 == 0) return (0, kupiec);
+        if (total == 0) return (0, kupiec);
 
         double pi = (double)(n01 + n11) / total;
         double pi0 = n00 + n01 > 0 ? (double)n01 / (n00 + n01) : 0;
         double pi1 = n10 + n11 > 0 ? (double)n11 / (n10 + n11) : 0;
 
-        if (pi <= 0 || pi >= 1 || pi0 <= 0 || pi1 <= 0 || pi0 >= 1 || pi1 >= 1)
-            return (0, kupiec);
+        // Правдоподобие с соглашением 0·log 0 = 0. Прежде нулевая доля (нет пробоев подряд, n11 = 0 — обычный случай)
+        // обнуляла статистику: 5 пробоев из 250 врозь давали 0 вместо 0,20493
+        static double XLogP(int count, double probability) => count == 0 ? 0 : count * Math.Log(probability);
 
-        double restricted = ((n00 + n10) * Math.Log(1 - pi)) + ((n01 + n11) * Math.Log(pi));
-        double unrestricted = (n00 * Math.Log(1 - pi0)) + (n01 * Math.Log(pi0))
-            + (n10 * Math.Log(1 - pi1)) + (n11 * Math.Log(pi1));
+        double restricted = XLogP(n00 + n10, 1 - pi) + XLogP(n01 + n11, pi);
+        double unrestricted = XLogP(n00, 1 - pi0) + XLogP(n01, pi0) + XLogP(n10, 1 - pi1) + XLogP(n11, pi1);
 
         double independence = Math.Max(-2 * (restricted - unrestricted), 0);
 
         return (independence, kupiec + independence);
     }
 
-    /// <summary>Зона банковского светофора по числу пробоев на годовом окне.</summary>
+    /// <summary>Зона банковского светофора по биномиальному закону, как базельская таблица.</summary>
+    /// <remarks>
+    /// Вероятность получить не больше <paramref name="exceptions"/> пробоев у верной модели P(X ≤ k), X ~ Bin(n, 1 − уровень):
+    /// меньше 95 % — зелёная, меньше 99,99 % — жёлтая, иначе красная. На 250 наблюдениях при 99 % это базельские
+    /// 0–4 / 5–9 / 10 и больше. Прежде было правило E + 2√E: 5 пробоев из 250 считались зелёной зоной.
+    /// </remarks>
     private static string TrafficLightZone(int observations, int exceptions, double confidence)
     {
-        // Пороги приведены к годовому окну из 250 наблюдений
-        double scaled = observations > 0 ? exceptions * 250.0 / observations : 0;
-        double expected = 250 * (1 - confidence);
+        if (observations <= 0) return "зелёная";
 
-        return scaled <= expected + (2 * Math.Sqrt(expected)) ? "зелёная"
-            : scaled <= expected + (4 * Math.Sqrt(expected)) ? "жёлтая"
+        // P(X ≤ k) = I_{1−p}(n − k, k + 1) — регуляризованная неполная бета-функция
+        double p = 1 - confidence;
+        double cumulative = exceptions >= observations
+            ? 1
+            : SpecialFunctions.RegularizedBeta(observations - exceptions, exceptions + 1, 1 - p, p);
+
+        return cumulative < 0.95 ? "зелёная"
+            : cumulative < 0.9999 ? "жёлтая"
             : "красная";
     }
 }

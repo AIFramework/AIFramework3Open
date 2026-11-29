@@ -1130,6 +1130,7 @@ namespace AI.Economics.Experiments
     }
     public static class SequentialTest
     {
+        public const int Warmup = 30;
         public static AI.Economics.Experiments.BayesianAbResult Bayesian(int successesA, int trialsA, int successesB, int trialsB, double lossThreshold = 0.001, int draws = 50000, int seed = 42) { }
         public static AI.Economics.Experiments.SequentialTestResult Run(AI.DataStructs.Algebraic.Vector control, AI.DataStructs.Algebraic.Vector treatment, double tau = 0.05, double alpha = 0.05) { }
     }

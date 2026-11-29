@@ -91,17 +91,20 @@ public sealed partial class ParetoNbdModel : ITransactionModel
     public double ExpectedTransactions(CustomerSummary customer, double horizon)
     {
         ArgumentNullException.ThrowIfNull(customer);
-        if (horizon <= 0 || S <= 1) return 0;
+        if (horizon <= 0) return 0;
 
         double t = customer.Age;
         double alive = ProbabilityAlive(customer);
 
-        double factor = (R + customer.Frequency) * (Beta + t)
-                      / ((Alpha + t) * (S - 1.0));
-        double decay = 1.0 - Math.Pow((Beta + t) / (Beta + t + horizon), S - 1.0);
-
-        double value = factor * decay * alive;
-        return double.IsNaN(value) || value < 0 ? 0 : value;
+        // Формула Фейдера — Харди: (r + x)(β + T)/((α + T)(s − 1))·[1 − ((β + T)/(β + T + h))^(s − 1)]. При s < 1 оба
+        // множителя отрицательны и произведение положительно; при s = 1 — предел с логарифмом. Прежде при s ≤ 1
+        // возвращался 0: на параметрах CDNOW (s = 0,606) — 0 вместо 1,455123 (mpmath), и CLV всех клиентов был нулевым
+        double rate = (R + customer.Frequency) * (Beta + t) / (Alpha + t);
+        double ratio = (Beta + t) / (Beta + t + horizon);
+        double value = (Math.Abs(S - 1.0) < 1e-12
+            ? -rate * Math.Log(ratio)
+            : rate / (S - 1.0) * (1.0 - Math.Pow(ratio, S - 1.0))) * alive;
+        return value;
     }
 
     private static double TotalLogLikelihood(

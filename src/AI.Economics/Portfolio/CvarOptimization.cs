@@ -183,7 +183,7 @@ public static class CvarOptimization
         (double var, double cvar) = Evaluate(scenarios, weights, confidence, out int tailCount);
 
         Matrix covariance = Matrix.GetCovMatrixFromColumns(scenarios);
-        Vector minimumVariance = MinimumVariance(covariance, maximumWeight);
+        Vector minimumVariance = MeanVariance.MinimumVariance(covariance, 0, maximumWeight);
         (double _, double referenceCvar) = Evaluate(scenarios, minimumVariance, confidence, out _);
 
         double expectedReturn = weights.Dot(means);
@@ -316,52 +316,5 @@ public static class CvarOptimization
 
         tailCount = tail.Count;
         return (var, tail.Count > 0 ? tail.Average() : var);
-    }
-
-    /// <summary>Портфель минимальной дисперсии с ограничением на вес.</summary>
-    private static Vector MinimumVariance(Matrix covariance, double maximumWeight)
-    {
-        int n = covariance.Height;
-        var weights = new Vector(n);
-        for (int i = 0; i < n; i++) weights[i] = 1.0 / n;
-
-        double scale = 0;
-        for (int i = 0; i < n; i++) scale += Math.Abs(covariance[i, i]);
-        double step = scale > 0 ? 1.0 / (4 * scale) : 1e-3;
-
-        for (int iteration = 0; iteration < 3000; iteration++)
-        {
-            Vector gradient = covariance.MulMatrOnVectColumn(weights);
-            for (int i = 0; i < n; i++) weights[i] -= step * 2 * gradient[i];
-
-            ProjectToSimplex(weights, maximumWeight);
-        }
-
-        return weights;
-    }
-
-    /// <summary>Проекция весов на симплекс с верхней границей.</summary>
-    private static void ProjectToSimplex(Vector weights, double maximumWeight)
-    {
-        int n = weights.Count;
-
-        for (int pass = 0; pass < 60; pass++)
-        {
-            for (int i = 0; i < n; i++) weights[i] = Math.Clamp(weights[i], 0, maximumWeight);
-
-            double sum = weights.Sum();
-            double excess = sum - 1;
-
-            if (Math.Abs(excess) < 1e-12) return;
-
-            var adjustable = Enumerable.Range(0, n)
-                .Where(i => excess > 0 ? weights[i] > 1e-12 : weights[i] < maximumWeight - 1e-12)
-                .ToList();
-
-            if (adjustable.Count == 0) return;
-
-            double share = excess / adjustable.Count;
-            foreach (int i in adjustable) weights[i] -= share;
-        }
     }
 }
