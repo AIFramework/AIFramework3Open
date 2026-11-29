@@ -507,24 +507,7 @@ public sealed class Arima
     }
 
     private static double Autocorrelation(double[] values, int from)
-    {
-        int n = values.Length;
-        if (n - from < 3) return double.NaN;
-
-        double mean = 0;
-        for (int t = from; t < n; t++) mean += values[t];
-        mean /= n - from;
-
-        double numerator = 0, denominator = 0;
-        for (int t = from; t < n; t++)
-        {
-            double d = values[t] - mean;
-            denominator += d * d;
-            if (t > from) numerator += d * (values[t - 1] - mean);
-        }
-
-        return denominator > 1e-12 ? numerator / denominator : double.NaN;
-    }
+        => values.Length - from < 3 ? double.NaN : Statistic.AutocorrelationAt(values.AsSpan(from), 1);
 
     /// <summary>
     /// Подбирает порядок дифференцирования: разность берётся, пока она

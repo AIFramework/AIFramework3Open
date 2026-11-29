@@ -6,6 +6,21 @@
 
 ## 2026-12-01
 
+### Статистика рядов в ядре: АКФ, скользящее и экспоненциальное среднее (Д6)
+
+Новые единственные реализации: `Statistic.Autocorrelation` / `AutocorrelationAt` (как statsmodels `acf`, adjusted=False),
+`Statistic.MovingAverage` (как pandas `rolling(w).mean().dropna()`), `Statistic.ExponentialMovingAverage` (как pandas
+`ewm(alpha, adjust=False)`). На них переведены АКФ остатков ARIMA, ETS, Theta, сезонный признак Theta, Льюнг — Бокс
+StateSpace, `TrajectoryAnalysis.Autocorrelation`, скользящее среднее STL, простое сглаживание Theta, AI.DSP
+`Filters.MAv` и `Filters.ExpAv` (обёртки над каноном).
+
+| Место | Вход | Было | Стало |
+|---|---|---|---|
+| `TrajectoryAnalysis.Autocorrelation` | постоянный ряд | нули | NaN во всех лагах (0/0, как statsmodels) |
+| АКФ остатков ARIMA, ETS, Theta | почти постоянные остатки (Σ(x − x̄)² ≤ 1e-12) | NaN | значение по формуле; NaN — только при нулевом разбросе |
+| `Filters.ExpAv` | `oldPart = 1` | постоянный ряд | `ArgumentOutOfRangeException`: вес нового отсчёта должен лежать в (0; 1] |
+| `Filters.ExpAv` | пустой ряд | `IndexOutOfRangeException` | пустой ряд |
+
 ### Помощники ядра: угол, градусы, децибелы, проверки, минимум, логистика, softmax, энтропия, НОД, Жаккар
 
 Новые единственные реализации: `AI.Units.Angles`, `AI.Units.Decibels`, `AI.Require`, `AI.HighLevelFunctions.ScalarMinimizer`

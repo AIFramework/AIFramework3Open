@@ -311,24 +311,9 @@ public static class StlDecomposition
         return Loess(trimmed, unit, span);
     }
 
+    // Окно в один отсчёт и ряд короче окна оставляют ряд как есть (прежнее правило STL), иначе — канон ядра
     private static double[] MovingAverage(double[] values, int window)
-    {
-        if (window <= 1 || values.Length < window) return values;
-
-        var result = new double[values.Length - window + 1];
-        double sum = 0;
-
-        for (int i = 0; i < window; i++) sum += values[i];
-        result[0] = sum / window;
-
-        for (int i = window; i < values.Length; i++)
-        {
-            sum += values[i] - values[i - window];
-            result[i - window + 1] = sum / window;
-        }
-
-        return result;
-    }
+        => window <= 1 || values.Length < window ? values : Statistic.MovingAverage(values, window);
 
     /// <summary>Бивесовые веса Тьюки: выбросы получают нулевой вес.</summary>
     private static double[] RobustnessWeights(double[] remainder)

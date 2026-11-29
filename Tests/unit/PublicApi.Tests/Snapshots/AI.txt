@@ -1715,6 +1715,8 @@ namespace AI.Statistics
         public AI.Statistics.Histogramm Histogramm(int bins) { }
         public double InitialMoment(int n) { }
         public double RandNorm() { }
+        public static double[] Autocorrelation(System.ReadOnlySpan<double> series, int maxLag) { }
+        public static double AutocorrelationAt(System.ReadOnlySpan<double> series, int lag) { }
         public static double[] AverageRanks(System.ReadOnlySpan<double> data) { }
         public static double CalcStd(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array) { }
         public static double CalcStd(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array, bool population) { }
@@ -1739,6 +1741,7 @@ namespace AI.Statistics
         public static double ExpectedValueAbs(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array) { }
         public static double ExpectedValueAbsNotCheckNaN(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array) { }
         public static double ExpectedValueNotCheckNaN(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array) { }
+        public static double[] ExponentialMovingAverage(System.ReadOnlySpan<double> series, double alpha) { }
         public static double Gauss(System.Random rng) { }
         public static double Gauss2(System.Random rng, int iter) { }
         [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
@@ -1762,6 +1765,7 @@ namespace AI.Statistics
         public static double[] MinMaxScale(System.ReadOnlySpan<double> data) { }
         public static double MinimalValue(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array) { }
         public static double Minimum(System.ReadOnlySpan<double> data, bool? skipNaN = default) { }
+        public static double[] MovingAverage(System.ReadOnlySpan<double> series, int window) { }
         public static double Pearson(System.ReadOnlySpan<double> x, System.ReadOnlySpan<double> y) { }
         public static double RMS(AI.DataStructs.Algebraic.Vector vect) { }
         public static AI.DataStructs.Algebraic.Vector RandNorm(int n) { }

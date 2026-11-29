@@ -269,16 +269,8 @@ public static class Filters
     /// <returns></returns>
     public static Vector ExpAv(Vector inp, double oldPart = 0.99)
     {
-        Vector outp = new Vector(inp.Count)
-        {
-            [0] = inp[0]
-        };
-        double newPart = 1 - oldPart;
-
-        for (int i = 1; i < inp.Count; i++)
-            outp[i] = (oldPart * outp[i - 1]) + (newPart * inp[i]);
-
-        return outp;
+        // Канон ядра: EMA с весом нового отсчёта 1 − oldPart (как pandas ewm(adjust=False))
+        return new Vector(Statistic.ExponentialMovingAverage(inp.ToArray(), 1 - oldPart));
     }
     /// <summary>
     /// Cкользящее среднее
@@ -287,7 +279,8 @@ public static class Filters
     /// <param name="l">Размер окна</param>
 	public static Vector MAv(Vector inp, int l = 10)
     {
-        return Vector.GetWindowsWithFuncVect(Statistic.ExpectedValue, inp, l, 1);
+        // Канон ядра: средние полных окон (как pandas rolling(l).mean().dropna())
+        return new Vector(Statistic.MovingAverage(inp.ToArray(), l));
     }
     /// <summary>
     /// Получение огибающей

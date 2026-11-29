@@ -157,16 +157,13 @@ public static class ThetaMethod
     private static (double[] Fitted, double Level) SimpleSmoothing(double[] y, double alpha)
     {
         int n = y.Length;
+        // Прогноз на шаг — EMA канона, сдвинутое на отсчёт: fitted[t] = ema[t − 1], fitted[0] = y[0]
+        double[] ema = Statistic.ExponentialMovingAverage(y, alpha);
         var fitted = new double[n];
-        double level = y[0];
+        fitted[0] = y[0];
+        for (int t = 1; t < n; t++) fitted[t] = ema[t - 1];
 
-        for (int t = 0; t < n; t++)
-        {
-            fitted[t] = level;
-            level = (alpha * y[t]) + ((1 - alpha) * level);
-        }
-
-        return (fitted, level);
+        return (fitted, ema[n - 1]);
     }
 
     /// <summary>Мультипликативные сезонные индексы по классическому разложению.</summary>
@@ -224,37 +221,10 @@ public static class ThetaMethod
         int n = y.Length;
         if (n <= season + 2) return false;
 
-        double mean = y.Average();
-        double numerator = 0, denominator = 0;
-
-        for (int t = 0; t < n; t++)
-        {
-            double d = y[t] - mean;
-            denominator += d * d;
-            if (t >= season) numerator += d * (y[t - season] - mean);
-        }
-
-        double acf = denominator > 1e-12 ? numerator / denominator : 0;
-        return acf > 1.645 / Math.Sqrt(n);
+        // Постоянный ряд: АКФ не определена (NaN) — сравнение ложно, сезонности нет
+        return Statistic.AutocorrelationAt(y, season) > 1.645 / Math.Sqrt(n);
     }
 
     private static double Autocorrelation(Vector values)
-    {
-        int n = values.Count;
-        if (n < 4) return double.NaN;
-
-        double mean = 0;
-        for (int t = 1; t < n; t++) mean += values[t];
-        mean /= n - 1;
-
-        double numerator = 0, denominator = 0;
-        for (int t = 1; t < n; t++)
-        {
-            double d = values[t] - mean;
-            denominator += d * d;
-            if (t > 1) numerator += d * (values[t - 1] - mean);
-        }
-
-        return denominator > 1e-12 ? numerator / denominator : double.NaN;
-    }
+        => values.Count < 4 ? double.NaN : Statistic.AutocorrelationAt(values.ToArray().AsSpan(1), 1);
 }

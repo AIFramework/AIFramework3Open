@@ -279,26 +279,8 @@ public static class TrajectoryAnalysis
 
         maxLag = Math.Min(maxLag, values.Count - 1);
 
-        double mean = values.Average();
-        double variance = Statistic.SumOfSquaredDeviations([.. values]);
-
-        var result = new double[maxLag + 1];
-
-        if (variance <= 0)
-            return result;
-
-        for (int lag = 0; lag <= maxLag; lag++)
-        {
-            double sum = 0;
-
-            for (int i = 0; i + lag < values.Count; i++)
-                sum += (values[i] - mean) * (values[i + lag] - mean);
-
-            // Нормировка на дисперсию всего ряда: значение при нулевом сдвиге равно единице
-            result[lag] = sum / variance;
-        }
-
-        return result;
+        // Канон ядра (как statsmodels acf); постоянный ряд — NaN во всех лагах (прежде нули)
+        return Statistic.Autocorrelation([.. values], maxLag);
     }
 
     /// <summary>

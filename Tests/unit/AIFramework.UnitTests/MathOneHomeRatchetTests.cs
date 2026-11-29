@@ -652,12 +652,9 @@ public sealed partial class MathOneHomeRatchetTests
         // и логарифм нормальной плотности в иерархическом байесе
         ["src/AI/DataStructs/Algebraic/Tensor.Methods.cs"] = 1,
         ["src/AI.Economics/Pricing/HierarchicalBayesConjoint.cs"] = 2,
-        // Автокорреляция (числитель с лагом и знаменатель одним циклом) — понятие Д6, сводится отдельно
-        ["src/AI.Econometrics/StateSpace.cs"] = 1,
-        ["src/AI.Economics/Forecasting/Arima.cs"] = 2,
-        ["src/AI.Economics/Forecasting/ExponentialSmoothing.cs"] = 2,
-        ["src/AI.Economics/Forecasting/ThetaMethod.cs"] = 4,
-        ["src/AI.Solvers.Chem/Dynamics/TrajectoryAnalysis.cs"] = 1,
+        // Автокорреляция — канон ядра (Д6): числитель с лагом в Autocorrelation и AutocorrelationAt. Было 10 мест
+        // в ARIMA, ETS, Theta, StateSpace, TrajectoryAnalysis
+        ["src/AI/Statistics/Statistic.TimeSeries.cs"] = 2,
         // Формулы плотности и принадлежности Гаусса: (x − m)² — показатель экспоненты, а не выборка
         ["src/AI.ML/HighLevelFunctions/DistributionFunctions.cs"] = 2,
         ["src/AI.Script.Std/FuzzyModule.cs"] = 1,

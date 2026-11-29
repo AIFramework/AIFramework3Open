@@ -438,20 +438,10 @@ public static class StateSpace
         int n = innovations.Length;
         if (lags < 1 || n <= lags + 2) { pValue = 1; return 0; }
 
-        double mean = innovations.Average();
-        double variance = Statistic.SumOfSquaredDeviations(innovations);
+        double[] acf = Statistic.Autocorrelation(innovations, lags);
+        if (double.IsNaN(acf[0])) { pValue = 1; return 0; }
 
-        if (variance <= 0) { pValue = 1; return 0; }
-
-        var autocorrelations = new double[lags];
-
-        for (int l = 1; l <= lags; l++)
-        {
-            double covariance = 0;
-            for (int t = l; t < n; t++) covariance += (innovations[t] - mean) * (innovations[t - l] - mean);
-
-            autocorrelations[l - 1] = covariance / variance;
-        }
+        double[] autocorrelations = acf[1..];
 
         StatInference.TestResult test = StatInference.LjungBoxTest(n, autocorrelations, lags);
         pValue = test.PValue;
