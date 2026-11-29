@@ -11,6 +11,7 @@ namespace AI.Script.Std
         public AI.DataStructs.Algebraic.Vector B { get; }
         public double Gain { get; }
         public int Order { get; }
+        public System.Collections.Generic.IReadOnlyList<string> Warnings { get; }
         public double Next(System.Collections.Generic.IReadOnlyList<double> pastOutputs, System.Collections.Generic.IReadOnlyList<double> pastInputs) { }
         public AI.DataStructs.Algebraic.Vector Simulate(AI.DataStructs.Algebraic.Vector input) { }
         public override string ToString() { }
@@ -135,7 +136,8 @@ namespace AI.Script.Std
         [AI.Script.Binding.ScriptFn("compute", "Один шаг регулятора", Example="c.compute(setpoint: 1, measured: y, dt: 0.01)")]
         [AI.Script.Binding.ScriptMethod("ctrl.pid")]
         public static double Compute([AI.Script.Binding.ScriptParam("регулятор")] AI.Script.Runtime.ScriptHandle controller, [AI.Script.Binding.ScriptParam("задание")] double setpoint, [AI.Script.Binding.ScriptParam("измеренное значение")] double measured, [AI.Script.Binding.ScriptParam("шаг времени")] double dt) { }
-        [AI.Script.Binding.ScriptFn("describe", "Характеристики модели: порядок, коэффициент передачи, коэффициенты", Example="plant.describe()")]
+        [AI.Script.Binding.ScriptFn("describe", "Характеристики модели: порядок, коэффициент передачи, коэффициенты, предупреждени" +
+            "я опознания", Example="plant.describe()")]
         [AI.Script.Binding.ScriptMethod("ctrl.plant")]
         public static AI.Script.Runtime.ScriptRecord Describe([AI.Script.Binding.ScriptParam("модель объекта")] AI.Script.Runtime.ScriptHandle plant) { }
         [AI.Script.Binding.ScriptFn("gains", "Коэффициенты регулятора", Example="c.gains().kp")]

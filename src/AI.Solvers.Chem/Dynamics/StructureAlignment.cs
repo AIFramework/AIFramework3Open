@@ -88,7 +88,7 @@ public static class StructureAlignment
             }
         }
 
-        var (u, _, v) = Svd.Decompose(covariance);
+        var (u, _, v) = SingularValueDecomposition.Decompose(covariance);
 
         // Сингулярные числа идут по убыванию, поэтому поправка на отражение ложится на направление наименьшего
         // числа (последний столбец), как в алгоритме Кабша. Знак определителя V·Uᵀ отличает поворот от отражения

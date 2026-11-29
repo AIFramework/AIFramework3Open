@@ -177,7 +177,7 @@ public class LinearAlgebraGoldenTests
             Matrix a = ReadMatrix(item.GetProperty("a"));
             Vector expected = ReadVector(item.GetProperty("sigma"));
 
-            (Matrix u, double[] sigma, Matrix v) = Svd.Decompose(a);
+            (Matrix u, double[] sigma, Matrix v) = SingularValueDecomposition.Decompose(a);
 
             for (int i = 1; i < sigma.Length; i++)
                 Assert.True(sigma[i - 1] >= sigma[i], $"{name}: σ не по убыванию: {sigma[i - 1]} < {sigma[i]}");

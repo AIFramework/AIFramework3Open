@@ -217,7 +217,7 @@ public static class Copulas
             (double parameter, double df, double logLikelihood) = FitFamily(u, v, candidate, tau);
             int parameters = candidate == CopulaFamily.StudentT ? 2 : 1;
 
-            comparison.Add((candidate, logLikelihood, (-2 * logLikelihood) + (2 * parameters)));
+            comparison.Add((candidate, logLikelihood, StatInference.InformationCriteria(logLikelihood, parameters, n).Aic));
         }
 
         (double theta, double degrees, double likelihood) = FitFamily(u, v, family, tau);
@@ -246,7 +246,7 @@ public static class Copulas
             LowerTailDependence = lower,
             UpperTailDependence = upper,
             LogLikelihood = likelihood,
-            Aic = (-2 * likelihood) + (2 * (family == CopulaFamily.StudentT ? 2 : 1)),
+            Aic = StatInference.InformationCriteria(likelihood, family == CopulaFamily.StudentT ? 2 : 1, n).Aic,
             Comparison = comparison,
             EmpiricalLowerTail = lowCount > 0 ? empirical / lowCount : 0,
             Observations = n,

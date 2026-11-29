@@ -1,4 +1,5 @@
 ﻿using AI.Charts;
+using AI.HighLevelFunctions;
 using AI.Geometry.Conics;
 using AI.Geometry.Curves;
 using AI.Geometry.Distances;
@@ -159,7 +160,7 @@ public static partial class GeometryDemoRunner
         int rows = I(p, "rows", 3), cols = I(p, "cols", 3);
         var rng = new Random(I(p, "seed", 42));
         var A = RndMatrix(rng, rows, cols, 8);
-        var (U, sigma, V) = AI.ClassicMath.MatrixUtils.Svd.Decompose(A);
+        var (U, sigma, V) = SingularValueDecomposition.Decompose(A);
         var sb = new StringBuilder();
         sb.AppendLine("A ="); FmtMat(sb, A);
         sb.AppendLine($"\nσ = [{string.Join(", ", sigma.Select(s => s.ToString("F4")))}]");

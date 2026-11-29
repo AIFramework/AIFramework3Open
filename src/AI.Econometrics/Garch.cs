@@ -4,6 +4,7 @@ using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
 using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Econometrics;
 
@@ -256,6 +257,7 @@ public static class Garch
             : persistence < 1 ? Math.Sqrt(omega / (1 - persistence)) : Math.Sqrt(variance);
 
         int parameters = model == GarchModel.Garch ? 3 : 4;
+        (double Aic, double Bic) criteria = StatInference.InformationCriteria(logLikelihood, parameters, n);
 
         return new GarchResult
         {
@@ -269,8 +271,8 @@ public static class Garch
             StandardizedResiduals = standardized,
             Forecast = ForecastVolatility(h[^1], shocks[^1], omega, alpha, beta, gamma, model, horizon, variance),
             LogLikelihood = logLikelihood,
-            Aic = (-2 * logLikelihood) + (2 * parameters),
-            Bic = (-2 * logLikelihood) + (parameters * Math.Log(n)),
+            Aic = criteria.Aic,
+            Bic = criteria.Bic,
             Persistence = persistence,
             LongRunVolatility = longRun,
             ArchStatistic = ArchTest(standardized, 5, out double archP),

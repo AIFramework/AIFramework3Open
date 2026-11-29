@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using Xunit;
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
@@ -41,7 +42,7 @@ public class MatrixUtilsTests
                     a[i, j] = test % 3 == 0 ? random.Next(-3, 4) : (random.NextDouble() * 4) - 2;
             }
 
-            var (u, sigma, v) = Svd.Decompose(a);
+            var (u, sigma, v) = SingularValueDecomposition.Decompose(a);
 
             for (int i = 0; i < height; i++)
             {
@@ -74,7 +75,7 @@ public class MatrixUtilsTests
             { 1.0, -1.0, 0.0 }
         });
 
-        var (_, sigma, v) = Svd.Decompose(a);
+        var (_, sigma, v) = SingularValueDecomposition.Decompose(a);
 
         int minIndex = Array.IndexOf(sigma, sigma.Min());
         Assert.True(sigma[minIndex] < 1e-9, $"наименьшее сингулярное число {sigma[minIndex]:E3}");

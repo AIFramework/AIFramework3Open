@@ -1,5 +1,6 @@
 #nullable enable
 
+using AI.HighLevelFunctions;
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
 using AI.MathUtils.Nonlinear;
@@ -184,7 +185,7 @@ public sealed partial class GeometricSketch
         if (jacobian.GetLength(0) == 0)
             return (0, free.Select(i => _names[i]).ToList());
 
-        var (_, sigma, v) = Svd.Decompose(new Matrix(jacobian));
+        var (_, sigma, v) = SingularValueDecomposition.Decompose(new Matrix(jacobian));
         double largest = sigma.Max();
         double threshold = RankTolerance * largest;
         int[] kernel = Enumerable.Range(0, n).Where(k => largest == 0 || sigma[k] <= threshold).ToArray();

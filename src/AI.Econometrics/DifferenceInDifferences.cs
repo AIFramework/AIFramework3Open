@@ -30,14 +30,23 @@ public sealed record DidObservation(int Unit, int Period, double Outcome, int Fi
 public sealed record EventStudyPoint(
     int RelativePeriod, double Estimate, double StandardError, int Observations)
 {
+    /// <summary>
+    /// Степени свободы вывода: число кластеров бутстрепа (объектов) минус один, как у кластерных ошибок
+    /// (правило Д23: разность разностей — МНК-семейство, распределение Стьюдента). Бесконечность — нормальный закон.
+    /// </summary>
+    public double DegreesOfFreedom { get; init; } = double.PositiveInfinity;
+
     /// <summary>Нижняя граница 95-процентного интервала.</summary>
-    public double ConfidenceLow => Estimate - (1.96 * StandardError);
+    public double ConfidenceLow => Inference.Low;
 
     /// <summary>Верхняя граница 95-процентного интервала.</summary>
-    public double ConfidenceHigh => Estimate + (1.96 * StandardError);
+    public double ConfidenceHigh => Inference.High;
 
     /// <summary>Значим ли эффект на уровне 5%.</summary>
-    public bool IsSignificant => StandardError > 0 && Math.Abs(Estimate / StandardError) > 1.96;
+    public bool IsSignificant => StandardError > 0 && Inference.PValue < 0.05;
+
+    /// <summary>Строка таблицы по единому правилу ядра.</summary>
+    private CoefficientEstimate Inference => CoefficientEstimate.Table([Estimate], [StandardError], DegreesOfFreedom)[0];
 }
 
 /// <summary>Результат оценивания эффекта методом разности разностей.</summary>
@@ -73,9 +82,16 @@ public sealed record DidResult : IInterpretable
     /// <summary>Число наблюдений.</summary>
     public int Observations { get; init; }
 
-    /// <summary>Уровень значимости устойчивой оценки.</summary>
+    /// <summary>
+    /// Степени свободы вывода: число объектов (кластеров бутстрепа) минус один; бесконечность — нормальный закон.
+    /// </summary>
+    public double DegreesOfFreedom { get; init; } = double.PositiveInfinity;
+
+    /// <summary>Уровень значимости устойчивой оценки: t с <see cref="DegreesOfFreedom"/> степенями свободы.</summary>
     public double PValue =>
-        RobustStandardError > 0 ? Distributions.NormalPValue(RobustAtt / RobustStandardError) : 1;
+        RobustStandardError > 0
+            ? CoefficientEstimate.Table([RobustAtt], [RobustStandardError], DegreesOfFreedom)[0].PValue
+            : 1;
 
     /// <summary>Расхождение двух оценок: цена неоднородности эффекта по когортам.</summary>
     public double EstimatorGap => TwoWayFixedEffects - RobustAtt;
@@ -222,7 +238,14 @@ public static class DifferenceInDifferences
         (double twoWay, double twoWayError) = TwoWayEstimate(observations, bootstrapSamples, seed);
         (double robust, double robustError) = RobustEstimate(observations, bootstrapSamples, seed + 1);
 
-        IReadOnlyList<EventStudyPoint> eventStudy = EventStudyPoints(observations, bootstrapSamples, seed + 2);
+        // Бутстреп кластерный по объектам: вывод по t(G − 1), как у кластерных ошибок
+        double degreesOfFreedom = Math.Max(1, treatedUnits.Count + controlUnits.Count - 1);
+
+        IReadOnlyList<EventStudyPoint> eventStudy =
+        [
+            .. EventStudyPoints(observations, bootstrapSamples, seed + 2)
+                .Select(point => point with { DegreesOfFreedom = degreesOfFreedom }),
+        ];
 
         var leads = eventStudy.Where(p => p.RelativePeriod < 0).ToList();
         double preTrend = 1;
@@ -243,6 +266,7 @@ public static class DifferenceInDifferences
             RobustStandardError = robustError,
             EventStudy = eventStudy,
             PreTrendPValue = preTrend,
+            DegreesOfFreedom = degreesOfFreedom,
             Cohorts = observations.Where(o => o.FirstTreatedPeriod > 0)
                 .Select(o => o.FirstTreatedPeriod).Distinct().Count(),
             NeverTreated = controlUnits.Count,

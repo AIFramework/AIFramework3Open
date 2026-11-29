@@ -2,7 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
-using AI.Econometrics.Numerics;
+using AI.Econometrics;
+using AI.Statistics;
 
 namespace AI.Economics.Pricing;
 
@@ -122,8 +123,8 @@ public static class DemandElasticity
         int controls = ControlCount(data);
         int k = 2 + controls;
 
-        var x = new double[data.Count, k];
-        var y = new double[data.Count];
+        var x = new Matrix(data.Count, k);
+        var y = new Vector(data.Count);
 
         for (int i = 0; i < data.Count; i++)
         {
@@ -133,7 +134,8 @@ public static class DemandElasticity
             y[i] = Math.Log(data[i].Quantity);
         }
 
-        OlsFit fit = Ols.Fit(x, y) ?? throw new ArgumentException("Матрица регрессоров вырождена.");
+        LeastSquaresFit fit = OrdinaryLeastSquares.Fit(x, y);
+        RequireFullRank(fit, "Матрица регрессоров вырождена");
         return FromFit(ElasticityEstimator.LogLogOls, fit, 1);
     }
 
@@ -177,16 +179,18 @@ public static class DemandElasticity
             controlColumns[c] = column;
         }
 
-        // После двустороннего преобразования свободный член тождественно нулевой
-        var x = new double[n, 1 + controls];
+        // После двустороннего преобразования свободный член тождественно нулевой.
+        // R² без свободного члена у канона нецентрированный, но средний отклик после
+        // вычитания групповых средних равен нулю, так что он совпадает с центрированным
+        var x = new Matrix(n, 1 + controls);
         for (int i = 0; i < n; i++)
         {
             x[i, 0] = logPrice[i];
             for (int c = 0; c < controls; c++) x[i, 1 + c] = controlColumns[c][i];
         }
 
-        OlsFit fit = Ols.Fit(x, logQuantity)
-            ?? throw new ArgumentException("Панель вырождена: цена не меняется внутри групп.");
+        LeastSquaresFit fit = OrdinaryLeastSquares.Fit(x, new Vector(logQuantity));
+        RequireFullRank(fit, "Панель вырождена: цена не меняется внутри групп");
 
         int lostDegrees = units.Distinct().Count() + (hasTimeVariation ? periods.Distinct().Count() : 0);
         return FromFit(ElasticityEstimator.PanelFixedEffects, fit, 0) with
@@ -196,6 +200,11 @@ public static class DemandElasticity
     }
 
     /// <summary>Двухшаговый МНК с инструментом для логарифма цены.</summary>
+    /// <remarks>
+    /// Оценивает <see cref="InstrumentalVariables.TwoStage"/> с классической ковариацией: остатки — по
+    /// фактическому логарифму цены, σ² = RSS/(n − k), ковариация σ²·(X'P_Z X)⁻¹. R² — структурный,
+    /// 1 − RSS/TSS по тем же остаткам (бывает и отрицательным), а не R² второй ступени на прогнозе цены.
+    /// </remarks>
     private static ElasticityResult EstimateIv(List<PriceObservation> data)
     {
         if (data.Any(o => double.IsNaN(o.Instrument) || o.Instrument <= 0))
@@ -205,41 +214,67 @@ public static class DemandElasticity
         int controls = ControlCount(data);
         int n = data.Count;
 
-        var endogenous = new double[n];
-        var y = new double[n];
-        var exogenous = new double[n, 1 + controls];
-        var instruments = new double[n, 1];
+        var endogenous = new Matrix(n, 1);
+        var y = new Vector(n);
+        Matrix? exogenous = controls > 0 ? new Matrix(n, controls) : null;
+        var instruments = new Matrix(n, 1);
 
         for (int i = 0; i < n; i++)
         {
-            endogenous[i] = Math.Log(data[i].Price);
+            endogenous[i, 0] = Math.Log(data[i].Price);
             y[i] = Math.Log(data[i].Quantity);
-            exogenous[i, 0] = 1.0;
-            for (int c = 0; c < controls; c++) exogenous[i, 1 + c] = data[i].Controls![c];
+            for (int c = 0; c < controls; c++) exogenous![i, c] = data[i].Controls![c];
             instruments[i, 0] = Math.Log(data[i].Instrument);
         }
 
-        var result = Ols.TwoStage(endogenous, exogenous, instruments, y)
-            ?? throw new ArgumentException("Двухшаговый МНК не сошёлся: проверьте инструмент.");
+        // Свободный член добавляет сам двухшаговый МНК; при вырождении он отказывает с пояснением
+        IvResult iv = InstrumentalVariables.TwoStage(endogenous, exogenous, instruments, y, robust: false);
 
-        return FromFit(ElasticityEstimator.InstrumentalVariables, result.Second, 0) with
+        // Порядок коэффициентов: свободный член, контроли, логарифм цены
+        int parameters = 2 + controls;
+        Coefficient price = iv.Coefficients[parameters - 1];
+        CoefficientEstimate row = CoefficientEstimate.Table([price.Estimate], [price.StandardError], n - parameters)[0];
+
+        double mean = y.Mean(), rss = 0, tss = 0;
+        for (int i = 0; i < n; i++)
         {
-            FirstStageF = result.InstrumentF,
+            rss += iv.Residuals[i] * iv.Residuals[i];
+            tss += (y[i] - mean) * (y[i] - mean);
+        }
+
+        return FromRow(ElasticityEstimator.InstrumentalVariables, row, tss > 0 ? 1 - (rss / tss) : 0, n) with
+        {
+            FirstStageF = iv.FirstStages[0].FStatistic,
         };
     }
 
-    private static ElasticityResult FromFit(ElasticityEstimator estimator, OlsFit fit, int index) => new()
+    /// <summary>
+    /// Отказ при линейно зависимых регрессорах. Канон МНК в этом случае не отказывает, а даёт решение наименьшей
+    /// нормы с предупреждением; эластичность по нему не идентифицирована, поэтому прежний отказ сохранён явно.
+    /// </summary>
+    private static void RequireFullRank(LeastSquaresFit fit, string reason)
+    {
+        if (fit.Rank < fit.Parameters)
+            throw new ArgumentException($"{reason}: ранг матрицы регрессоров {fit.Rank} из {fit.Parameters}.");
+    }
+
+    // p-значение и 95-процентный интервал — по t(n − k) из таблицы канона
+    private static ElasticityResult FromFit(ElasticityEstimator estimator, LeastSquaresFit fit, int index) =>
+        FromRow(estimator, fit.Table[index], fit.RSquared, fit.Observations);
+
+    private static ElasticityResult FromRow(
+        ElasticityEstimator estimator, CoefficientEstimate row, double rSquared, int observations) => new()
     {
         Estimator = estimator,
-        Elasticity = fit.Beta[index],
-        StandardError = fit.StandardErrors[index],
-        TStatistic = fit.TStatistic(index),
-        PValue = fit.PValue(index),
-        ConfidenceLow = fit.ConfidenceLow(index),
-        ConfidenceHigh = fit.ConfidenceHigh(index),
-        RSquared = fit.RSquared,
-        Observations = fit.Observations,
-        NaiveElasticity = fit.Beta[index],
+        Elasticity = row.Estimate,
+        StandardError = row.StandardError,
+        TStatistic = row.Statistic,
+        PValue = row.PValue,
+        ConfidenceLow = row.Low,
+        ConfidenceHigh = row.High,
+        RSquared = rSquared,
+        Observations = observations,
+        NaiveElasticity = row.Estimate,
     };
 
     private static int ControlCount(List<PriceObservation> data)

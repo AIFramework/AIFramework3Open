@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
-using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Econometrics;
 
@@ -118,6 +118,12 @@ public sealed record PanelResult : IInterpretable
     /// </remarks>
     public double ResidualScale { get; init; }
 
+    /// <summary>
+    /// Ковариационная матрица коэффициентов в порядке <see cref="Coefficients"/>; пустая — известны только
+    /// стандартные ошибки (тогда тест Хаусмана берёт диагональ из них).
+    /// </summary>
+    public Matrix CovarianceMatrix { get; init; } = new(0, 0);
+
     /// <summary>Остатки преобразованной регрессии.</summary>
     public Vector Residuals { get; init; } = new(0);
 
@@ -217,7 +223,10 @@ public sealed record HausmanResult : IInterpretable
     /// <summary>Расхождения оценок по коэффициентам.</summary>
     public IReadOnlyList<(string Variable, double Fixed, double Random, double Difference)> Differences { get; init; } = [];
 
-    /// <summary>Сколько коэффициентов не вошло в статистику: разность их дисперсий неположительна.</summary>
+    /// <summary>
+    /// На сколько ранг разности ковариаций меньше числа сравниваемых коэффициентов: столько направлений,
+    /// в которых разность неположительна, в статистику не вошло.
+    /// </summary>
     public int Excluded { get; init; }
 
     /// <summary>
@@ -273,12 +282,8 @@ public sealed record HausmanResult : IInterpretable
                 "Непринятие гипотезы не доказывает экзогенность: тест может не иметь " +
                 "мощности при малом числе объектов или слабой вариации регрессоров.")
             .WarningIf(Excluded > 0,
-                $"Коэффициентов не вошло в статистику: {Excluded} — разность их дисперсий " +
-                "неположительна. Тест опирается только на остальные.")
-            .WarningIf(Statistic < 0,
-                "Отрицательная статистика означает, что разность ковариационных матриц " +
-                "не положительно определена. Обычно это следствие малой выборки; " +
-                "результат теста в таком случае неинформативен.")
+                $"Разность ковариационных матриц вырождена или не положительно определена: {Excluded} " +
+                "направлений не вошло в статистику, степени свободы равны рангу положительной части.")
             .Warning("Классический тест Хаусмана предполагает эффективность оценки со " +
                      "случайными эффектами. При гетероскедастичности или кластеризации " +
                      "предпосылка нарушается, и корректнее использовать его робастную версию.")
@@ -366,41 +371,80 @@ public static class PanelData
                 / (fixedEffects.ResidualScale * fixedEffects.ResidualScale)
             : 1;
 
-        double statistic = 0;
-        int df = 0, excluded = 0;
+        // Общие коэффициенты (без свободного члена): номера в обеих оценках
+        var pairs = new List<(int Fixed, int Random)>();
         var differences = new List<(string, double, double, double)>();
 
-        foreach (Coefficient fe in fixedEffects.Coefficients)
+        for (int a = 0; a < fixedEffects.Coefficients.Count; a++)
         {
+            Coefficient fe = fixedEffects.Coefficients[a];
             if (fe.Name == "const") continue;
 
-            Coefficient? re = randomEffects.Coefficients.FirstOrDefault(c => c.Name == fe.Name);
-            if (re is null) continue;
+            int b = -1;
+            for (int j = 0; j < randomEffects.Coefficients.Count && b < 0; j++)
+                if (randomEffects.Coefficients[j].Name == fe.Name) b = j;
+            if (b < 0) continue;
 
-            double difference = fe.Estimate - re.Estimate;
-            differences.Add((fe.Name, fe.Estimate, re.Estimate, difference));
-
-            double variance = (fe.StandardError * fe.StandardError * scale)
-                - (re.StandardError * re.StandardError);
-
-            if (variance <= 1e-18)
-            {
-                excluded++;
-                continue;
-            }
-
-            statistic += difference * difference / variance;
-            df++;
+            Coefficient re = randomEffects.Coefficients[b];
+            pairs.Add((a, b));
+            differences.Add((fe.Name, fe.Estimate, re.Estimate, fe.Estimate - re.Estimate));
         }
+
+        int m = pairs.Count;
+        var consistent = new Vector(m);
+        var efficient = new Vector(m);
+        var consistentCovariance = new Matrix(m, m);
+        var efficientCovariance = new Matrix(m, m);
+
+        // Полная матрица, а не диагональ: ковариации между оценками тоже входят в статистику
+        for (int i = 0; i < m; i++)
+        {
+            consistent[i] = fixedEffects.Coefficients[pairs[i].Fixed].Estimate;
+            efficient[i] = randomEffects.Coefficients[pairs[i].Random].Estimate;
+
+            for (int j = 0; j < m; j++)
+            {
+                consistentCovariance[i, j] = scale * CovarianceOf(fixedEffects, pairs[i].Fixed, pairs[j].Fixed);
+                efficientCovariance[i, j] = CovarianceOf(randomEffects, pairs[i].Random, pairs[j].Random);
+            }
+        }
+
+        if (m == 0)
+        {
+            return new HausmanResult
+            {
+                Statistic = double.NaN,
+                PValue = double.NaN,
+                Differences = differences,
+            };
+        }
+
+        (StatInference.TestResult test, int df) =
+            StatInference.HausmanTest(consistent, efficient, consistentCovariance, efficientCovariance);
 
         return new HausmanResult
         {
-            Statistic = df > 0 ? statistic : double.NaN,
+            Statistic = test.Statistic,
             DegreesOfFreedom = df,
-            PValue = df > 0 ? Distributions.ChiSquarePValue(statistic, df) : double.NaN,
-            Excluded = excluded,
+            PValue = test.PValue,
+            Excluded = m - df,
             Differences = differences,
         };
+    }
+
+    /// <summary>
+    /// Ковариация двух коэффициентов оценки: из полной матрицы, а если её нет — диагональ из стандартных ошибок.
+    /// </summary>
+    private static double CovarianceOf(PanelResult result, int a, int b)
+    {
+        int k = result.Coefficients.Count;
+        if (result.CovarianceMatrix.Height == k && result.CovarianceMatrix.Width == k)
+            return result.CovarianceMatrix[a, b];
+
+        if (a != b) return 0;
+
+        double error = result.Coefficients[a].StandardError;
+        return error * error;
     }
 
     /// <summary>Объединённый МНК без учёта эффектов.</summary>
@@ -415,6 +459,7 @@ public static class PanelData
         {
             Estimator = PanelEstimator.Pooled,
             Coefficients = fit.Coefficients,
+            CovarianceMatrix = fit.CovarianceMatrix,
             RSquared = fit.RSquared,
             Units = dataset.UnitCount,
             Periods = dataset.PeriodCount,
@@ -461,6 +506,7 @@ public static class PanelData
         {
             Estimator = twoWay ? PanelEstimator.TwoWayFixedEffects : PanelEstimator.FixedEffects,
             Coefficients = fit.Coefficients,
+            CovarianceMatrix = fit.CovarianceMatrix,
             RSquared = fit.RSquared,
             Units = dataset.UnitCount,
             Periods = dataset.PeriodCount,
@@ -514,6 +560,7 @@ public static class PanelData
         {
             Estimator = PanelEstimator.RandomEffects,
             Coefficients = fit.Coefficients,
+            CovarianceMatrix = fit.CovarianceMatrix,
             RSquared = fit.RSquared,
             Units = dataset.UnitCount,
             Periods = dataset.PeriodCount,
@@ -577,6 +624,7 @@ public static class PanelData
         {
             Estimator = PanelEstimator.FirstDifference,
             Coefficients = fit.Coefficients,
+            CovarianceMatrix = fit.CovarianceMatrix,
             RSquared = fit.RSquared,
             Units = dataset.UnitCount,
             Periods = dataset.PeriodCount,
@@ -611,6 +659,7 @@ public static class PanelData
         {
             Estimator = PanelEstimator.BetweenEffects,
             Coefficients = fit.Coefficients,
+            CovarianceMatrix = fit.CovarianceMatrix,
             RSquared = fit.RSquared,
             Units = keys.Count,
             Periods = dataset.PeriodCount,

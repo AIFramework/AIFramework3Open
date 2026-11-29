@@ -257,17 +257,8 @@ public static class DynamicPanel
         for (int j = 0; j < exogenousCount; j++)
             names.Add(j < dataset.Names.Count ? dataset.Names[j] : $"x{j + 1}");
 
-        var coefficients = new List<Coefficient>(parameters);
-        for (int j = 0; j < parameters; j++)
-        {
-            double error = Math.Sqrt(Math.Max(covariance[j, j], 0));
-            double t = error > 0 ? beta[j] / error : 0;
-            double p = Distributions.NormalPValue(t);
-
-            coefficients.Add(new Coefficient(
-                names[j], beta[j], error, t, p,
-                beta[j] - (1.96 * error), beta[j] + (1.96 * error)));
-        }
+        // Оценка ОММ асимптотическая (правило Д23): z и p по нормальному закону
+        IReadOnlyList<Coefficient> coefficients = Coefficient.Table(names, beta, covariance, double.PositiveInfinity);
 
         (double sargan, double sarganP) = Sargan(z, residuals, weightInverse, instrumentColumns - parameters);
         (double ar2, double ar2P) = AutocorrelationTest(residuals, equationUnit, equationTime, 2);

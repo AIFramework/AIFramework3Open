@@ -1278,6 +1278,7 @@ namespace AI.Solvers.Chem.Qsar
         public double LeverageThreshold { get; }
         public string Property { get; init; }
         public AI.Solvers.Chem.Qsar.QsarQuality Quality { get; }
+        public System.Collections.Generic.IReadOnlyList<string> Warnings { get; }
         public bool InDomain(string smiles) { }
         public AI.Insights.Interpretation Interpret() { }
         public double Leverage(AI.Solvers.Chem.Qsar.DescriptorSet descriptors) { }

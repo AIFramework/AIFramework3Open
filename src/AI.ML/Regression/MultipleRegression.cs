@@ -13,6 +13,7 @@ using AI.HighLevelFunctions;
 using AI.MathUtils.Algebra;
 using AI.Statistics;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -30,8 +31,6 @@ public class MultipleRegression : IRegression
 
     [JsonIgnore] private Vector[] _x;
     [JsonIgnore] private double[] _y;
-    [JsonIgnore] private Matrix A;
-    [JsonIgnore] private Vector B;
     [JsonIgnore] private int n;
     [JsonIgnore] private int m;
     [JsonIgnore] private readonly bool IsScale;
@@ -56,6 +55,13 @@ public class MultipleRegression : IRegression
         private set;
     }
 
+    /// <summary>
+    /// Предупреждения последнего обучения <see cref="Train"/>: линейная зависимость признаков,
+    /// сильная мультиколлинеарность (от МНК ядра <see cref="OrdinaryLeastSquares"/>); пусто — замечаний нет
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> Warnings { get; private set; } = [];
+
 
 
     /// <summary>
@@ -77,52 +83,6 @@ public class MultipleRegression : IRegression
         LoadModel(path);
     }
 
-    // Составление матрицы
-    private void GenA()
-    {
-        A = new Matrix(m, m);
-        for (int i = 0; i < m; i++)
-        {
-            for (int j = 0; j < m; j++)
-            {
-
-                double c = 0;
-                for (int k = 0; k < n; k++)
-                {
-                    c += _x[k][i] * _x[k][j];
-                }
-
-                A[i, j] = c;
-            }
-        }
-    }
-
-
-
-    // Вектор ответа
-    private void GenB()
-    {
-        B = new Vector(m);
-        for (int i = 0; i < m; i++)
-        {
-            double c = 0;
-
-            for (int j = 0; j < n; j++)
-            {
-                c += _x[j][i] * _y[j];
-            }
-
-            B[i] = c;
-        }
-
-    }
-
-    // Генерация параметров системы
-    private void GenParam()
-    {
-        _param = LuDecomposition.Solve(A, B);
-    }
-
     /// <summary>
     /// Прогноз
     /// </summary>
@@ -134,7 +94,11 @@ public class MultipleRegression : IRegression
 
         Vector inp = vect.AddOne();
         inp -= mean;
-        inp /= std;
+
+        // Признак без разброса при обучении нормировался в нули (Vector.ScaleData) — так же и здесь, а не 0/0
+        for (int i = 0; i < inp.Count; i++)
+            inp[i] = std[i] == 0 ? 0 : inp[i] / std[i];
+
         return AnalyticGeometryFunctions.Dot(inp, _param);
     }
 
@@ -198,9 +162,12 @@ public class MultipleRegression : IRegression
     public void Train(Vector[] data, Vector targets)
     {
         DataPrepaire(data, targets);
-        GenA();
-        GenB();
-        GenParam();
+
+        // Признаки с единицей впереди (AddOne) — матрица плана со столбцом констант; решение — МНК ядра (QR, без
+        // нормальных уравнений), при линейной зависимости признаков — решение наименьшей нормы и предупреждение
+        LeastSquaresFit fit = OrdinaryLeastSquares.Fit(Matrix.FromVectorsAsRows(_x), new Vector(_y));
+        _param = fit.Coefficients;
+        Warnings = fit.Warnings;
     }
 
     /// <summary>

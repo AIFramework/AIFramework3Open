@@ -154,6 +154,9 @@ public sealed class ExponentialSmoothing
             _ => "Хольт — Уинтерс (мультипликативная сезонность)",
         };
 
+        // AIC по сумме квадратов ошибок прогноза на шаг: n·ln(RSS/n) + 2(k + 1) — гауссово −2ℓ + 2k без
+        // слагаемого n·(ln 2π + 1), в той же шкале, что AIC ARIMA этой сборки. Правдоподобие не считается,
+        // поэтому StatInference.InformationCriteria не применяется: он сдвинул бы публичный AIC
         return new ForecastResult
         {
             Model = name,

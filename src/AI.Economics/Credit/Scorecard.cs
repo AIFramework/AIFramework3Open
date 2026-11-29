@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
-using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Economics.Credit;
 
@@ -34,7 +34,7 @@ public sealed record ScorecardOptions
     /// <summary>Число баллов, удваивающее шансы.</summary>
     public double PointsToDoubleOdds { get; init; } = 20;
 
-    /// <summary>Коэффициент гребневой регуляризации логистической регрессии.</summary>
+    /// <summary>Коэффициент гребневой регуляризации логистической регрессии (без штрафа свободного члена).</summary>
     public double Ridge { get; init; } = 1e-3;
 }
 
@@ -75,6 +75,12 @@ public sealed record ScorecardResult : IInterpretable
 
     /// <summary>Минимальный и максимальный достижимый балл.</summary>
     public (double Min, double Max) ScoreRange { get; init; }
+
+    /// <summary>
+    /// Предупреждения оценивания логистической регрессии: необратимый гессиан (коллинеарные признаки,
+    /// полное разделение классов), отсутствие сходимости.
+    /// </summary>
+    public IReadOnlyList<string> ModelWarnings { get; init; } = [];
 
     /// <inheritdoc />
     public Interpretation Interpret()
@@ -124,6 +130,9 @@ public sealed record ScorecardResult : IInterpretable
                 "Есть признаки с отрицательным коэффициентом при весе доказательства. " +
                 "Это означает, что модель переворачивает смысл переменной — обычно признак " +
                 "коллинеарности с другой.")
+            .WarningIf(ModelWarnings.Count > 0,
+                $"Логистическая регрессия оценена ненадёжно: {string.Join(" ", ModelWarnings)} " +
+                "Баллы такой карты не годятся для решений: уберите коллинеарные признаки.")
             .WarningIf(Quality.Defaults < 100,
                 $"Дефолтов в обучающей выборке всего {Quality.Defaults}. Отраслевое правило " +
                 "требует минимум несколько сотен для устойчивой скоркарты.")
@@ -222,8 +231,8 @@ public sealed class Scorecard
 
         int n = values.Height;
         int k = _variables.Length;
-        var design = new double[n, k + 1];
-        var target = new double[n];
+        var design = new Matrix(n, k + 1);
+        var target = new Vector(n);
 
         for (int i = 0; i < n; i++)
         {
@@ -236,22 +245,15 @@ public sealed class Scorecard
             target[i] = defaults[i] ? 1 : 0;
         }
 
-        var model = new LogisticRegression();
-        model.Fit(design, target, options.Ridge);
+        LogitFit model = BinaryLogit.Fit(design, target, ridge: options.Ridge);
 
-        _intercept = model.Beta[0];
-        _coefficients = model.Beta.Skip(1).ToArray();
+        _intercept = model.Coefficients[0];
+        _coefficients = model.Coefficients.Skip(1).ToArray();
 
         _factor = options.PointsToDoubleOdds / Math.Log(2);
         _offset = options.BaseScore - (_factor * Math.Log(options.BaseOdds));
 
-        var probabilities = new Vector(n);
-        for (int i = 0; i < n; i++)
-        {
-            var row = new double[k + 1];
-            for (int j = 0; j <= k; j++) row[j] = design[i, j];
-            probabilities[i] = model.Predict(row);
-        }
+        var probabilities = new Vector(model.Probabilities.ToArray());
 
         var points = new List<ScorecardPoint>();
         double minScore = 0, maxScore = 0;
@@ -284,6 +286,7 @@ public sealed class Scorecard
             PointsToDoubleOdds = options.PointsToDoubleOdds,
             ScoreRange = (minScore, maxScore),
             Quality = ScoreMetrics.Evaluate(probabilities, defaults),
+            ModelWarnings = model.Warnings,
         };
     }
 

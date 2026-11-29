@@ -1,5 +1,6 @@
 #nullable enable
 
+using AI.HighLevelFunctions;
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
 using System;
@@ -53,7 +54,7 @@ public sealed class LeastSquaresResult
     /// <param name="relativeTolerance">Порог относительно наибольшего сингулярного числа.</param>
     public int JacobianRank(double relativeTolerance = 1e-10)
     {
-        var (_, sigma, _) = Svd.Decompose(Jacobian);
+        var (_, sigma, _) = SingularValueDecomposition.Decompose(Jacobian);
         double largest = 0;
 
         foreach (double value in sigma)

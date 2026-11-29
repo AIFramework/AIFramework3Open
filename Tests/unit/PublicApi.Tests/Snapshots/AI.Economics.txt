@@ -789,6 +789,7 @@ namespace AI.Economics.Credit
         public double BasePoints { get; init; }
         public System.Collections.Generic.IReadOnlyList<double> Coefficients { get; init; }
         public double Intercept { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> ModelWarnings { get; init; }
         public System.Collections.Generic.IReadOnlyList<AI.Economics.Credit.ScorecardPoint> Points { get; init; }
         public double PointsToDoubleOdds { get; init; }
         public AI.Economics.Credit.ScoreQuality Quality { get; init; }
@@ -1543,6 +1544,7 @@ namespace AI.Economics.Marketing
         public double AverageTreatmentEffect { get; init; }
         public System.Collections.Generic.IReadOnlyList<AI.Economics.Marketing.UpliftDecile> Groups { get; init; }
         public double MarginPerConversion { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> ModelWarnings { get; init; }
         public int Observations { get; init; }
         public double ProfitTargeted { get; init; }
         public double ProfitThreshold { get; init; }
@@ -2607,6 +2609,7 @@ namespace AI.Economics.Statements
         public System.Collections.Generic.IReadOnlyList<AI.Economics.Statements.FeatureImportance> Importances { get; init; }
         public AI.Economics.Credit.ScoreQuality InSample { get; init; }
         public AI.Economics.Statements.BankruptcyModelKind Model { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> ModelWarnings { get; init; }
         public int Observations { get; init; }
         public double OverfitGap { get; }
         public AI.Insights.Interpretation Interpret() { }

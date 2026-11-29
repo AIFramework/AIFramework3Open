@@ -45,21 +45,21 @@ $$A = U\,\Sigma\,V^T$$
 
 ## API
 
-Разложение живёт **не в `AI.Geometry`**, а в `AI.ClassicMath.MatrixUtils` — это статический класс `Svd` без состояния, поэтому свойств `U`, `S`, `V` у него нет: всё возвращается кортежем.
+Разложение одно во фреймворке и живёт в ядре: статический класс `SingularValueDecomposition` (`AI.HighLevelFunctions`), всё возвращается кортежем. Сингулярные числа идут по убыванию, как в `numpy.linalg.svd`; столбцы U при нулевых числах дополнены до ортонормированного набора. Прежнее имя `AI.ClassicMath.MatrixUtils.Svd` оставлено переходником с пометкой `[Obsolete]`.
 
 | Член | Описание |
 |------|----------|
-| `Svd.Decompose(Matrix A)` | `(Matrix U, double[] sigma, Matrix V)` |
-| `Svd.DecomposeVector(Matrix A)` | То же, но $\sigma$ как `Vector` |
+| `SingularValueDecomposition.Decompose(Matrix A)` | `(Matrix U, double[] sigma, Matrix V)` |
+| `SingularValueDecomposition.DecomposeVector(Matrix A)` | То же, но $\sigma$ как `Vector` |
 
 $\Sigma$ отдаётся вектором сингулярных чисел, а не матрицей: диагональ приходится собирать самому.
 
-Исходник: `src/AI.ClassicMath/MatrixUtils/Svd.cs`.
+Исходник: `src/AI/HighLevelFunctions/SingularValueDecomposition.cs`.
 
 ## Код
 
 ```csharp
-using AI.ClassicMath.MatrixUtils;
+using AI.HighLevelFunctions;
 using AI.DataStructs.Algebraic;
 
 var A = new Matrix(3, 3);
@@ -67,7 +67,7 @@ A[0, 0] = 4; A[0, 1] = 0; A[0, 2] = 1;
 A[1, 0] = 0; A[1, 1] = 3; A[1, 2] = 0;
 A[2, 0] = 1; A[2, 1] = 0; A[2, 2] = 2;
 
-var (U, sigma, V) = Svd.Decompose(A);
+var (U, sigma, V) = SingularValueDecomposition.Decompose(A);
 
 Console.WriteLine($"σ = [{string.Join(", ", sigma.Select(s => s.ToString("F4")))}]");
 Console.WriteLine($"Число обусловленности: {sigma[0] / sigma[^1]:F2}");

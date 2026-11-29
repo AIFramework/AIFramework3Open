@@ -1,3 +1,4 @@
+using AI.Statistics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -174,8 +175,10 @@ public sealed partial class CoxProportionalHazards
         for (int j = 0; j < p; j++)
         {
             double se = estimateCovariance is null ? double.NaN : Math.Sqrt(Math.Max(estimateCovariance[j, j], 0));
-            double z = se > 0 ? beta[j] / se : double.NaN;
-            double pv = double.IsNaN(z) ? double.NaN : Distributions.NormalPValue(z);
+            // Модель правдоподобия: z, p и интервал по нормальному закону — общее правило таблицы коэффициентов
+            CoefficientEstimate row = CoefficientEstimate.Table([beta[j]], [se > 0 ? se : double.NaN], double.PositiveInfinity)[0];
+            double z = row.Statistic;
+            double pv = row.PValue;
 
             coefficients.Add(new CoxCoefficient
             {
@@ -183,8 +186,8 @@ public sealed partial class CoxProportionalHazards
                 Beta = beta[j],
                 StandardError = se,
                 HazardRatio = Math.Exp(beta[j]),
-                HazardRatioLower = Math.Exp(beta[j] - (1.959963985 * se)),
-                HazardRatioUpper = Math.Exp(beta[j] + (1.959963985 * se)),
+                HazardRatioLower = Math.Exp(row.Low),
+                HazardRatioUpper = Math.Exp(row.High),
                 ZScore = z,
                 PValue = pv,
             });

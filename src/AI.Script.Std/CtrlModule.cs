@@ -1,5 +1,3 @@
-using AI.HighLevelFunctions;
-using AI.ClassicMath.MatrixUtils;
 using AI.ControlSystems.Linear;
 using AI.ControlSystems.Observers;
 using AI.ControlSystems.Optimal;
@@ -8,6 +6,7 @@ using AI.DataStructs.Algebraic;
 using AI.Script.Binding;
 using AI.Script.Runtime;
 using AI.Script.Semantics;
+using AI.Statistics;
 
 namespace AI.Script.Std;
 
@@ -30,11 +29,24 @@ public sealed class ArxModel
     /// <summary>Порядок модели.</summary>
     public int Order => A.Count;
 
+    /// <summary>
+    /// Предупреждения опознания: регрессоры линейно зависимы (вход слишком беден — коэффициенты не
+    /// идентифицированы), сильная мультиколлинеарность; пусто — замечаний нет либо модель собрана из готовых коэффициентов.
+    /// </summary>
+    public IReadOnlyList<string> Warnings { get; }
+
     /// <summary>Создаёт модель.</summary>
     public ArxModel(Vector a, Vector b)
+        : this(a, b, [])
+    {
+    }
+
+    /// <summary>Создаёт модель с предупреждениями опознания.</summary>
+    internal ArxModel(Vector a, Vector b, IReadOnlyList<string> warnings)
     {
         A = a;
         B = b;
+        Warnings = warnings;
     }
 
     /// <summary>Статический коэффициент передачи.</summary>
@@ -90,7 +102,9 @@ public sealed class ArxModel
     }
 
     /// <inheritdoc/>
-    public override string ToString() => $"ARX порядка {Order}, K = {ScriptFormatter.Number(Gain)}";
+    public override string ToString() => Warnings.Count == 0
+        ? $"ARX порядка {Order}, K = {ScriptFormatter.Number(Gain)}"
+        : $"ARX порядка {Order}, K = {ScriptFormatter.Number(Gain)}; предупреждение: {string.Join(" ", Warnings)}";
 }
 
 /// <summary>
@@ -117,9 +131,10 @@ public static class CtrlModule
     /// Опознаёт объект по записи входа и выхода методом наименьших квадратов.
     /// </summary>
     /// <remarks>
-    /// Задача сводится к переопределённой линейной системе и решается через нормальные
-    /// уравнения с псевдообратной матрицей: она справляется и с почти вырожденным случаем,
-    /// который для реальных логов скорее правило, чем исключение.
+    /// Задача сводится к переопределённой линейной системе и решается МНК ядра
+    /// (<see cref="AI.Statistics.OrdinaryLeastSquares"/>, QR без нормальных уравнений). Почти вырожденный
+    /// лог — для реальных объектов скорее правило — даёт решение наименьшей нормы и предупреждение
+    /// в <c>describe().warnings</c>, а не молча подправленные коэффициенты.
     /// </remarks>
     [ScriptFn("identify", "Опознаёт ARX-модель объекта по логу входа и выхода", Returns = PlantHandle,
         Example = "let plant = ctrl.identify(u: log[\"u\"], y: log[\"y\"], order: 2)")]
@@ -139,7 +154,8 @@ public static class CtrlModule
 
         int rows = y.Count - order;
 
-        if (rows < 2 * order)
+        // Строк регрессии должно быть больше, чем коэффициентов (2·порядок): иначе не остаётся степеней свободы
+        if (rows <= 2 * order)
         {
             throw new ScriptError(
                 DiagnosticCodes.SizeMismatch,
@@ -163,7 +179,8 @@ public static class CtrlModule
             target[k] = y[t];
         }
 
-        Vector theta = LeastSquares(regressors, target, "ctrl.identify");
+        LeastSquaresFit fit = OrdinaryLeastSquares.Fit(regressors, target);
+        Vector theta = fit.Coefficients;
 
         var a = new Vector(order);
         var b = new Vector(order);
@@ -174,7 +191,7 @@ public static class CtrlModule
             b[i] = theta[order + i];
         }
 
-        var model = new ArxModel(a, b);
+        var model = new ArxModel(a, b, fit.Warnings);
 
         return new ScriptHandle(PlantHandle, model, model.ToString());
     }
@@ -190,7 +207,7 @@ public static class CtrlModule
         return new ScriptHandle(PlantHandle, model, model.ToString());
     }
 
-    [ScriptFn("describe", "Характеристики модели: порядок, коэффициент передачи, коэффициенты",
+    [ScriptFn("describe", "Характеристики модели: порядок, коэффициент передачи, коэффициенты, предупреждения опознания",
         Example = "plant.describe()")]
     [ScriptMethod(PlantHandle)]
     public static ScriptRecord Describe([ScriptParam("модель объекта")] ScriptHandle plant)
@@ -203,6 +220,7 @@ public static class CtrlModule
             new KeyValuePair<string, ScriptValue>("gain", ScriptValue.Num(model.Gain)),
             new KeyValuePair<string, ScriptValue>("a", ScriptValue.Vec(model.A)),
             new KeyValuePair<string, ScriptValue>("b", ScriptValue.Vec(model.B)),
+            new KeyValuePair<string, ScriptValue>("warnings", ScriptValue.List(ScriptList.Own([.. model.Warnings.Select(ScriptValue.Str)]))),
         ]);
     }
 
@@ -487,58 +505,4 @@ public static class CtrlModule
     /// полагается проверить симуляцией.
     /// </remarks>
     private static double DominantPole(Vector a) => a.Count == 0 ? 0 : -a[0];
-
-    /// <summary>
-    /// Решение переопределённой системы методом наименьших квадратов.
-    /// </summary>
-    /// <remarks>
-    /// Через нормальные уравнения <c>XᵀX θ = Xᵀy</c>: матрица <c>XᵀX</c> мала (порядок модели
-    /// умножить на два) и решается напрямую, а псевдообратная от высокой матрицы регрессоров
-    /// стоила бы разложения там, где хватает системы из четырёх уравнений.
-    /// <para>
-    /// К диагонали добавляется малая величина: логи реальных объектов часто почти вырождены,
-    /// и без этого система оказывается неразрешимой на данных, по которым модель всё же
-    /// восстанавливается.
-    /// </para>
-    /// </remarks>
-    private static Vector LeastSquares(Matrix design, Vector target, string what)
-    {
-        int columns = design.Width;
-        int rows = design.Height;
-
-        var normal = new Matrix(columns, columns);
-        var right = new Vector(columns);
-
-        for (int i = 0; i < columns; i++)
-        {
-            for (int j = 0; j < columns; j++)
-            {
-                double sum = 0;
-
-                for (int k = 0; k < rows; k++) sum += design[k, i] * design[k, j];
-
-                normal[i, j] = sum;
-            }
-
-            normal[i, i] += 1e-9;
-
-            double product = 0;
-
-            for (int k = 0; k < rows; k++) product += design[k, i] * target[k];
-
-            right[i] = product;
-        }
-
-        try
-        {
-            return LuDecomposition.Solve(normal, right);
-        }
-        catch (Exception exception) when (exception is not ScriptError)
-        {
-            throw new ScriptError(
-                DiagnosticCodes.FunctionFailed,
-                $"{what}: система нормальных уравнений неразрешима — {exception.Message}",
-                "вход слишком беден: подайте на объект более разнообразный сигнал");
-        }
-    }
 }

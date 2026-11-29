@@ -1,10 +1,9 @@
+using AI.DataStructs.Algebraic;
+using AI.Statistics;
+
 namespace AI.Psychology.Internal;
 
 /// <summary>Мелкая численная арифметика, общая для моделей сборки</summary>
-/// <remarks>
-/// Прямая по методу наименьших квадратов здесь своя: в ядре её нет, а единственная готовая —
-/// в химической метрологии, и тянуть ради неё зависимость на химию психологии незачем.
-/// </remarks>
 internal static class Numerics
 {
     /// <summary>Логистическая функция без переполнения при больших по модулю аргументах</summary>
@@ -16,34 +15,40 @@ internal static class Numerics
         => x > 0 ? x + Math.Log(1 + Math.Exp(-x)) : Math.Log(1 + Math.Exp(x));
 
     /// <summary>Прямая y = a + b·x методом наименьших квадратов и доля объяснённой дисперсии</summary>
+    /// <remarks>Частный случай МНК ядра (<see cref="OrdinaryLeastSquares"/>) с матрицей плана [1, x].</remarks>
+    /// <exception cref="ArgumentException">
+    /// Длины не совпадают, пар не больше двух (МНК ядра требует остаточных степеней свободы), все x совпадают.
+    /// </exception>
     public static (double Intercept, double Slope, double RSquared) Line(IReadOnlyList<double> x, IReadOnlyList<double> y)
     {
         ArgumentNullException.ThrowIfNull(x);
         ArgumentNullException.ThrowIfNull(y);
 
-        if (x.Count != y.Count || x.Count < 2)
-            throw new ArgumentException("Нужны хотя бы две пары значений одинаковой длины", nameof(y));
+        if (x.Count != y.Count)
+            throw new ArgumentException("Нужны пары значений одинаковой длины", nameof(y));
 
-        double meanX = x.Average(), meanY = y.Average();
-        double sxx = 0, sxy = 0, syy = 0;
+        var design = new Matrix(x.Count, 2);
+        var response = new Vector(y.Count);
 
         for (int i = 0; i < x.Count; i++)
         {
             RequireFinite(x[i], nameof(x));
             RequireFinite(y[i], nameof(y));
 
-            double dx = x[i] - meanX, dy = y[i] - meanY;
-            sxx += dx * dx;
-            sxy += dx * dy;
-            syy += dy * dy;
+            design[i, 0] = 1;
+            design[i, 1] = x[i];
+            response[i] = y[i];
         }
 
-        if (sxx == 0)
+        LeastSquaresFit fit = OrdinaryLeastSquares.Fit(design, response);
+
+        if (fit.Rank < 2)
             throw new ArgumentException("Все значения аргумента совпадают: наклон не определён", nameof(x));
 
-        double slope = sxy / sxx;
+        // Все y одинаковы: прямая точная, доля объяснённой дисперсии по соглашению 1 (у МНК ядра она 0/0)
+        double rSquared = double.IsNaN(fit.RSquared) ? 1 : fit.RSquared;
 
-        return (meanY - (slope * meanX), slope, syy == 0 ? 1 : sxy * sxy / (sxx * syy));
+        return (fit.Coefficients[0], fit.Coefficients[1], rSquared);
     }
 
     /// <summary>Требует конечное число</summary>

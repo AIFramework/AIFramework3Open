@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
-using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Economics.Credit;
 
@@ -278,8 +278,8 @@ public static class VintageAnalysis
     {
         if (profiles.Count < 3) return (0, 1);
 
-        var design = new double[profiles.Count, 2];
-        var response = new double[profiles.Count];
+        var design = new Matrix(profiles.Count, 2);
+        var response = new Vector(profiles.Count);
 
         for (int i = 0; i < profiles.Count; i++)
         {
@@ -288,7 +288,9 @@ public static class VintageAnalysis
             response[i] = profiles[i].LossAtCommonAge;
         }
 
-        OlsFit? fit = Ols.Fit(design, response);
-        return fit is null ? (0, 1) : (fit.Beta[1], fit.PValue(1));
+        // Столбцы «1» и «номер винтажа» при трёх и более винтажах независимы, вырождения не бывает.
+        // p-значение — по t(m − 2), как у МНК: винтажей обычно единицы, нормальное приближение здесь занижало p
+        CoefficientEstimate slope = OrdinaryLeastSquares.Fit(design, response).Table[1];
+        return (slope.Estimate, slope.PValue);
     }
 }

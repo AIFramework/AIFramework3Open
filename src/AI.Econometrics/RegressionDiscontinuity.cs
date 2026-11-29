@@ -4,6 +4,7 @@ using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
 using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Econometrics;
 
@@ -51,15 +52,21 @@ public sealed record RddResult : IInterpretable
     /// <summary>Уровень значимости проверки плотности.</summary>
     public double DensityPValue { get; init; } = 1;
 
+    /// <summary>
+    /// Остаточные степени свободы локальной регрессии на пороге; по ним считаются p-значение и интервал
+    /// (правило Д23: разрывный дизайн — МНК-семейство, распределение Стьюдента).
+    /// <see cref="double.PositiveInfinity"/> — нормальный закон.
+    /// </summary>
+    public double DegreesOfFreedom { get; init; } = double.PositiveInfinity;
+
     /// <summary>Уровень значимости оценки эффекта.</summary>
-    public double PValue =>
-        StandardError > 0 ? Distributions.NormalPValue(Effect / StandardError) : 1;
+    public double PValue => StandardError > 0 ? Inference(Effect, StandardError).PValue : 1;
 
     /// <summary>Нижняя граница 95-процентного интервала.</summary>
-    public double ConfidenceLow => Effect - (1.96 * StandardError);
+    public double ConfidenceLow => Inference(Effect, StandardError).Low;
 
     /// <summary>Верхняя граница 95-процентного интервала.</summary>
-    public double ConfidenceHigh => Effect + (1.96 * StandardError);
+    public double ConfidenceHigh => Inference(Effect, StandardError).High;
 
     /// <inheritdoc />
     public Interpretation Interpret()
@@ -67,8 +74,9 @@ public sealed record RddResult : IInterpretable
         bool significant = PValue < 0.05;
         bool densityJump = DensityPValue < 0.05;
 
+        // Ложные пороги проверяются при тех же степенях свободы, что и основной: полосы той же ширины
         var placeboSignificant = Placebo
-            .Where(p => p.StandardError > 0 && Math.Abs(p.Effect / p.StandardError) > 1.96)
+            .Where(p => p.StandardError > 0 && Inference(p.Effect, p.StandardError).PValue < 0.05)
             .ToList();
 
         double sensitivitySpread = Sensitivity.Count > 0
@@ -133,6 +141,10 @@ public sealed record RddResult : IInterpretable
                             "порогах — без этих двух проверок дизайн не считается обоснованным.")
             .Build();
     }
+
+    /// <summary>Строка таблицы по единому правилу ядра при степенях свободы оценки.</summary>
+    private CoefficientEstimate Inference(double effect, double error) =>
+        CoefficientEstimate.Table([effect], [error], DegreesOfFreedom)[0];
 }
 
 /// <summary>
@@ -228,6 +240,9 @@ public static class RegressionDiscontinuity
             Placebo = placebo,
             DensityStatistic = densityStatistic,
             DensityPValue = densityP,
+
+            // Локальная регрессия оценивает четыре коэффициента по наблюдениям в полосе
+            DegreesOfFreedom = Math.Max(1, leftCount + rightCount - 4),
         };
     }
 

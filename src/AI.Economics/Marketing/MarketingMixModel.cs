@@ -4,6 +4,7 @@ using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
 using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Economics.Marketing;
 
@@ -38,7 +39,10 @@ public sealed record MmmInput
     /// <summary>Включать ли линейный тренд.</summary>
     public bool IncludeTrend { get; init; } = true;
 
-    /// <summary>Коэффициент гребневой регуляризации.</summary>
+    /// <summary>
+    /// Коэффициент гребневой регуляризации. Штрафуются все коэффициенты, кроме свободного члена:
+    /// медийные каналы, тренд, сезонность и контроли.
+    /// </summary>
     public double Ridge { get; init; } = 1.0;
 
     /// <summary>Доля маржи в продажах — для пересчёта вклада в прибыль.</summary>
@@ -267,8 +271,14 @@ public static class MarketingMixModel
         double[][] transformed = Transform(spend, decay, shape, point);
 
         double[,] design = Combine(transformed, baseColumns);
-        OlsFit fit = Ols.Fit(design, y, input.Ridge)
-            ?? throw new ArgumentException("Матрица регрессоров вырождена.", nameof(input));
+        LeastSquaresFit fit = Regress(design, y, input.Ridge);
+
+        // Канон при линейно зависимых регрессорах (возможно лишь без гребня) даёт решение наименьшей
+        // нормы; вклады каналов по нему не идентифицированы, поэтому отказ сохраняется явно
+        if (fit.Rank < fit.Parameters)
+            throw new ArgumentException(
+                $"Матрица регрессоров вырождена: ранг {fit.Rank} из {fit.Parameters}. Задайте гребень Ridge > 0 " +
+                "или уберите повторяющиеся контрольные переменные.", nameof(input));
 
         return BuildResult(input, fit, transformed, spend, decay, shape, point, baseColumns, y);
     }
@@ -316,13 +326,14 @@ public static class MarketingMixModel
         double[][] transformed = Transform(spend, decay, shape, point);
         double[,] design = Combine(transformed, baseColumns);
 
-        OlsFit? fit = Ols.Fit(design, y, ridge);
-        if (fit is null) return double.PositiveInfinity;
-
-        double rss = 0;
-        for (int i = 0; i < fit.Residuals.Length; i++) rss += fit.Residuals[i] * fit.Residuals[i];
-        return rss;
+        // Точка с вырожденной матрицей недопустима: на ней итоговая оценка откажет
+        LeastSquaresFit fit = Regress(design, y, ridge);
+        return fit.Rank < fit.Parameters ? double.PositiveInfinity : fit.ResidualSumOfSquares;
     }
+
+    /// <summary>Гребневой МНК без штрафа свободного члена (столбца констант базовой линии).</summary>
+    private static LeastSquaresFit Regress(double[,] design, double[] y, double ridge) =>
+        OrdinaryLeastSquares.Fit(new Matrix(design), new Vector(y), new LeastSquaresOptions { Ridge = ridge });
 
     /// <summary>Переводит неограниченные параметры в допустимые диапазоны.</summary>
     private static (double[] Decay, double[] Shape, double[] Point) Decode(double[] parameters, double[] medians)
@@ -421,7 +432,7 @@ public static class MarketingMixModel
     }
 
     private static MmmResult BuildResult(
-        MmmInput input, OlsFit fit, double[][] transformed, double[][] spend,
+        MmmInput input, LeastSquaresFit fit, double[][] transformed, double[][] spend,
         double[] decay, double[] shape, double[] point, double[,] baseColumns, double[] y)
     {
         int n = y.Length;
@@ -436,11 +447,11 @@ public static class MarketingMixModel
         for (int t = 0; t < n; t++)
         {
             double media = 0;
-            for (int c = 0; c < channels; c++) media += fit.Beta[c] * transformed[c][t];
+            for (int c = 0; c < channels; c++) media += fit.Coefficients[c] * transformed[c][t];
 
             double basePart = 0;
             for (int j = 0; j < baseColumns.GetLength(1); j++)
-                basePart += fit.Beta[channels + j] * baseColumns[t, j];
+                basePart += fit.Coefficients[channels + j] * baseColumns[t, j];
 
             baseline[t] = basePart;
             fitted[t] = media + basePart;
@@ -463,12 +474,12 @@ public static class MarketingMixModel
             double total = 0;
             for (int t = 0; t < n; t++)
             {
-                contribution[t] = fit.Beta[c] * transformed[c][t];
+                contribution[t] = fit.Coefficients[c] * transformed[c][t];
                 total += contribution[t];
             }
 
             double channelSpend = spend[c].Sum();
-            double marginal = MarginalReturn(spend[c], decay[c], shape[c], point[c], fit.Beta[c], input.MarginRate);
+            double marginal = MarginalReturn(spend[c], decay[c], shape[c], point[c], fit.Coefficients[c], input.MarginRate);
             double steadyState = spend[c].Average() / Math.Max(1.0 - decay[c], 1e-6);
 
             effects.Add(new ChannelEffect
@@ -477,7 +488,7 @@ public static class MarketingMixModel
                 Decay = decay[c],
                 SaturationPoint = point[c],
                 SaturationShape = shape[c],
-                Coefficient = fit.Beta[c],
+                Coefficient = fit.Coefficients[c],
                 TotalContribution = total,
                 ContributionShare = totalSales > 0 ? total / totalSales : 0,
                 TotalSpend = channelSpend,

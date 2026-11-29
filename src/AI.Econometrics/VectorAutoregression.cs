@@ -4,7 +4,7 @@ using System.Linq;
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
-using AI.Econometrics.Numerics;
+using AI.Statistics;
 using AI.HighLevelFunctions;
 
 namespace AI.Econometrics;
@@ -227,6 +227,7 @@ public static class VectorAutoregression
         double logLikelihood = -0.5 * rows
             * ((k * Math.Log(2 * Math.PI)) + CholeskyDecomposition.LogDeterminantFromFactor(factor.Lower) + k);
         int parameters = k * regressors;
+        (double aic, double bic) = StatInference.InformationCriteria(logLikelihood, parameters, rows);
 
         return new VarResult
         {
@@ -236,8 +237,8 @@ public static class VectorAutoregression
             ResidualCovariance = covariance,
             Residuals = residuals,
             LogLikelihood = logLikelihood,
-            Aic = (-2 * logLikelihood) + (2 * parameters),
-            Bic = (-2 * logLikelihood) + (parameters * Math.Log(rows)),
+            Aic = aic,
+            Bic = bic,
             SpectralRadius = Eigen.SpectralRadius(Companion(coefficients, order)),
             CovarianceShift = factor.Shift,
             Granger = GrangerTests(data, order, labels),
@@ -446,13 +447,13 @@ public static class VectorAutoregression
                 double rssRestricted = Diagnostics.Rss(limited.Residuals);
                 int df = rows - fullColumns;
 
-                double f = df > 0 && rssFull > 0
-                    ? (rssRestricted - rssFull) / order / (rssFull / df)
-                    : 0;
+                // Исключение лагов источника — вложенная модель: F по суммам квадратов ядра
+                StatInference.TestResult? test = df > 0 && rssFull > 0
+                    ? StatInference.NestedFTest(rssRestricted, rssFull, order, df)
+                    : null;
 
                 tests.Add(new GrangerTest(
-                    names[source], names[target], f,
-                    Distributions.FPValue(f, order, Math.Max(1, df))));
+                    names[source], names[target], test?.Statistic ?? 0, test?.PValue ?? double.NaN));
             }
         }
 

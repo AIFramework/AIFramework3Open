@@ -2,6 +2,7 @@
 using AI.ML.Regression;
 using AI.Statistics;
 using System;
+using System.Collections.Generic;
 
 namespace AI.ML.Regression;
 
@@ -41,6 +42,12 @@ public class LinearRegression : IRegressor
     /// Параметры линейной регрессии
     /// </summary>
     public LinearRegressionModel Lrm { get; set; }
+
+    /// <summary>
+    /// Предупреждения последнего обучения: линейная зависимость (все x одинаковы — наклон не определён,
+    /// показано решение наименьшей нормы: наклон 0, свободный член — среднее y); пусто — замечаний нет
+    /// </summary>
+    public IReadOnlyList<string> Warnings { get; private set; } = [];
 
     /// <summary>
     /// Конструктор по умолчанию (для последующего вызова Fit)
@@ -112,10 +119,19 @@ public class LinearRegression : IRegressor
         return string.Format("f(x) ={0}*x+({1})", Lrm.Slope, Lrm.Intercept);
     }
 
+    // Парная регрессия — частный случай МНК ядра с матрицей плана [1, x]
     private void FitInternal(Vector x, Vector y)
     {
-        double d = Statistic.CalcVariance(x);
-        Lrm.Slope = Statistic.Cov(x, y) / (d == 0 ? 1e-9 : d);
-        Lrm.Intercept = Statistic.ExpectedValue(y) - (Lrm.Slope * Statistic.ExpectedValue(x));
+        var design = new Matrix(x.Count, 2);
+        for (int i = 0; i < x.Count; i++)
+        {
+            design[i, 0] = 1;
+            design[i, 1] = x[i];
+        }
+
+        LeastSquaresFit fit = OrdinaryLeastSquares.Fit(design, y);
+        Lrm.Intercept = fit.Coefficients[0];
+        Lrm.Slope = fit.Coefficients[1];
+        Warnings = fit.Warnings;
     }
 }

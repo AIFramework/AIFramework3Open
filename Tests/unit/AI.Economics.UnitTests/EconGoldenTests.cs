@@ -109,7 +109,9 @@ public class EconGoldenTests
             double halfWidth = (result.ForecastUpper[h] - result.ForecastLower[h]) / 2;
 
             AssertRelative(forecast[h], result.Forecast[h], 1e-6);
-            AssertRelative(1.96 * standardError[h], halfWidth, 1e-6);
+            // Было 1.96 → стало точный квантиль 1.959963985: интервал StateSpace теперь, как get_forecast statsmodels,
+            // строится по NormalQuantile(0.975), а не по округлённому литералу; эталонные forecast_se не менялись
+            AssertRelative(Z95 * standardError[h], halfWidth, 1e-6);
         }
     }
 
@@ -131,10 +133,10 @@ public class EconGoldenTests
         for (int h = 0; h < 3; h++)
         {
             double halfWidth = (result.ForecastUpper[h] - result.ForecastLower[h]) / 2;
-            double expected = 1.96 * Math.Sqrt(stateVariance + ((h + 1) * level) + observation);
+            double expected = Z95 * Math.Sqrt(stateVariance + ((h + 1) * level) + observation);
 
             AssertRelative(expected, halfWidth, 1e-6);
-            Assert.True(halfWidth > 1.96 * Math.Sqrt(((h + 1) * level) + observation) * 1.05, "интервал не шире формулы без P_n");
+            Assert.True(halfWidth > Z95 * Math.Sqrt(((h + 1) * level) + observation) * 1.05, "интервал не шире формулы без P_n");
         }
     }
 
@@ -160,6 +162,85 @@ public class EconGoldenTests
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => StateSpace.Smooth(series, StateSpaceModel.LocalLevel, -1, 0.1));
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => StateSpace.Smooth(series, StateSpaceModel.LocalLevel, 1, double.NaN));
     }
+
+    // --- ADF: поверхности МакКиннона против mackinnoncrit / mackinnonp statsmodels ---
+
+    private static readonly Lazy<JsonElement> s_regression = new(() =>
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Golden", "regression.json");
+
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
+
+        return document.RootElement.Clone();
+    });
+
+    [Fact]
+    public void DickeyFuller_CriticalValues_MatchMacKinnon2010()
+    {
+        int checkedCases = 0;
+
+        foreach (JsonElement item in s_regression.Value.GetProperty("adf_crit").EnumerateArray())
+        {
+            DeterministicTerms terms = Terms(item.GetProperty("regression").GetString()!);
+            double[] expected = Doubles(item.GetProperty("crit"));
+
+            (double one, double five, double ten) =
+                StationarityTests.DickeyFullerCriticalValues(terms, item.GetProperty("nobs").GetInt32());
+
+            Assert.Equal(expected[0], one, 1e-12);
+            Assert.Equal(expected[1], five, 1e-12);
+            Assert.Equal(expected[2], ten, 1e-12);
+            checkedCases++;
+        }
+
+        Assert.Equal(15, checkedCases);
+    }
+
+    [Fact]
+    public void DickeyFuller_PValue_MatchesMacKinnonp()
+    {
+        int checkedCases = 0;
+
+        foreach (JsonElement item in s_regression.Value.GetProperty("adf_p").EnumerateArray())
+        {
+            double expected = item.GetProperty("pvalue").GetDouble();
+            double actual = StationarityTests.DickeyFullerPValue(
+                item.GetProperty("statistic").GetDouble(), Terms(item.GetProperty("regression").GetString()!));
+
+            Assert.True(Math.Abs(actual - expected) <= 1e-12 * Math.Max(1e-3, expected), $"ожидалось {expected:R}, получено {actual:R}");
+            checkedCases++;
+        }
+
+        Assert.Equal(15, checkedCases);
+    }
+
+    [Fact]
+    public void DickeyFuller_Test_UsesRegressionSampleSizeAndReportsPValue()
+    {
+        // Случайное блуждание: 200 наблюдений, без лагов — в регрессии 199 строк
+        var random = new Random(7);
+        var series = new Vector(200);
+        for (int t = 1; t < series.Count; t++) series[t] = series[t - 1] + (random.NextDouble() - 0.5);
+
+        UnitRootTest test = StationarityTests.DickeyFuller(series, DeterministicTerms.Constant, lags: 0);
+        (double one, double five, double ten) = StationarityTests.DickeyFullerCriticalValues(DeterministicTerms.Constant, 199);
+
+        Assert.Equal(one, test.CriticalOnePercent);
+        Assert.Equal(five, test.CriticalFivePercent);
+        Assert.Equal(ten, test.CriticalTenPercent);
+        Assert.Equal(StationarityTests.DickeyFullerPValue(test.Statistic, DeterministicTerms.Constant), test.PValue);
+        Assert.InRange(test.PValue, 0, 1);
+    }
+
+    private static DeterministicTerms Terms(string regression) => regression switch
+    {
+        "n" => DeterministicTerms.None,
+        "c" => DeterministicTerms.Constant,
+        _ => DeterministicTerms.ConstantAndTrend,
+    };
+
+    /// <summary>Точный 97,5-процентный квантиль нормального закона, по которому строятся интервалы прогноза.</summary>
+    private static readonly double Z95 = AI.Statistics.StatInference.NormalQuantile(0.975);
 
     private static void AssertRelative(double expected, double actual, double tolerance) =>
         Assert.True(

@@ -60,6 +60,12 @@ public sealed record BankruptcyModelResult : IInterpretable
     /// <summary>Важности признаков по убыванию.</summary>
     public IReadOnlyList<FeatureImportance> Importances { get; init; } = [];
 
+    /// <summary>
+    /// Предупреждения оценивания логистической модели на всей выборке: необратимый гессиан (линейно зависимые
+    /// признаки, полное разделение классов), отсутствие сходимости. У других моделей список пуст.
+    /// </summary>
+    public IReadOnlyList<string> ModelWarnings { get; init; } = [];
+
     /// <summary>Разрыв между обучающей выборкой и контролем: мера переобучения.</summary>
     public double OverfitGap => InSample.Gini - CrossValidated.Gini;
 
@@ -124,6 +130,9 @@ public sealed record BankruptcyModelResult : IInterpretable
                 $"Банкротств в выборке всего {Bankruptcies}. При таком числе редких событий " +
                 "оценки качества имеют широкий доверительный интервал, и разница между " +
                 "моделями чаще всего статистически незначима.")
+            .WarningIf(ModelWarnings.Count > 0,
+                $"Логистическая модель оценена ненадёжно: {string.Join(" ", ModelWarnings)} Логит оценивается " +
+                "без регуляризации, поэтому коллинеарные признаки нужно убрать до обучения.")
             .WarningIf(OverfitGap > 0.15,
                 $"Разрыв между обучением и контролем {Fmt.Num(OverfitGap, 3)}: модель " +
                 "запоминает выборку. Уменьшите число признаков или усильте регуляризацию.")
@@ -276,7 +285,7 @@ public sealed class BankruptcyPredictor
     ];
 
     private IClassifier? _classifier;
-    private LogisticRegression? _logistic;
+    private LogitFit? _logistic;
     private BankruptcyModelKind _kind;
     private double[] _means = [];
     private double[] _deviations = [];
@@ -322,6 +331,7 @@ public sealed class BankruptcyPredictor
         int[] targets = [.. labels.Select(l => l ? 1 : 0)];
 
         FitModel(design, targets, kind);
+        IReadOnlyList<string> modelWarnings = _logistic?.Warnings ?? [];
 
         var inSample = new Vector(design.Length);
         for (int i = 0; i < design.Length; i++) inSample[i] = Probability(design[i]);
@@ -337,6 +347,7 @@ public sealed class BankruptcyPredictor
             CrossValidated = ScoreMetrics.Evaluate(crossValidated, labels),
             Folds = Math.Max(2, folds),
             Importances = PermutationImportance(design, labels, seed),
+            ModelWarnings = modelWarnings,
         };
     }
 
@@ -466,8 +477,8 @@ public sealed class BankruptcyPredictor
 
         if (kind == BankruptcyModelKind.Logistic)
         {
-            var matrix = new double[design.Length, design[0].Count + 1];
-            var response = new double[design.Length];
+            var matrix = new Matrix(design.Length, design[0].Count + 1);
+            var response = new Vector(design.Length);
 
             for (int i = 0; i < design.Length; i++)
             {
@@ -476,8 +487,9 @@ public sealed class BankruptcyPredictor
                 response[i] = targets[i];
             }
 
-            _logistic = new LogisticRegression();
-            _logistic.Fit(matrix, response, 1e-2);
+            // Признаки отчётности почти зависимы по построению (функции одного «качества»): без штрафа логит не
+            // идентифицирован. Гребень 1e-2 — явный, без штрафа свободного члена
+            _logistic = BinaryLogit.Fit(matrix, response, ridge: 1e-2);
             return;
         }
 
@@ -494,10 +506,9 @@ public sealed class BankruptcyPredictor
     {
         if (_logistic is not null)
         {
-            var row = new double[scaled.Count + 1];
-            row[0] = 1;
-            for (int j = 0; j < scaled.Count; j++) row[j + 1] = scaled[j];
-            return _logistic.Predict(row);
+            double index = _logistic.Coefficients[0];
+            for (int j = 0; j < scaled.Count; j++) index += _logistic.Coefficients[j + 1] * scaled[j];
+            return BinaryLogit.Logistic(index);
         }
 
         if (_classifier is null) throw new InvalidOperationException("Сначала обучите модель.");

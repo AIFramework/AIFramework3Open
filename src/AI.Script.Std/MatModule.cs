@@ -220,7 +220,7 @@ public static class MatModule
     [ScriptFn("svd", "Сингулярное разложение", Example = "mat.svd(m).sigma")]
     public static ScriptRecord SvdDecompose([ScriptParam("матрица")] Matrix m)
     {
-        (Matrix u, Vector sigma, Matrix v) = Svd.DecomposeVector(m);
+        (Matrix u, Vector sigma, Matrix v) = SingularValueDecomposition.DecomposeVector(m);
 
         return ScriptRecord.From(
         [

@@ -127,8 +127,32 @@ public class EconometricsTests
         DiagnosticTest clean = Diagnostics.BreuschPagan(x, homoFit.Residuals);
         DiagnosticTest dirty = Diagnostics.BreuschPagan(x, heteroFit.Residuals);
 
-        Assert.False(clean.Rejected, $"Постоянная дисперсия ошибочно отвергнута, p = {clean.PValue:F4}.");
+        // Было: Assert.False(clean.Rejected) на одной выборке. Стало: проверка размера теста по повторам.
+        // Прежняя статистика 0,5·n·R² была вдвое ниже версии Кенкера и почти никогда не отвергала верную
+        // гипотезу (размер ~0,1 % вместо 5 %); с n·R² эта выборка попадает в хвост (p = 0,011), как и
+        // положено одной выборке из двадцати. Утверждение «не отвергает» для одной выборки неверно.
+        Assert.InRange(clean.Statistic, 0, double.PositiveInfinity);
         Assert.True(dirty.Rejected, $"Гетероскедастичность не обнаружена, p = {dirty.PValue:F4}.");
+
+        // Свой генератор: выборки ниже (симметричная гетероскедастичность) не должны сдвигаться
+        Random sizeRng = RandomEngine.Create(41);
+        int rejections = 0;
+        const int trials = 400;
+        for (int trial = 0; trial < trials; trial++)
+        {
+            var xs = new Matrix(100, 1);
+            var ys = new Vector(100);
+            for (int i = 0; i < 100; i++)
+            {
+                xs[i, 0] = RandomEngine.NextGaussian(sizeRng);
+                ys[i] = 1 + (2 * xs[i, 0]) + RandomEngine.NextGaussian(sizeRng, 0, 1);
+            }
+
+            if (Diagnostics.BreuschPagan(xs, LinearRegression.Fit(xs, ys).Residuals).Rejected) rejections++;
+        }
+
+        double size = (double)rejections / trials;
+        Assert.InRange(size, 0.02, 0.09);
 
         // При симметричной зависимости дисперсии от регрессора линейная связь
         // квадрата остатка с ним нулевая: Бройш — Паган здесь бессилен, а Уайт нет

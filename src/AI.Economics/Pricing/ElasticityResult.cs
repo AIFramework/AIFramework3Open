@@ -21,13 +21,13 @@ public sealed record ElasticityResult : IInterpretable
     /// <summary>Статистика Стьюдента.</summary>
     public double TStatistic { get; init; }
 
-    /// <summary>Двустороннее p-значение.</summary>
+    /// <summary>Двустороннее p-значение по распределению Стьюдента t(n − k).</summary>
     public double PValue { get; init; }
 
-    /// <summary>Нижняя граница 95-процентного доверительного интервала.</summary>
+    /// <summary>Нижняя граница 95-процентного доверительного интервала (квантиль t(n − k)).</summary>
     public double ConfidenceLow { get; init; }
 
-    /// <summary>Верхняя граница 95-процентного доверительного интервала.</summary>
+    /// <summary>Верхняя граница 95-процентного доверительного интервала (квантиль t(n − k)).</summary>
     public double ConfidenceHigh { get; init; }
 
     /// <summary>Коэффициент детерминации модели.</summary>
@@ -135,8 +135,8 @@ public sealed record ElasticityResult : IInterpretable
                 "Обычный МНК не решает проблему эндогенности цены. Оценка пригодна " +
                 "для описания, но не для решения об изменении цены.")
             .WarningIf(Observations < 30,
-                $"Наблюдений всего {Observations}: доверительный интервал по нормальному " +
-                "приближению слишком узок.")
+                $"Наблюдений всего {Observations}: интервал по Стьюденту широк, а оценка " +
+                "чувствительна к отдельным наблюдениям.")
             .Warning("Оценка описывает связь в наблюдавшемся диапазоне цен. Перенос вывода " +
                      "на цены за его пределами — уже допущение, а не измерение.")
             .RecommendationIf(Estimator == ElasticityEstimator.LogLogOls,

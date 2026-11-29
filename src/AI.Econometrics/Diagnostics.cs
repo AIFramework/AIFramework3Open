@@ -182,7 +182,13 @@ public static class Diagnostics
         };
     }
 
-    /// <summary>Тест Бройша — Пагана на гетероскедастичность.</summary>
+    /// <summary>Тест Бройша — Пагана на гетероскедастичность в версии Кенкера (LM = n·R², как statsmodels).</summary>
+    /// <remarks>
+    /// Вычисление — <see cref="StatInference.BreuschPaganTest"/>. Прежде здесь была половина объясненной суммы
+    /// квадратов нормированных остатков (0,5·n·R²) — смесь двух версий теста, вдвое заниженная против Кенкера:
+    /// на стенде разведки 0,7551 вместо 1,5103 statsmodels; при верной нулевой гипотезе тест почти не отвергал
+    /// её (размер 0,1 % вместо 5 %).
+    /// </remarks>
     /// <param name="x">Матрица регрессоров.</param>
     /// <param name="residuals">Остатки модели.</param>
     /// <returns>Статистика, p-значение и вывод.</returns>
@@ -192,21 +198,10 @@ public static class Diagnostics
         ArgumentNullException.ThrowIfNull(x);
         ArgumentNullException.ThrowIfNull(residuals);
 
-        int n = residuals.Count;
-        var squared = new Vector(n);
-        double meanSquare = 0;
-
-        for (int i = 0; i < n; i++) meanSquare += residuals[i] * residuals[i];
-        meanSquare /= n;
-
-        for (int i = 0; i < n; i++) squared[i] = residuals[i] * residuals[i] / Math.Max(meanSquare, 1e-300);
-
-        RegressionResult auxiliary = LinearRegression.Fit(x, squared);
-        double statistic = 0.5 * auxiliary.RSquared * n;
-        double p = Distributions.ChiSquarePValue(statistic, Math.Max(1, x.Width));
+        StatInference.TestResult test = StatInference.BreuschPaganTest(residuals, WithIntercept(x));
 
         return new DiagnosticTest(
-            "Бройша — Пагана", "дисперсия ошибки постоянна", statistic, p, p < 0.05,
+            "Бройша — Пагана", "дисперсия ошибки постоянна", test.Statistic, test.PValue, test.PValue < 0.05,
             "дисперсия ошибки зависит от регрессоров: нужны устойчивые стандартные ошибки");
     }
 
@@ -294,13 +289,12 @@ public static class Diagnostics
         double excess = Statistic.ExcessKurtosis(values);
 
         if (double.IsNaN(skewness)) skewness = 0;
+        if (double.IsNaN(excess)) excess = 0;
 
-        double kurtosis = double.IsNaN(excess) ? 3 : excess + 3;
-        double statistic = n / 6.0 * ((skewness * skewness) + ((kurtosis - 3) * (kurtosis - 3) / 4.0));
-        double p = Distributions.ChiSquarePValue(statistic, 2);
+        StatInference.TestResult test = StatInference.JarqueBeraTest(skewness, excess, n);
 
         return new DiagnosticTest(
-            "Жарка — Бера", "остатки распределены нормально", statistic, p, p < 0.05,
+            "Жарка — Бера", "остатки распределены нормально", test.Statistic, test.PValue, test.PValue < 0.05,
             "остатки ненормальны: доверительные интервалы на малых выборках неточны");
     }
 
@@ -340,15 +334,10 @@ public static class Diagnostics
         double rssUnrestricted = Rss(augmented.Residuals);
         int df = n - k - 3;
 
-        double statistic = df > 0 && rssUnrestricted > 0
-            ? (rssRestricted - rssUnrestricted) / 2 / (rssUnrestricted / df)
-            : double.NaN;
-
-        double p = double.IsNaN(statistic) ? 1 : Distributions.FPValue(statistic, 2, df);
+        (double statistic, double p) = NestedF(rssRestricted, rssUnrestricted, 2, df);
 
         return new DiagnosticTest(
-            "RESET Рамсея", "модель линейна по регрессорам",
-            double.IsNaN(statistic) ? 0 : statistic, p, p < 0.05,
+            "RESET Рамсея", "модель линейна по регрессорам", statistic, p, p < 0.05,
             "спецификация неверна: пропущены нелинейные члены или взаимодействия");
     }
 
@@ -376,16 +365,37 @@ public static class Diagnostics
         double rssSplit = Rss(first.Residuals) + Rss(second.Residuals);
         int df = n - (2 * k);
 
-        double statistic = df > 0 && rssSplit > 0
-            ? (rssPooled - rssSplit) / k / (rssSplit / df)
-            : double.NaN;
-
-        double p = double.IsNaN(statistic) ? 1 : Distributions.FPValue(statistic, k, df);
+        (double statistic, double p) = NestedF(rssPooled, rssSplit, k, df);
 
         return new DiagnosticTest(
-            "Чоу", "коэффициенты одинаковы в обеих подвыборках",
-            double.IsNaN(statistic) ? 0 : statistic, p, p < 0.05,
+            "Чоу", "коэффициенты одинаковы в обеих подвыборках", statistic, p, p < 0.05,
             "структурный сдвиг: единая модель описывает смесь двух режимов");
+    }
+
+    /// <summary>
+    /// F по суммам квадратов вложенных моделей (<see cref="StatInference.NestedFTest"/>); без остаточных степеней
+    /// свободы или разброса остатков тест не определён — как прежде, статистика 0 и p = 1.
+    /// </summary>
+    private static (double Statistic, double PValue) NestedF(double rssRestricted, double rssFull, int restrictions, int df)
+    {
+        if (df <= 0 || !(rssFull > 0)) return (0, 1);
+
+        StatInference.TestResult test = StatInference.NestedFTest(rssRestricted, rssFull, restrictions, df);
+        return (test.Statistic, test.PValue);
+    }
+
+    /// <summary>Матрица регрессоров со столбцом единиц впереди — план вспомогательной регрессии.</summary>
+    private static Matrix WithIntercept(Matrix x)
+    {
+        int n = x.Height, k = x.Width;
+        var design = new Matrix(n, k + 1);
+        for (int i = 0; i < n; i++)
+        {
+            design[i, 0] = 1;
+            for (int j = 0; j < k; j++) design[i, j + 1] = x[i, j];
+        }
+
+        return design;
     }
 
     /// <summary>Факторы раздувания дисперсии по регрессорам.</summary>

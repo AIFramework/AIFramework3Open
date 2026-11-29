@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using AI.DataStructs.Algebraic;
 using System;
 
@@ -17,7 +18,7 @@ public static class Pseudoinverse
     /// <param name="tolerance">Порог отсечки малых сингулярных значений</param>
     public static Matrix Compute(Matrix A, double tolerance = 1e-10)
     {
-        var (U, sigma, V) = Svd.Decompose(A);
+        var (U, sigma, V) = SingularValueDecomposition.Decompose(A);
 
         int n = A.Width;
 

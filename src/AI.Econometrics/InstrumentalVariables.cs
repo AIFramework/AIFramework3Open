@@ -5,6 +5,7 @@ using AI.DataStructs.Algebraic;
 using AI.HighLevelFunctions;
 using AI.Insights;
 using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Econometrics;
 
@@ -214,9 +215,10 @@ public static class InstrumentalVariables
         for (int j = 0; j < endogenous.Width; j++)
             names.Add(endogenousNames is not null && j < endogenousNames.Count ? endogenousNames[j] : $"d{j + 1}");
 
-        (Vector beta, Matrix covariance, Vector residuals) = Solve(x, z, y, robust);
+        (Vector beta, Matrix covariance, Vector residuals, Matrix breadInverse) = Solve(x, z, y, robust);
 
-        var coefficients = BuildCoefficients(names, beta, covariance, n - k);
+        // Асимптотическая оценка (правило Д23): z и p по нормальному закону, как IV2SLS/linearmodels
+        IReadOnlyList<Coefficient> coefficients = Coefficient.Table(names, beta, covariance, double.PositiveInfinity);
 
         // Обычный МНК на тех же данных — контраст, ради которого всё и делается
         var options = new RegressionOptions
@@ -229,7 +231,7 @@ public static class InstrumentalVariables
 
         int restrictions = Math.Max(0, instruments.Width - endogenous.Width);
         double sargan = restrictions > 0 ? Sargan(z, residuals) : 0;
-        double hausman = Hausman(coefficients, ols.Coefficients, out double hausmanP);
+        (double hausman, double hausmanP) = Hausman(x, z, y, beta, breadInverse, 1 + exogenousCount);
 
         return new IvResult
         {
@@ -311,7 +313,7 @@ public static class InstrumentalVariables
         return first with
         {
             Model = "Обобщённый метод моментов",
-            Coefficients = BuildCoefficients(names, beta, breadInverse, n - k),
+            Coefficients = Coefficient.Table(names, beta, breadInverse, double.PositiveInfinity),
             OveridentificationStatistic = hansen,
             OveridentificationPValue = restrictions > 0
                 ? Distributions.ChiSquarePValue(hansen, restrictions)
@@ -353,8 +355,10 @@ public static class InstrumentalVariables
         return (x, z);
     }
 
-    /// <summary>Решает систему двухшагового МНК и возвращает ковариацию коэффициентов.</summary>
-    private static (Vector Beta, Matrix Covariance, Vector Residuals) Solve(
+    /// <summary>
+    /// Решает систему двухшагового МНК: коэффициенты, их ковариация, остатки и (XᵀP_ZX)⁻¹ — ковариация без множителя σ².
+    /// </summary>
+    private static (Vector Beta, Matrix Covariance, Vector Residuals, Matrix BreadInverse) Solve(
         Matrix x, Matrix z, Vector y, bool robust)
     {
         int n = x.Height, k = x.Width;
@@ -405,28 +409,7 @@ public static class InstrumentalVariables
             covariance = breadInverse * sigmaSquared;
         }
 
-        return (beta, covariance, residuals);
-    }
-
-    /// <summary>Собирает записи о коэффициентах из оценок и ковариационной матрицы.</summary>
-    private static IReadOnlyList<Coefficient> BuildCoefficients(
-        IReadOnlyList<string> names, Vector beta, Matrix covariance, int df)
-    {
-        var coefficients = new List<Coefficient>(beta.Count);
-        int degrees = Math.Max(1, df);
-
-        for (int j = 0; j < beta.Count; j++)
-        {
-            double error = Math.Sqrt(Math.Max(covariance[j, j], 0));
-            double t = error > 0 ? beta[j] / error : double.NaN;
-            double p = Distributions.TPValue(t, degrees);
-
-            coefficients.Add(new Coefficient(
-                names[j], beta[j], error, double.IsNaN(t) ? 0 : t, double.IsNaN(p) ? 1 : p,
-                beta[j] - (1.96 * error), beta[j] + (1.96 * error)));
-        }
-
-        return coefficients;
+        return (beta, covariance, residuals, breadInverse);
     }
 
     /// <summary>F-статистики исключённых инструментов по каждому эндогенному регрессору.</summary>
@@ -468,15 +451,15 @@ public static class InstrumentalVariables
             }
 
             int df = n - total;
-            double f = excluded > 0 && df > 0 && rssFull > 0
-                ? (rssBase - rssFull) / excluded / (rssFull / df)
-                : 0;
+            (double f, double p) = excluded > 0 && df > 0 && rssFull > 0
+                ? FTest(StatInference.NestedFTest(rssBase, rssFull, excluded, df))
+                : (0, double.NaN);
 
             double partial = rssBase > 0 ? (rssBase - rssFull) / rssBase : 0;
 
             stages.Add(new FirstStage(
                 names is not null && e < names.Count ? names[e] : $"d{e + 1}",
-                f, Distributions.FPValue(f, Math.Max(1, excluded), Math.Max(1, df)), partial));
+                f, p, partial));
         }
 
         return stages;
@@ -495,28 +478,69 @@ public static class InstrumentalVariables
         return n * auxiliary.RSquared;
     }
 
-    /// <summary>Тест Хаусмана на эндогенность регрессоров.</summary>
-    private static double Hausman(
-        IReadOnlyList<Coefficient> iv, IReadOnlyList<Coefficient> ols, out double pValue)
+    /// <summary>Статистика и p-значение F-теста ядра.</summary>
+    private static (double F, double P) FTest(StatInference.TestResult test) => (test.Statistic, test.PValue);
+
+    /// <summary>
+    /// Тест Хаусмана на эндогенность: полная матрица по коэффициентам при эндогенных регрессорах.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// H = dᵀ·[σ²·((XᵀP_ZX)⁻¹ − (XᵀX)⁻¹)]⁺·d по блоку эндогенных регрессоров, d = b_2МНК − b_МНК, χ² со степенями
+    /// свободы, равными рангу разности (<see cref="StatInference.HausmanTest"/>). Общая σ² — из регрессии y на X и
+    /// остатки первых ступеней: при ней контраст Хаусмана численно совпадает с регрессионным тестом
+    /// Дарбина — Ву — Хаусмана (на стенде разведки 61.23 при df = 1).
+    /// </para>
+    /// <para>
+    /// Прежде статистика собиралась по диагонали, каждая ковариация — со своей σ, коэффициенты с
+    /// неположительной разностью дисперсий выбрасывались, а степени свободы равнялись числу оставшихся
+    /// (на стенде 45.36). Контраст предполагает эффективность МНК при гипотезе, то есть гомоскедастичность,
+    /// поэтому устойчивые ковариации в него не подставляются: тест один и тот же при любой настройке ошибок.
+    /// </para>
+    /// </remarks>
+    private static (double Statistic, double PValue) Hausman(
+        Matrix x, Matrix z, Vector y, Vector ivBeta, Matrix ivBreadInverse, int firstEndogenous)
     {
-        double statistic = 0;
-        int df = 0;
+        int n = x.Height, k = x.Width, m = k - firstEndogenous;
 
-        for (int j = 0; j < iv.Count && j < ols.Count; j++)
+        LeastSquaresFit ols = OrdinaryLeastSquares.Fit(x, y);
+
+        // Остатки первых ступеней: эндогенные регрессоры на все инструменты
+        var augmented = new Matrix(n, k + m);
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < k; j++) augmented[i, j] = x[i, j];
+
+        for (int e = 0; e < m; e++)
         {
-            if (iv[j].Name == "const") continue;
-
-            double difference = iv[j].Estimate - ols[j].Estimate;
-            double variance = (iv[j].StandardError * iv[j].StandardError)
-                - (ols[j].StandardError * ols[j].StandardError);
-
-            if (variance <= 1e-18) continue;
-
-            statistic += difference * difference / variance;
-            df++;
+            Vector stage = OrdinaryLeastSquares.Fit(z, x.GetVector(firstEndogenous + e, 0)).Residuals;
+            for (int i = 0; i < n; i++) augmented[i, k + e] = stage[i];
         }
 
-        pValue = df > 0 ? Distributions.ChiSquarePValue(statistic, df) : 1;
-        return statistic;
+        double scale = OrdinaryLeastSquares.Fit(augmented, y).Scale;
+
+        // (XᵀX)⁻¹ — классическая ковариация МНК без множителя σ²
+        var consistent = new Vector(m);
+        var efficient = new Vector(m);
+        var consistentCovariance = new Matrix(m, m);
+        var efficientCovariance = new Matrix(m, m);
+
+        for (int a = 0; a < m; a++)
+        {
+            int row = firstEndogenous + a;
+            consistent[a] = ivBeta[row];
+            efficient[a] = ols.Coefficients[row];
+
+            for (int b = 0; b < m; b++)
+            {
+                int column = firstEndogenous + b;
+                consistentCovariance[a, b] = scale * ivBreadInverse[row, column];
+                efficientCovariance[a, b] = scale * ols.Covariance[row, column] / ols.Scale;
+            }
+        }
+
+        (StatInference.TestResult test, int df) =
+            StatInference.HausmanTest(consistent, efficient, consistentCovariance, efficientCovariance);
+
+        return df > 0 ? (test.Statistic, test.PValue) : (double.NaN, double.NaN);
     }
 }

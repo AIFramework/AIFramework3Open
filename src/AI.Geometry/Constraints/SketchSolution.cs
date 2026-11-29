@@ -1,5 +1,6 @@
 #nullable enable
 
+using AI.HighLevelFunctions;
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
 using AI.Geometry.Hull;
@@ -164,7 +165,7 @@ public sealed class SketchSolution
             return derivative;
 
         // Псевдообратная через SVD: dx = −V·Σ⁺·Uᵀ·∂F/∂p
-        var (u, sigma, v) = Svd.Decompose(Jacobian);
+        var (u, sigma, v) = SingularValueDecomposition.Decompose(Jacobian);
         double largest = sigma.Max();
         double threshold = GeometricSketch.RankTolerance * largest;
 

@@ -5,6 +5,7 @@ using AI.DataStructs.Algebraic;
 using AI.Insights;
 using AI.Econometrics.Numerics;
 using AI.HighLevelFunctions;
+using AI.Statistics;
 
 namespace AI.Econometrics;
 
@@ -71,6 +72,9 @@ public sealed record LimitedDependentResult : IInterpretable
 
     /// <summary>Сошёлся ли алгоритм оценивания.</summary>
     public bool Converged { get; init; }
+
+    /// <summary>Предупреждения оценивания: необратимый гессиан (ошибки не определены), отсутствие сходимости.</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
 
     /// <inheritdoc />
     public Interpretation Interpret()
@@ -144,6 +148,8 @@ public sealed record LimitedDependentResult : IInterpretable
                 MetricQuality.Unknown, 5);
         }
 
+        foreach (string warning in Warnings) builder.Warning(warning);
+
         return builder
             .FindingIf(strongest is not null,
                 $"Сильнее всего связан с откликом регрессор «{strongest?.Name}» " +
@@ -200,7 +206,10 @@ public sealed record LimitedDependentResult : IInterpretable
 /// Обычный МНК на таких данных даёт предсказания вне допустимого множества —
 /// отрицательные вероятности, дробные счётчики, значения ниже границы
 /// цензурирования — и смещает оценки. Все модели здесь оцениваются методом
-/// максимального правдоподобия.
+/// максимального правдоподобия, поэтому p-значения и интервалы коэффициентов —
+/// по нормальному закону (как в statsmodels), а не по Стьюденту. Логит — общий
+/// для фреймворка <see cref="BinaryLogit"/>; при необратимом гессиане ошибки
+/// любой модели не определены (NaN), а причина видна в предупреждениях.
 /// </para>
 /// <para>
 /// Логит и пробит отличаются функцией связи: логистическая против нормальной.
@@ -263,17 +272,53 @@ public static class LimitedDependent
 
         return model switch
         {
-            LimitedDependentModel.Logit or LimitedDependentModel.Probit =>
-                FitBinary(design, response, labels, model),
+            LimitedDependentModel.Logit => FitLogit(design, response, labels),
+            LimitedDependentModel.Probit => FitProbit(design, response, labels),
             LimitedDependentModel.Tobit => FitTobit(design, response, labels, censorPoint),
             LimitedDependentModel.Poisson => FitCount(design, response, labels, alpha: 0),
             _ => FitNegativeBinomial(design, response, labels),
         };
     }
 
-    /// <summary>Логит или пробит методом Ньютона.</summary>
-    private static LimitedDependentResult FitBinary(
-        Matrix design, Vector y, IReadOnlyList<string> names, LimitedDependentModel model)
+    /// <summary>Логит — через единственный логит ядра <see cref="BinaryLogit"/>.</summary>
+    private static LimitedDependentResult FitLogit(Matrix design, Vector y, IReadOnlyList<string> names)
+    {
+        int n = design.Height, k = design.Width;
+
+        LogitFit fit = BinaryLogit.Fit(design, y, maxIterations: MaxIterations, tolerance: Tolerance);
+
+        int correct = 0;
+        double density = 0;
+        for (int i = 0; i < n; i++)
+        {
+            double probability = fit.Probabilities[i];
+            if ((probability >= 0.5 ? 1 : 0) == (int)y[i]) correct++;
+            density += probability * (1 - probability);
+        }
+
+        // Средний предельный эффект логита: β_j · среднее p(1 − p)
+        var effects = new List<(string, double)>();
+        for (int j = 1; j < k; j++) effects.Add((names[j], density / n * fit.Coefficients[j]));
+
+        return new LimitedDependentResult
+        {
+            Model = LimitedDependentModel.Logit,
+            Coefficients = Coefficient.Table(names, fit.Table),
+            MarginalEffects = effects,
+            LogLikelihood = fit.LogLikelihood,
+            NullLogLikelihood = fit.NullLogLikelihood,
+            Aic = fit.Aic,
+            Bic = fit.Bic,
+            Fitted = fit.Probabilities,
+            Accuracy = (double)correct / n,
+            Observations = n,
+            Converged = fit.Converged,
+            Warnings = fit.Warnings,
+        };
+    }
+
+    /// <summary>Пробит методом Ньютона.</summary>
+    private static LimitedDependentResult FitProbit(Matrix design, Vector y, IReadOnlyList<string> names)
     {
         int n = design.Height, k = design.Width;
 
@@ -283,9 +328,7 @@ public static class LimitedDependent
 
         var beta = new double[k];
         double mean = y.Average();
-        beta[0] = model == LimitedDependentModel.Logit
-            ? Math.Log(Math.Clamp(mean, 1e-6, 1 - 1e-6) / (1 - Math.Clamp(mean, 1e-6, 1 - 1e-6)))
-            : EconMath.NormalInv(Math.Clamp(mean, 1e-6, 1 - 1e-6));
+        beta[0] = EconMath.NormalInv(Math.Clamp(mean, 1e-6, 1 - 1e-6));
 
         bool converged = false;
         Matrix? information = null;
@@ -300,23 +343,10 @@ public static class LimitedDependent
                 double index = 0;
                 for (int j = 0; j < k; j++) index += design[i, j] * beta[j];
 
-                double probability, weight;
-
-                if (model == LimitedDependentModel.Logit)
-                {
-                    probability = 1.0 / (1.0 + Math.Exp(-Math.Clamp(index, -35, 35)));
-                    weight = probability * (1 - probability);
-                }
-                else
-                {
-                    probability = Math.Clamp(EconMath.NormalCdf(index), 1e-12, 1 - 1e-12);
-                    double density = EconMath.NormalPdf(index);
-                    weight = density * density / (probability * (1 - probability));
-                }
-
-                double score = model == LimitedDependentModel.Logit
-                    ? y[i] - probability
-                    : (y[i] - probability) * EconMath.NormalPdf(index) / (probability * (1 - probability));
+                double probability = Math.Clamp(EconMath.NormalCdf(index), 1e-12, 1 - 1e-12);
+                double density = EconMath.NormalPdf(index);
+                double weight = density * density / (probability * (1 - probability));
+                double score = (y[i] - probability) * density / (probability * (1 - probability));
 
                 for (int a = 0; a < k; a++)
                 {
@@ -353,9 +383,7 @@ public static class LimitedDependent
             double index = 0;
             for (int j = 0; j < k; j++) index += design[i, j] * beta[j];
 
-            double probability = model == LimitedDependentModel.Logit
-                ? 1.0 / (1.0 + Math.Exp(-Math.Clamp(index, -35, 35)))
-                : Math.Clamp(EconMath.NormalCdf(index), 1e-12, 1 - 1e-12);
+            double probability = Math.Clamp(EconMath.NormalCdf(index), 1e-12, 1 - 1e-12);
 
             fitted[i] = probability;
             logLikelihood += (y[i] * Math.Log(Math.Max(probability, 1e-300)))
@@ -376,23 +404,23 @@ public static class LimitedDependent
                 double index = 0;
                 for (int c = 0; c < k; c++) index += design[i, c] * beta[c];
 
-                sum += model == LimitedDependentModel.Logit
-                    ? fitted[i] * (1 - fitted[i])
-                    : EconMath.NormalPdf(index);
+                sum += EconMath.NormalPdf(index);
             }
 
             effects.Add((names[j], sum / n * beta[j]));
         }
 
+        (double aic, double bic) = StatInference.InformationCriteria(logLikelihood, k, n);
+
         return new LimitedDependentResult
         {
-            Model = model,
-            Coefficients = BuildCoefficients(names, beta, InverseOrIdentity(information, k), n - k),
+            Model = LimitedDependentModel.Probit,
+            Coefficients = Coefficient.Table(names, beta, InverseOrUndefined(information, k), double.PositiveInfinity),
             MarginalEffects = effects,
             LogLikelihood = logLikelihood,
             NullLogLikelihood = nullLogLikelihood,
-            Aic = (-2 * logLikelihood) + (2 * k),
-            Bic = (-2 * logLikelihood) + (k * Math.Log(n)),
+            Aic = aic,
+            Bic = bic,
             Fitted = fitted,
             Accuracy = (double)correct / n,
             Observations = n,
@@ -475,15 +503,18 @@ public static class LimitedDependent
 
         double logLikelihood = -Negative(estimate);
 
+        // Параметров k + 1: коэффициенты и σ
+        (double aic, double bic) = StatInference.InformationCriteria(logLikelihood, k + 1, n);
+
         return new LimitedDependentResult
         {
             Model = LimitedDependentModel.Tobit,
-            Coefficients = BuildCoefficients(names, beta, covariance, n - k),
+            Coefficients = Coefficient.Table(names, beta, covariance, double.PositiveInfinity),
             MarginalEffects = effects,
             LogLikelihood = logLikelihood,
             NullLogLikelihood = logLikelihood - (start.RSquared * n / 2),
-            Aic = (-2 * logLikelihood) + (2 * (k + 1)),
-            Bic = (-2 * logLikelihood) + ((k + 1) * Math.Log(n)),
+            Aic = aic,
+            Bic = bic,
             Fitted = fitted,
             ScaleParameter = sigmaHat,
             CensoredShare = (double)censored / n,
@@ -565,15 +596,18 @@ public static class LimitedDependent
         double meanMu = fitted.Average();
         for (int j = 1; j < k; j++) effects.Add((names[j], meanMu * beta[j]));
 
+        // У отрицательной биномиальной параметр сверхдисперсии тоже оценён: k + 1 параметров, как в statsmodels
+        (double aic, double bic) = StatInference.InformationCriteria(logLikelihood, k + (alpha > 0 ? 1 : 0), n);
+
         return new LimitedDependentResult
         {
             Model = alpha > 0 ? LimitedDependentModel.NegativeBinomial : LimitedDependentModel.Poisson,
-            Coefficients = BuildCoefficients(names, beta, InverseOrIdentity(information, k), n - k),
+            Coefficients = Coefficient.Table(names, beta, InverseOrUndefined(information, k), double.PositiveInfinity),
             MarginalEffects = effects,
             LogLikelihood = logLikelihood,
             NullLogLikelihood = nullLogLikelihood,
-            Aic = (-2 * logLikelihood) + (2 * k),
-            Bic = (-2 * logLikelihood) + (k * Math.Log(n)),
+            Aic = aic,
+            Bic = bic,
             Fitted = fitted,
             ScaleParameter = alpha,
             Observations = n,
@@ -610,38 +644,31 @@ public static class LimitedDependent
             + (y * Math.Log(Math.Max(mu / (theta + mu), 1e-300)));
     }
 
-    /// <summary>Ковариационная матрица из численного гессиана.</summary>
+    /// <summary>Ковариационная матрица из численного гессиана; при необратимом гессиане — NaN.</summary>
     private static Matrix NumericalCovariance(Func<double[], double> negativeLogLikelihood, double[] point, int k)
     {
         var hessian = new Matrix(NumericalDifferentiation.Hessian(negativeLogLikelihood, point));
 
         return CholeskyDecomposition.TryDecompose(hessian, out Matrix factor)
             ? CholeskyDecomposition.InverseFromFactor(factor)
-            : Matrix.Identity(k);
+            : Undefined(point.Length);
     }
 
-    /// <summary>Обратная информационная матрица по множителю Холецкого последнего шага.</summary>
-    private static Matrix InverseOrIdentity(Matrix? factor, int k) =>
-        factor is null ? Matrix.Identity(k) : CholeskyDecomposition.InverseFromFactor(factor);
+    /// <summary>
+    /// Обратная информационная матрица по множителю Холецкого последнего шага; без множителя — NaN.
+    /// </summary>
+    /// <remarks>
+    /// Прежде вместо неё подставлялась единичная матрица: ошибки выходили ровно единицами и давали
+    /// правдоподобные, но выдуманные p-значения. Неопределённые ошибки честнее — как у логита ядра.
+    /// </remarks>
+    private static Matrix InverseOrUndefined(Matrix? factor, int k) =>
+        factor is null ? Undefined(k) : CholeskyDecomposition.InverseFromFactor(factor);
 
-    /// <summary>Собирает записи коэффициентов из оценок и ковариационной матрицы.</summary>
-    private static IReadOnlyList<Coefficient> BuildCoefficients(
-        IReadOnlyList<string> names, double[] beta, Matrix covariance, int df)
+    /// <summary>Матрица из NaN: ковариация не определена.</summary>
+    private static Matrix Undefined(int k)
     {
-        var coefficients = new List<Coefficient>(beta.Length);
-        int degrees = Math.Max(1, df);
-
-        for (int j = 0; j < beta.Length; j++)
-        {
-            double error = j < covariance.Height ? Math.Sqrt(Math.Max(covariance[j, j], 0)) : 0;
-            double t = error > 0 ? beta[j] / error : 0;
-            double p = error > 0 ? Distributions.TPValue(t, degrees) : 1;
-
-            coefficients.Add(new Coefficient(
-                names[j], beta[j], error, t, double.IsNaN(p) ? 1 : p,
-                beta[j] - (1.96 * error), beta[j] + (1.96 * error)));
-        }
-
-        return coefficients;
+        var matrix = new Matrix(k, k);
+        Array.Fill(matrix.Data, double.NaN);
+        return matrix;
     }
 }

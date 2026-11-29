@@ -121,7 +121,6 @@ public sealed class Arima
         _series = [.. series];
 
         double[] working = _series;
-        double[,]? design = null;
 
         if (exogenous is not null)
         {
@@ -129,18 +128,23 @@ public sealed class Arima
                 throw new ArgumentException(
                     "Регрессоры должны покрывать историю и горизонт прогноза.", nameof(exogenous));
 
-            design = new double[n, exogenous.Width + 1];
+            var design = new Matrix(n, exogenous.Width + 1);
             for (int i = 0; i < n; i++)
             {
                 design[i, 0] = 1.0;
                 for (int j = 0; j < exogenous.Width; j++) design[i, j + 1] = exogenous[i, j];
             }
 
-            OlsFit fit = Ols.Fit(design, _series)
-                ?? throw new ArgumentException("Матрица регрессоров вырождена.", nameof(exogenous));
+            LeastSquaresFit fit = OrdinaryLeastSquares.Fit(design, new Vector(_series));
 
-            _exogenousBeta = fit.Beta;
-            working = fit.Residuals;
+            // Канон при линейно зависимых регрессорах даёт решение наименьшей нормы; вклад каждого
+            // регрессора в прогноз тогда не определён, поэтому отказ сохраняется явно
+            if (fit.Rank < fit.Parameters)
+                throw new ArgumentException(
+                    $"Матрица регрессоров вырождена: ранг {fit.Rank} из {fit.Parameters}.", nameof(exogenous));
+
+            _exogenousBeta = fit.Coefficients.ToArray();
+            working = fit.Residuals.ToArray();
         }
 
         // Без дифференцирования ряд имеет ненулевой уровень, и модель обязана
@@ -201,6 +205,10 @@ public sealed class Arima
         for (int i = 0; i < _ar.Length; i++) parameters[$"ar{i + 1}"] = _ar[i];
         for (int i = 0; i < _ma.Length; i++) parameters[$"ma{i + 1}"] = _ma[i];
 
+        // AIC по сумме квадратов условных остатков: n·ln(RSS/n) + 2k — это −2ℓ + 2k гауссова правдоподобия
+        // без слагаемого n·(ln 2π + 1). Правдоподобие здесь не считается, а переход на
+        // StatInference.InformationCriteria сдвинул бы публичный AIC на это слагаемое, которое при разной
+        // длине прогрева у разных порядков ещё и меняет выбор AutoFit, поэтому формула оставлена
         int k = order.ParameterCount + (exogenous?.Width ?? 0) + 1;
         double aic = effective > 0 ? (effective * Math.Log(rss / effective)) + (2 * k) : double.NaN;
 

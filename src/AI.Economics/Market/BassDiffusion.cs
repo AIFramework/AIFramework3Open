@@ -1,3 +1,4 @@
+using AI.Statistics;
 using System;
 using AI.DataStructs.Algebraic;
 using AI.Econometrics.Numerics;
@@ -184,10 +185,12 @@ public sealed partial class BassDiffusion
 
         double last = cumulative[^1];
 
-        if (!CholeskyDecomposition.TryDecompose(regressors.Gram(), out Matrix factor))
+        // Регрессия приростов на (1, N, N²) — канон МНК; линейная зависимость (ряд без роста) — старт по умолчанию
+        LeastSquaresFit fit = OrdinaryLeastSquares.Fit(regressors, increments);
+        if (fit.Rank < fit.Parameters)
             return (last * 3, 0.02, 0.4, true);
 
-        Vector beta = CholeskyDecomposition.SolveFactored(factor, regressors.TransposeMultiply(increments));
+        Vector beta = fit.Coefficients;
 
         double a = beta[0], b = beta[1], c = beta[2];
         double m = last * 3;

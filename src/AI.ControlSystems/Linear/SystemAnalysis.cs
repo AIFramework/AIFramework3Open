@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using System;
 using System.Linq;
 using AI.ClassicMath.MatrixUtils;
@@ -72,7 +73,7 @@ public static class SystemAnalysis
 
         // Одностороннее вращение Якоби ортогонализует столбцы: широкую матрицу удобнее транспонировать
         Matrix tall = matrix.Height >= matrix.Width ? matrix : matrix.Transpose();
-        (_, double[] sigma, _) = Svd.Decompose(tall);
+        (_, double[] sigma, _) = SingularValueDecomposition.Decompose(tall);
         double largest = sigma.Length == 0 ? 0 : sigma.Max();
 
         return largest == 0 ? 0 : sigma.Count(s => s > tolerance * largest);

@@ -275,12 +275,13 @@ public static class StateSpace
         // Состояние и его ковариация на шаг n+1 по наблюдениям до n: отсюда идёт прогноз
         double level = next[0], slope = next[1];
         double p00 = next[2], p01 = next[3], p11 = next[4];
+        double z = StatInference.NormalQuantile(0.975);
 
         for (int h = 0; h < forecast.Count; h++)
         {
             forecast[h] = level + (slope * h);
 
-            double band = 1.96 * Math.Sqrt(Math.Max(p00 + observationVariance, 0));
+            double band = z * Math.Sqrt(Math.Max(p00 + observationVariance, 0));
             lower[h] = forecast[h] - band;
             upper[h] = forecast[h] + band;
 
@@ -306,7 +307,7 @@ public static class StateSpace
             LevelVariance = levelVariance,
             SlopeVariance = slopeVariance,
             LogLikelihood = logLikelihood,
-            Aic = (-2 * logLikelihood) + (2 * (trend ? 3 : 2)),
+            Aic = StatInference.InformationCriteria(logLikelihood, trend ? 3 : 2, n).Aic,
             Observations = n,
             LjungBox = ljung,
             LjungBoxPValue = ljungP,
@@ -431,6 +432,7 @@ public static class StateSpace
     }
 
     /// <summary>Статистика Люнга — Бокса на автокорреляцию ошибок прогноза.</summary>
+    /// <remarks>Здесь — только выборочная АКФ; статистика и p-значение — <see cref="StatInference.LjungBoxTest"/>.</remarks>
     private static double LjungBox(double[] innovations, int lags, out double pValue)
     {
         int n = innovations.Length;
@@ -441,21 +443,20 @@ public static class StateSpace
 
         if (variance <= 0) { pValue = 1; return 0; }
 
-        double statistic = 0;
+        var autocorrelations = new double[lags];
 
         for (int l = 1; l <= lags; l++)
         {
             double covariance = 0;
             for (int t = l; t < n; t++) covariance += (innovations[t] - mean) * (innovations[t - l] - mean);
 
-            double rho = covariance / variance;
-            statistic += rho * rho / (n - l);
+            autocorrelations[l - 1] = covariance / variance;
         }
 
-        statistic *= n * (n + 2.0);
-        pValue = Distributions.ChiSquarePValue(statistic, lags);
+        StatInference.TestResult test = StatInference.LjungBoxTest(n, autocorrelations, lags);
+        pValue = test.PValue;
 
-        return statistic;
+        return test.Statistic;
     }
 
     /// <summary>Выборочная дисперсия ряда — масштаб для подбора дисперсий; не меньше 1e-12, чтобы на неё можно было умножать.</summary>

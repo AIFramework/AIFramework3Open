@@ -4,7 +4,6 @@ using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.HighLevelFunctions;
 using AI.Insights;
-using AI.Econometrics.Numerics;
 using AI.Statistics;
 
 namespace AI.Econometrics;
@@ -268,17 +267,8 @@ public static class QuantileRegression
 
         double[] errors = Bootstrap(design, y, quantile, bootstrapSamples, seed, k);
 
-        var coefficients = new List<Coefficient>(k);
-        for (int j = 0; j < k; j++)
-        {
-            double error = errors[j];
-            double t = error > 0 ? beta[j] / error : 0;
-            double p = error > 0 ? Distributions.NormalPValue(t) : 1;
-
-            coefficients.Add(new Coefficient(
-                labels[j], beta[j], error, t, p,
-                beta[j] - (1.96 * error), beta[j] + (1.96 * error)));
-        }
+        // Ошибки бутстрепные, вывод асимптотический (правило Д23): z и p по нормальному закону
+        IReadOnlyList<Coefficient> coefficients = Coefficient.Table(labels, beta, errors, double.PositiveInfinity);
 
         return new QuantileRegressionResult
         {
@@ -355,10 +345,11 @@ public static class QuantileRegression
                 weights[i] = asymmetric / Math.Max(Math.Abs(residual), floor);
             }
 
-            // XᵀWX симметрична: Холецкий. Не положительно определена — шаг невозможен, итерации обрываются
-            if (!CholeskyDecomposition.TryDecompose(design.Gram(weights), out Matrix factor)) break;
+            // Шаг IRLS — взвешенный МНК (канон); вырожденный план — шаг невозможен, итерации обрываются
+            LeastSquaresFit step = OrdinaryLeastSquares.Fit(design, y, new LeastSquaresOptions { Weights = weights });
+            if (step.Rank < step.Parameters) break;
 
-            Vector updated = CholeskyDecomposition.SolveFactored(factor, design.TransposeMultiply(y, weights));
+            Vector updated = step.Coefficients;
 
             double shift = 0;
             for (int j = 0; j < k; j++) shift += Math.Abs(updated[j] - beta[j]);

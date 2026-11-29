@@ -1,6 +1,6 @@
 using System;
 using AI.DataStructs.Algebraic;
-using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Economics.Pricing;
 
@@ -50,8 +50,8 @@ public static class CrossElasticity
 
         for (int target = 0; target < products; target++)
         {
-            var x = new double[periods, products + 1];
-            var y = new double[periods];
+            var x = new Matrix(periods, products + 1);
+            var y = new Vector(periods);
 
             for (int t = 0; t < periods; t++)
             {
@@ -61,11 +61,12 @@ public static class CrossElasticity
             }
 
             // Гребневая регуляризация обязательна: цены внутри линейки почти
-            // всегда двигаются вместе, и матрица регрессоров плохо обусловлена
-            OlsFit? fit = Ols.Fit(x, y, ridge: 1e-3);
-            if (fit is null) continue;
+            // всегда двигаются вместе, и матрица регрессоров плохо обусловлена.
+            // Свободный член не штрафуется; с гребнем система всегда полного ранга,
+            // так что прежний молчаливый пропуск товара при вырождении больше не нужен
+            LeastSquaresFit fit = OrdinaryLeastSquares.Fit(x, y, new LeastSquaresOptions { Ridge = 1e-3 });
 
-            for (int j = 0; j < products; j++) elasticity[target, j] = fit.Beta[j + 1];
+            for (int j = 0; j < products; j++) elasticity[target, j] = fit.Coefficients[j + 1];
         }
 
         return elasticity;

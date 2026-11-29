@@ -415,6 +415,63 @@ public sealed partial class MathOneHomeRatchetTests
         new Regex(@"\bLinearAlgebra\.\w+\s*\(|\bEconMath\.(?:Inverse|SolveLinear)\s*\(|class LinearAlgebra\b"),
         new Dictionary<string, int>(StringComparer.Ordinal));
 
+    /// <summary>
+    /// Нормальные уравнения МНК, собранные руками (<c>X.Gram(…)</c> с последующим решением). МНК один —
+    /// AI.Statistics.OrdinaryLeastSquares (QR и SVD, без нормальных уравнений); остальные строки — не регрессии.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_normalEquations = new(StringComparer.Ordinal)
+    {
+        // информационная матрица шага Ньютона логита
+        ["src/AI/Statistics/BinaryLogit.cs"] = 1,
+        // матрицы моментов S₀₀, S₁₁ процедуры Йохансена
+        ["src/AI.Econometrics/Cointegration.cs"] = 2,
+        // ZᵀZ, весовая матрица ОММ и «начинка» робастной ковариации 2МНК
+        ["src/AI.Econometrics/InstrumentalVariables.cs"] = 3,
+        // проекция согласования прогнозов SᵀW⁻¹S (обобщённый МНК по иерархии)
+        ["src/AI.Economics/Forecasting/HierarchicalReconciliation.cs"] = 1,
+        // точность взглядов PᵀΩ⁻¹P в формуле Блэка — Литтермана
+        ["src/AI.Economics/Portfolio/BlackLitterman.cs"] = 1,
+        // точная система DLT по четырём парам точек
+        ["src/AI.Geometry/Transforms/Homography.cs"] = 1,
+    };
+
+    [Fact]
+    public void LeastSquares_IsSolvedInOneHome() => AssertRatchet(
+        "МНК — AI.Statistics.OrdinaryLeastSquares", new Regex(@"\.Gram\("), s_normalEquations);
+
+    /// <summary>
+    /// Квантиль 1.96 литералом: интервалы и p считает CoefficientEstimate.Table / NormalQuantile. Остатки — вне эконометрики.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_literal196 = new(StringComparer.Ordinal)
+    {
+        // CUPED и факторные модели экономики, Бенфорд, привязка exp.* — следующий заход (вне таблиц эконометрики)
+        ["src/AI.Economics/Experiments/Cuped.cs"] = 2,
+        ["src/AI.Economics/Portfolio/FactorModels.cs"] = 2,
+        ["src/AI.Economics/Statements/BenfordAnalysis.cs"] = 1,
+        ["src/AI.Script.Std/ExpModule.Until.cs"] = 1,
+        // число таблицы: электроотрицательность в химической базе
+        ["src/AI.Solvers.Chem/Database/ChemDatabase.cs"] = 1,
+    };
+
+    [Fact]
+    public void NormalQuantileLiteral_IsGoneFromCoefficientTables() => AssertRatchet(
+        "1.96 — StatInference.NormalQuantile / CoefficientEstimate.Table",
+        new Regex(@"(?<![\d.])1\.96(?![\d])|1\.95996"), s_literal196);
+
+    /// <summary>Информационные критерии формулой в строке: −2ℓ + 2k. Один дом — StatInference.InformationCriteria.</summary>
+    private static readonly Dictionary<string, int> s_informationCriteria = new(StringComparer.Ordinal)
+    {
+        ["src/AI/Statistics/StatInference.RegressionTests.cs"] = 1,
+        // поля результатов канона МНК и логита (ранг и число параметров известны только им)
+        ["src/AI/Statistics/OrdinaryLeastSquares.cs"] = 1,
+        ["src/AI/Statistics/BinaryLogit.cs"] = 1,
+    };
+
+    [Fact]
+    public void InformationCriteria_AreDefinedInOneHome() => AssertRatchet(
+        "AIC/BIC — StatInference.InformationCriteria",
+        new Regex(@"-2\s*\*\s*\w*[lL]og[lL]ikelihood\w*\)?\s*\+\s*\(?\s*2\s*\*"), s_informationCriteria);
+
     // --- механика храповика ---
 
     private static void AssertRatchet(string concept, Regex pattern, IReadOnlyDictionary<string, int> allowed)

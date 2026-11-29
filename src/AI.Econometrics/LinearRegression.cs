@@ -2,9 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
-using AI.HighLevelFunctions;
 using AI.Insights;
-using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Econometrics;
 
@@ -49,8 +48,9 @@ public sealed record RegressionOptions
     public IReadOnlyList<double>? Weights { get; init; }
 
     /// <summary>
-    /// Коэффициент гребневой регуляризации: добавляется к диагонали XᵀWX у всех столбцов, кроме свободного члена.
-    /// По умолчанию 0 — обычный МНК; вырожденная матрица регрессоров тогда — отказ, а не тихий сдвиг.
+    /// Коэффициент гребневой регуляризации: штраф на все коэффициенты, кроме свободного члена.
+    /// По умолчанию 0 — обычный МНК; вырожденная матрица регрессоров тогда даёт решение наименьшей нормы
+    /// и предупреждение в <see cref="RegressionResult.Warnings"/>, а не тихий сдвиг.
     /// </summary>
     public double Ridge { get; init; }
 
@@ -76,6 +76,65 @@ public sealed record Coefficient(
     /// <summary>Звёздочки значимости в принятой в статьях нотации.</summary>
     public string Stars =>
         PValue < 0.01 ? "***" : PValue < 0.05 ? "**" : PValue < 0.1 ? "*" : "";
+
+    /// <summary>
+    /// Таблица коэффициентов с именами: единственный переход от <see cref="CoefficientEstimate"/> ядра к эконометрической записи.
+    /// </summary>
+    /// <param name="names">Названия в порядке оценок.</param>
+    /// <param name="estimates">Строки таблицы ядра.</param>
+    internal static IReadOnlyList<Coefficient> Table(
+        IReadOnlyList<string> names, IReadOnlyList<CoefficientEstimate> estimates)
+    {
+        var table = new List<Coefficient>(estimates.Count);
+        for (int j = 0; j < estimates.Count; j++)
+        {
+            CoefficientEstimate e = estimates[j];
+            table.Add(new Coefficient(names[j], e.Estimate, e.StandardError, e.Statistic, e.PValue, e.Low, e.High));
+        }
+
+        return table;
+    }
+
+    /// <summary>
+    /// Таблица коэффициентов по оценкам и их ковариационной матрице (правило Д23): конечное число степеней
+    /// свободы — Стьюдент (МНК-семейство), <see cref="double.PositiveInfinity"/> — нормальный закон
+    /// (модели правдоподобия, ОММ, бутстреп).
+    /// </summary>
+    /// <param name="names">Названия в порядке оценок.</param>
+    /// <param name="estimates">Оценки.</param>
+    /// <param name="covariance">Ковариационная матрица; неположительная или NaN дисперсия даёт ошибку NaN, а не ноль.</param>
+    /// <param name="degreesOfFreedom">Остаточные степени свободы или <see cref="double.PositiveInfinity"/>.</param>
+    internal static IReadOnlyList<Coefficient> Table(
+        IReadOnlyList<string> names, IReadOnlyList<double> estimates, Matrix covariance, double degreesOfFreedom)
+    {
+        var errors = new double[estimates.Count];
+        for (int j = 0; j < errors.Length; j++)
+        {
+            double variance = j < covariance.Height ? covariance[j, j] : double.NaN;
+            errors[j] = variance > 0 ? Math.Sqrt(variance) : double.NaN;
+        }
+
+        return Table(names, estimates, errors, degreesOfFreedom);
+    }
+
+    /// <summary>Таблица коэффициентов по оценкам и стандартным ошибкам (то же правило Д23).</summary>
+    /// <param name="names">Названия в порядке оценок.</param>
+    /// <param name="estimates">Оценки.</param>
+    /// <param name="errors">Стандартные ошибки; неположительная ошибка заменяется на NaN — вывод о значимости не определён.</param>
+    /// <param name="degreesOfFreedom">Остаточные степени свободы или <see cref="double.PositiveInfinity"/>.</param>
+    internal static IReadOnlyList<Coefficient> Table(
+        IReadOnlyList<string> names, IReadOnlyList<double> estimates, IReadOnlyList<double> errors, double degreesOfFreedom)
+    {
+        var values = new double[estimates.Count];
+        var defined = new double[estimates.Count];
+        for (int j = 0; j < values.Length; j++)
+        {
+            values[j] = estimates[j];
+            defined[j] = errors[j] > 0 ? errors[j] : double.NaN;
+        }
+
+        return Table(names, CoefficientEstimate.Table(values, defined, degreesOfFreedom));
+    }
 }
 
 /// <summary>Результат оценивания линейной регрессии.</summary>
@@ -129,6 +188,12 @@ public sealed record RegressionResult : IInterpretable
     /// <summary>Ковариационная матрица коэффициентов.</summary>
     public Matrix CovarianceMatrix { get; init; } = new(1, 1);
 
+    /// <summary>
+    /// Предупреждения оценивания: линейная зависимость регрессоров (ранг матрицы плана меньше числа столбцов),
+    /// сильная мультиколлинеарность.
+    /// </summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+
     /// <summary>Число степеней свободы остатков.</summary>
     public int ResidualDegreesOfFreedom => Math.Max(1, Observations - Parameters);
 
@@ -173,6 +238,8 @@ public sealed record RegressionResult : IInterpretable
                 $"p = {Fmt.Num(coefficient.PValue, 4)} {coefficient.Stars}".TrimEnd(),
                 coefficient.IsSignificant ? MetricQuality.Good : MetricQuality.Neutral, 4);
         }
+
+        foreach (string warning in Warnings) builder.Warning(warning);
 
         return builder
             .FindingIf(strongest is not null,
@@ -248,6 +315,13 @@ public sealed record RegressionResult : IInterpretable
 /// добавляются взвешенные по Бартлетту автоковариации, а для кластерных ошибок
 /// суммируются произведения групповых сумм.
 /// </para>
+/// <para>
+/// Само вычисление — единственный МНК фреймворка <see cref="OrdinaryLeastSquares"/>: QR-разложение без
+/// нормальных уравнений, решение наименьшей нормы при линейно зависимых столбцах (результат с предупреждением,
+/// а не исключение), p-значения и интервалы по t(n − r) без подмены нормальным законом на больших выборках,
+/// F при робастной ковариации — тест Вальда, взвешенный R² — от взвешенного среднего. Здесь — только
+/// перевод настроек, имён и результата в эконометрические записи.
+/// </para>
 /// </remarks>
 public static class LinearRegression
 {
@@ -258,7 +332,7 @@ public static class LinearRegression
     /// <param name="options">Настройки оценивания; при <c>null</c> берутся значения по умолчанию.</param>
     /// <returns>Коэффициенты, качество подгонки и ковариационная матрица.</returns>
     /// <exception cref="ArgumentNullException">Данные не заданы.</exception>
-    /// <exception cref="ArgumentException">Размерности несогласованы или наблюдений меньше числа параметров.</exception>
+    /// <exception cref="ArgumentException">Размерности несогласованы или наблюдений не больше ранга матрицы плана.</exception>
     public static RegressionResult Fit(
         Matrix x, Vector y, IReadOnlyList<string>? names = null, RegressionOptions? options = null)
     {
@@ -273,9 +347,6 @@ public static class LinearRegression
         int n = x.Height;
         int regressors = x.Width;
         int k = regressors + (options.AddIntercept ? 1 : 0);
-
-        if (n <= k)
-            throw new ArgumentException("Наблюдений должно быть больше числа параметров.", nameof(x));
 
         var design = new Matrix(n, k);
         int offset = options.AddIntercept ? 1 : 0;
@@ -301,208 +372,80 @@ public static class LinearRegression
     /// <param name="options">Настройки оценивания.</param>
     /// <param name="model">Название модели для отчёта.</param>
     /// <returns>Результат оценивания.</returns>
+    /// <exception cref="ArgumentException">Наблюдений не больше ранга матрицы плана или нет номеров кластеров.</exception>
     internal static RegressionResult FitDesign(
         Matrix design, Vector response, IReadOnlyList<string> names,
         RegressionOptions options, string model)
     {
         int n = design.Height, k = design.Width;
 
-        var weights = new Vector(n);
-        for (int i = 0; i < n; i++)
-            weights[i] = options.Weights is not null && i < options.Weights.Count
-                ? Math.Max(options.Weights[i], 0)
-                : 1;
-
-        bool hasIntercept = names.Count > 0 && names[0] == "const";
-
-        // XᵀWX симметрична: решение через Холецкого, а не обращение. Гребень — только по явной настройке
-        // и без свободного члена (штраф на константу сдвигал бы оценки при сдвиге отклика)
-        Matrix gram = design.Gram(weights);
-        if (options.Ridge > 0)
-            for (int j = hasIntercept ? 1 : 0; j < k; j++) gram[j, j] += options.Ridge;
-
-        if (!CholeskyDecomposition.TryDecompose(gram, out Matrix factor))
-            throw new ArgumentException(
-                "Матрица регрессоров вырождена: проверьте коллинеарность.", nameof(design));
-
-        Vector beta = CholeskyDecomposition.SolveFactored(factor, design.TransposeMultiply(response, weights));
-        Matrix gramInverse = CholeskyDecomposition.InverseFromFactor(factor);
-
-        Vector fitted = design.MulMatrOnVectColumn(beta);
-        var residuals = new Vector(n);
-        double rss = 0, tss = 0;
-        double mean = response.Average();
-
-        for (int i = 0; i < n; i++)
-        {
-            residuals[i] = response[i] - fitted[i];
-            rss += weights[i] * residuals[i] * residuals[i];
-            tss += weights[i] * (response[i] - mean) * (response[i] - mean);
-        }
-
-        double sigmaSquared = rss / Math.Max(1, n - k);
-        Matrix covariance = Sandwich(design, residuals, weights, gramInverse, sigmaSquared, options);
-
-        var coefficients = new List<Coefficient>(k);
-        int df = Math.Max(1, n - k);
-
-        for (int j = 0; j < k; j++)
-        {
-            double error = Math.Sqrt(Math.Max(covariance[j, j], 0));
-            double t = error > 0 ? beta[j] / error : double.NaN;
-            double p = Distributions.TPValue(t, df);
-            double critical = StatisticsCritical(df);
-
-            coefficients.Add(new Coefficient(
-                names[j], beta[j], error, t, double.IsNaN(p) ? 1 : p,
-                beta[j] - (critical * error), beta[j] + (critical * error)));
-        }
-
-        double rSquared = tss > 0 ? 1 - (rss / tss) : 0;
-        double adjusted = n > k ? 1 - ((1 - rSquared) * (n - 1) / (n - k)) : 0;
-
-        int restrictions = Math.Max(1, k - (hasIntercept ? 1 : 0));
-        double fStatistic = rSquared < 1 && restrictions > 0
-            ? rSquared / restrictions / ((1 - rSquared) / df)
-            : double.NaN;
-
-        double logLikelihood = -0.5 * n * (Math.Log(2 * Math.PI) + Math.Log(Math.Max(rss / n, 1e-300)) + 1);
+        LeastSquaresFit fit = OrdinaryLeastSquares.Fit(design, response, CanonOptions(options, n));
 
         return new RegressionResult
         {
             Model = model,
-            Coefficients = coefficients,
-            Residuals = residuals,
-            Fitted = fitted,
-            RSquared = rSquared,
-            AdjustedRSquared = adjusted,
-            FStatistic = double.IsNaN(fStatistic) ? 0 : fStatistic,
-            FPValue = double.IsNaN(fStatistic) ? 1 : Distributions.FPValue(fStatistic, restrictions, df),
-            Sigma = Math.Sqrt(sigmaSquared),
-            LogLikelihood = logLikelihood,
-            Aic = (-2 * logLikelihood) + (2 * k),
-            Bic = (-2 * logLikelihood) + (k * Math.Log(n)),
+            Coefficients = Coefficient.Table(names, fit.Table),
+            Residuals = fit.Residuals,
+            Fitted = fit.Fitted,
+
+            // Прежние договорённости результата: без разброса отклика R² и F не определены — ноль и p = 1
+            RSquared = double.IsNaN(fit.RSquared) ? 0 : fit.RSquared,
+            AdjustedRSquared = double.IsNaN(fit.AdjustedRSquared) ? 0 : fit.AdjustedRSquared,
+            FStatistic = double.IsNaN(fit.FStatistic) ? 0 : fit.FStatistic,
+            FPValue = double.IsNaN(fit.FPValue) ? 1 : fit.FPValue,
+            Sigma = Math.Sqrt(fit.Scale),
+            LogLikelihood = fit.LogLikelihood,
+            Aic = fit.Aic,
+            Bic = fit.Bic,
             Observations = n,
             Parameters = k,
             Variance = options.Variance,
-            CovarianceMatrix = covariance,
+            CovarianceMatrix = fit.Covariance,
+            Warnings = fit.Warnings,
         };
     }
 
-    /// <summary>Сэндвич-оценка ковариационной матрицы коэффициентов.</summary>
-    private static Matrix Sandwich(
-        Matrix design, Vector residuals, Vector weights,
-        Matrix gramInverse, double sigmaSquared, RegressionOptions options)
+    /// <summary>Переводит эконометрические настройки в настройки МНК ядра.</summary>
+    private static LeastSquaresOptions CanonOptions(RegressionOptions options, int n)
     {
-        int n = design.Height, k = design.Width;
+        Vector? weights = null;
+        if (options.Weights is not null)
+        {
+            // Как прежде: недостающие веса — единичные, отрицательные — нулевые
+            weights = new Vector(n);
+            for (int i = 0; i < n; i++)
+                weights[i] = i < options.Weights.Count ? Math.Max(options.Weights[i], 0) : 1;
+        }
 
-        if (options.Variance == RobustVariance.Classical)
-            return gramInverse * sigmaSquared;
-
-        var meat = new Matrix(k, k);
-
+        int[]? clusters = null;
         if (options.Variance == RobustVariance.Clustered)
         {
-            IReadOnlyList<int> clusters = options.Clusters
-                ?? throw new ArgumentException(
-                    "Для кластерных ошибок нужны идентификаторы кластеров.", nameof(options));
+            IReadOnlyList<int> given = options.Clusters
+                ?? throw new ArgumentException("Для кластерных ошибок нужны идентификаторы кластеров.", nameof(options));
 
-            var groups = new Dictionary<int, double[]>();
-
-            for (int i = 0; i < n; i++)
-            {
-                int group = i < clusters.Count ? clusters[i] : 0;
-                if (!groups.TryGetValue(group, out double[]? sum))
-                {
-                    sum = new double[k];
-                    groups[group] = sum;
-                }
-
-                double factor = weights[i] * residuals[i];
-                ReadOnlySpan<double> row = design.Data.AsSpan(i * k, k);
-                for (int j = 0; j < k; j++) sum[j] += factor * row[j];
-            }
-
-            foreach (double[] sum in groups.Values)
-                for (int a = 0; a < k; a++)
-                    for (int b = 0; b < k; b++) meat[a, b] += sum[a] * sum[b];
-
-            int g = groups.Count;
-            double correction = g > 1
-                ? (double)g / (g - 1) * (n - 1) / Math.Max(1, n - k)
-                : 1;
-
-            for (int a = 0; a < k; a++)
-                for (int b = 0; b < k; b++) meat[a, b] *= correction;
+            // Наблюдения без номера кластера, как прежде, попадают в общий кластер 0
+            clusters = new int[n];
+            for (int i = 0; i < n; i++) clusters[i] = i < given.Count ? given[i] : 0;
         }
-        else
+
+        return new LeastSquaresOptions
         {
-            var leverage = new double[n];
-            if (options.Variance is RobustVariance.Hc2 or RobustVariance.Hc3)
+            Weights = weights,
+            Covariance = options.Variance switch
             {
-                for (int i = 0; i < n; i++)
-                {
-                    var row = new Vector(design.Data[(i * k)..((i + 1) * k)]);
-                    leverage[i] = Math.Min(gramInverse.QuadraticForm(row) * weights[i], 0.9999);
-                }
-            }
-
-            var scaled = new Vector(n);
-            for (int i = 0; i < n; i++)
-            {
-                double e2 = weights[i] * residuals[i] * residuals[i];
-
-                scaled[i] = options.Variance switch
-                {
-                    RobustVariance.Hc2 => e2 / (1 - leverage[i]),
-                    RobustVariance.Hc3 => e2 / ((1 - leverage[i]) * (1 - leverage[i])),
-                    _ => e2,
-                };
-            }
-
-            for (int i = 0; i < n; i++) scaled[i] *= weights[i];
-            meat = design.Gram(scaled);
-
-            if (options.Variance == RobustVariance.Hc1)
-            {
-                double correction = (double)n / Math.Max(1, n - k);
-                for (int a = 0; a < k; a++)
-                    for (int b = 0; b < k; b++) meat[a, b] *= correction;
-            }
-
-            if (options.Variance == RobustVariance.NeweyWest)
-            {
-                int lags = options.Lags > 0
-                    ? options.Lags
-                    : Math.Max(1, (int)Math.Floor(4 * Math.Pow(n / 100.0, 2.0 / 9.0)));
-
-                for (int l = 1; l <= lags && l < n; l++)
-                {
-                    double bartlett = 1.0 - ((double)l / (lags + 1));
-
-                    for (int t = l; t < n; t++)
-                    {
-                        double product = bartlett * residuals[t] * residuals[t - l] * weights[t] * weights[t - l];
-                        ReadOnlySpan<double> current = design.Data.AsSpan(t * k, k);
-                        ReadOnlySpan<double> lagged = design.Data.AsSpan((t - l) * k, k);
-
-                        for (int a = 0; a < k; a++)
-                        {
-                            Span<double> target = meat.Data.AsSpan(a * k, k);
-                            for (int b = 0; b < k; b++)
-                                target[b] += product * ((current[a] * lagged[b]) + (lagged[a] * current[b]));
-                        }
-                    }
-                }
-            }
-        }
-
-        return gramInverse * meat * gramInverse;
+                RobustVariance.Classical => CovarianceKind.Classical,
+                RobustVariance.Hc0 => CovarianceKind.Hc0,
+                RobustVariance.Hc1 => CovarianceKind.Hc1,
+                RobustVariance.Hc2 => CovarianceKind.Hc2,
+                RobustVariance.Hc3 => CovarianceKind.Hc3,
+                RobustVariance.NeweyWest => CovarianceKind.NeweyWest,
+                _ => CovarianceKind.Clustered,
+            },
+            Lags = options.Lags,
+            Clusters = clusters,
+            Ridge = options.Ridge,
+        };
     }
-
-    /// <summary>Критическое значение Стьюдента для 95-процентного интервала.</summary>
-    private static double StatisticsCritical(int df) =>
-        df > 200 ? 1.959963985 : AI.Statistics.StatInference.TQuantile(0.975, df);
 
     /// <summary>Преобразует массив в вектор фреймворка.</summary>
     internal static Vector ToVector(double[] values)

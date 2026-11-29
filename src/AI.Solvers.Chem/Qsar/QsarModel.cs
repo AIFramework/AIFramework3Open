@@ -72,6 +72,12 @@ public sealed partial class QsarModel
     /// <summary>Порог рычага, за которым структура выходит из области применимости</summary>
     public double LeverageThreshold { get; }
 
+    /// <summary>
+    /// Предупреждения регрессии на обучающей выборке: дескрипторы линейно зависимы или сильно
+    /// мультиколлинеарны (от МНК ядра); пусто — замечаний нет
+    /// </summary>
+    public IReadOnlyList<string> Warnings => _regression.Warnings;
+
     private QsarModel(
         MultipleRegression regression,
         int[] columns,
@@ -137,9 +143,10 @@ public sealed partial class QsarModel
         if (columns.Length == 0)
             throw new ArgumentException("Все дескрипторы постоянны на обучающей выборке", nameof(descriptors));
 
-        if (columns.Length >= descriptors.Count)
+        // Параметров регрессии на один больше, чем признаков (свободный член); МНК нужна хотя бы одна лишняя структура
+        if (columns.Length + 1 >= descriptors.Count)
             throw new ArgumentException(
-                "Признаков не меньше, чем структур: модель будет описывать шум. Нужна выборка больше",
+                "Структур не больше, чем параметров модели (признаки и свободный член): модель будет описывать шум. Нужна выборка больше",
                 nameof(descriptors));
 
         Vector[] features = descriptors.Select(d => Select(d.Values, columns)).ToArray();
@@ -229,6 +236,9 @@ public sealed partial class QsarModel
 
         text.AppendLine(string.Format(culture, "  Порог рычага: {0:F3}", LeverageThreshold));
 
+        foreach (string warning in Warnings)
+            text.AppendLine("  Предупреждение: " + warning);
+
         return text.ToString();
     }
 
@@ -268,7 +278,7 @@ public sealed partial class QsarModel
                 }
             }
 
-            if (trainFeatures.Count <= features[0].Count)
+            if (trainFeatures.Count <= features[0].Count + 1)
                 return (double.NaN, double.NaN);
 
             MultipleRegression regression = Fit(trainFeatures.ToArray(), new Vector(trainTargets.ToArray()), options);

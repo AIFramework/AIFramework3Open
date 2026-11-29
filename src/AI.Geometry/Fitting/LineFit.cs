@@ -1,4 +1,6 @@
 using System;
+using AI.Statistics;
+using Matrix = AI.DataStructs.Algebraic.Matrix;
 using Vector = AI.DataStructs.Algebraic.Vector;
 
 namespace AI.Geometry.Fitting;
@@ -11,24 +13,32 @@ public static class LineFit
     /// <summary>
     /// МНК (y = kx + b) — обычная регрессия.
     /// </summary>
+    /// <remarks>
+    /// Частный случай МНК ядра (<see cref="OrdinaryLeastSquares"/>) с матрицей плана [1, x]: он центрирует x и не
+    /// строит нормальных уравнений, поэтому точен и при больших координатах (x порядка 10⁸). Все точки с одним x —
+    /// вертикальная прямая, наклон не определён: МНК ядра отдаёт решение наименьшей нормы (наклон 0, свободный член —
+    /// среднее y) с предупреждением; здесь его нести некуда, поэтому такая выборка — исключение, а не тихий ответ.
+    /// </remarks>
+    /// <exception cref="ArgumentException">Точек не больше двух (МНК ядра требует остаточных степеней свободы) либо все x одинаковы.</exception>
     public static (double slope, double intercept) Ols(Vector[] points)
     {
         int n = points.Length;
-        double sx = 0, sy = 0, sxy = 0, sxx = 0;
+        var design = new Matrix(n, 2);
+        var response = new Vector(n);
 
         for (int i = 0; i < n; i++)
         {
-            double x = points[i][0], y = points[i][1];
-            sx += x;
-            sy += y;
-            sxy += x * y;
-            sxx += x * x;
+            design[i, 0] = 1;
+            design[i, 1] = points[i][0];
+            response[i] = points[i][1];
         }
 
-        double denom = n * sxx - sx * sx;
-        double slope = (n * sxy - sx * sy) / denom;
-        double intercept = (sy - slope * sx) / n;
-        return (slope, intercept);
+        LeastSquaresFit fit = OrdinaryLeastSquares.Fit(design, response);
+
+        if (fit.Rank < 2)
+            throw new ArgumentException("Все точки лежат на одной вертикали (x одинаковы): наклон прямой y = kx + b не определён.", nameof(points));
+
+        return (fit.Coefficients[1], fit.Coefficients[0]);
     }
 
     /// <summary>

@@ -271,8 +271,9 @@ public static class MlModule
         var model = new LinearRegression();
         model.Fit(x, y);
 
-        return new ScriptHandle(RegressionHandle, model,
-            $"линейная: y = {ScriptFormatter.Number(model.Lrm.Slope)}·x + {ScriptFormatter.Number(model.Lrm.Intercept)}");
+        return new ScriptHandle(RegressionHandle, model, WithWarnings(
+            $"линейная: y = {ScriptFormatter.Number(model.Lrm.Slope)}·x + {ScriptFormatter.Number(model.Lrm.Intercept)}",
+            model.Warnings));
     }
 
     [ScriptFn("multireg", "Множественная линейная регрессия", Returns = RegressionHandle,
@@ -287,7 +288,7 @@ public static class MlModule
         var model = new MultipleRegression(scale);
         model.Train(Datasets.Rows(data), y);
 
-        return new ScriptHandle(RegressionHandle, model, $"множественная, признаков: {data.Width}");
+        return new ScriptHandle(RegressionHandle, model, WithWarnings($"множественная, признаков: {data.Width}", model.Warnings));
     }
 
     [ScriptFn("polyreg", "Полиномиальная регрессия одной переменной", Returns = RegressionHandle,
@@ -301,8 +302,15 @@ public static class MlModule
 
         var model = new PolynomialRegression(x, y, degree);
 
-        return new ScriptHandle(RegressionHandle, model, $"полиномиальная, степень {degree}");
+        return new ScriptHandle(RegressionHandle, model, WithWarnings($"полиномиальная, степень {degree}", model.Warnings));
     }
+
+    /// <summary>
+    /// Описание модели с предупреждениями МНК ядра (линейная зависимость, мультиколлинеарность):
+    /// вырожденная выборка видна при печати модели, а не прячется за числами.
+    /// </summary>
+    private static string WithWarnings(string description, IReadOnlyList<string> warnings) =>
+        warnings.Count == 0 ? description : $"{description}; предупреждение: {string.Join(" ", warnings)}";
 
     [ScriptFn("predict", "Предсказанные значения отклика", Example = "model.predict(x)")]
     [ScriptMethod(RegressionHandle)]

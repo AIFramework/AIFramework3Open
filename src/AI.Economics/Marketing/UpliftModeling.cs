@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
-using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Economics.Marketing;
 
@@ -99,6 +99,12 @@ public sealed record UpliftResult : IInterpretable
     /// <summary>Всего наблюдений.</summary>
     public int Observations { get; init; }
 
+    /// <summary>
+    /// Предупреждения оценивания двух логит-моделей (воздействие, контроль): необратимый гессиан
+    /// (коллинеарные признаки, полное разделение классов), отсутствие сходимости.
+    /// </summary>
+    public IReadOnlyList<string> ModelWarnings { get; init; } = [];
+
     /// <inheritdoc />
     public Interpretation Interpret()
     {
@@ -142,6 +148,9 @@ public sealed record UpliftResult : IInterpretable
             .WarningIf(!ranksWell,
                 "Ранжирование почти не отличается от случайного. Признаков не хватает, чтобы " +
                 "предсказать восприимчивость: адресность на этой модели не даст выигрыша.")
+            .WarningIf(ModelWarnings.Count > 0,
+                $"Модели отклика оценены ненадёжно: {string.Join(" ", ModelWarnings)} Прирост по ним " +
+                "искажён: уберите коллинеарные признаки или укрупните группы.")
             .WarningIf(Observations < 2000,
                 $"Наблюдений {Observations}. Uplift — разность двух зашумлённых величин, " +
                 "и на выборке меньше нескольких тысяч оценка по группам неустойчива.")
@@ -207,17 +216,15 @@ public static class UpliftModeling
                 "Нужны обе группы: минимум по 20 наблюдений под воздействием и в контроле.",
                 nameof(observations));
 
-        var treatedModel = new LogisticRegression();
-        treatedModel.Fit(Design(treated), Outcomes(treated));
-
-        var controlModel = new LogisticRegression();
-        controlModel.Fit(Design(control), Outcomes(control));
+        // Логит без гребня (прежняя внутренняя реализация добавляла гребень 1e-4 по умолчанию)
+        LogitFit treatedModel = BinaryLogit.Fit(Design(treated), Outcomes(treated));
+        LogitFit controlModel = BinaryLogit.Fit(Design(control), Outcomes(control));
 
         var scored = new List<(UpliftObservation Observation, double Uplift)>(data.Count);
         foreach (UpliftObservation observation in data)
         {
-            double[] row = Row(observation);
-            scored.Add((observation, treatedModel.Predict(row) - controlModel.Predict(row)));
+            Vector row = Row(observation);
+            scored.Add((observation, Probability(treatedModel, row) - Probability(controlModel, row)));
         }
 
         scored.Sort((a, b) => b.Uplift.CompareTo(a.Uplift));
@@ -253,33 +260,46 @@ public static class UpliftModeling
             PromoCost = promoCost,
             MarginPerConversion = marginPerConversion,
             Observations = data.Count,
+            ModelWarnings =
+            [
+                .. treatedModel.Warnings.Select(w => $"Воздействие: {w}"),
+                .. controlModel.Warnings.Select(w => $"Контроль: {w}"),
+            ],
         };
     }
 
-    private static double[] Row(UpliftObservation observation)
+    private static Vector Row(UpliftObservation observation)
     {
-        var row = new double[observation.Features.Count + 1];
+        var row = new Vector(observation.Features.Count + 1);
         row[0] = 1.0;
         for (int j = 0; j < observation.Features.Count; j++) row[j + 1] = observation.Features[j];
         return row;
     }
 
-    private static double[,] Design(List<UpliftObservation> data)
+    /// <summary>Вероятность отклика по логит-модели для строки со свободным членом.</summary>
+    private static double Probability(LogitFit model, Vector row)
+    {
+        double index = 0;
+        for (int j = 0; j < row.Count; j++) index += model.Coefficients[j] * row[j];
+        return BinaryLogit.Logistic(index);
+    }
+
+    private static Matrix Design(List<UpliftObservation> data)
     {
         int k = data[0].Features.Count + 1;
-        var x = new double[data.Count, k];
+        var x = new Matrix(data.Count, k);
 
         for (int i = 0; i < data.Count; i++)
         {
-            double[] row = Row(data[i]);
+            Vector row = Row(data[i]);
             for (int j = 0; j < k; j++) x[i, j] = row[j];
         }
 
         return x;
     }
 
-    private static double[] Outcomes(List<UpliftObservation> data) =>
-        [.. data.Select(o => o.Converted ? 1.0 : 0.0)];
+    private static Vector Outcomes(List<UpliftObservation> data) =>
+        new([.. data.Select(o => o.Converted ? 1.0 : 0.0)]);
 
     private static List<UpliftDecile> BuildGroups(
         List<(UpliftObservation Observation, double Uplift)> scored, int groups)

@@ -90,7 +90,7 @@ public static class RetentionFitter
             Parameters = p,
             ParameterNames = RetentionCurves.ParameterNames(model),
             LogLikelihood = ll,
-            Aic = (2 * p.Length) - (2 * ll),
+            Aic = StatInference.InformationCriteria(ll, p.Length, (int)Math.Round(n0)).Aic,
             Rmse = rmse,
             Survival = new Vector(survival),
             SurvivalLower = new Vector(lower),

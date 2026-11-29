@@ -1,6 +1,7 @@
 using AI.DataStructs.Algebraic;
 using AI.ML.DataHandling.DataSets;
 using System;
+using System.Collections.Generic;
 
 namespace AI.ML.Regression;
 
@@ -28,6 +29,12 @@ public class PolynomialRegression
         mR = new MultipleRegression(true);
         mR.Train(vects, outp);
     }
+
+    /// <summary>
+    /// Предупреждения обучения (от МНК ядра): степени многочлена линейно зависимы на данных
+    /// (точек с разными x не больше степени), сильная мультиколлинеарность; пусто — замечаний нет
+    /// </summary>
+    public IReadOnlyList<string> Warnings => mR.Warnings;
 
 
     /// <summary>

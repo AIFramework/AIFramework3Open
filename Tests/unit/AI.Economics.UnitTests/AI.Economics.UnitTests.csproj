@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <None Include="Golden\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Эталоны МакКиннона (adf_crit, adf_p) живут с эталонами канона МНК: одна выгрузка, без копии -->
+    <None Include="..\AIFramework.UnitTests\Golden\regression.json" Link="Golden\regression.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

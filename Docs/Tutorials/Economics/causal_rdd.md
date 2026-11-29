@@ -123,7 +123,9 @@ foreach ((double width, double effect, double error) in rdd.Sensitivity)
 Console.WriteLine("Плацебо-пороги:");
 foreach ((double cutoff, double effect, double error) in rdd.Placebo)
 {
-    bool significant = error > 0 && Math.Abs(effect / error) > 1.96;
+    // Тот же вывод, что у основной оценки: t со степенями свободы локальной регрессии
+    bool significant = error > 0 &&
+        AI.Statistics.CoefficientEstimate.Table([effect], [error], rdd.DegreesOfFreedom)[0].PValue < 0.05;
     Console.WriteLine($"  порог {cutoff:F2}: {effect:F3} ± {error:F3}" +
                       (significant ? " — тревожный сигнал" : ""));
 }

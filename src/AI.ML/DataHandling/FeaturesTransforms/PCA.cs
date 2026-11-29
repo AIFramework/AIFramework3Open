@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
 using System;
@@ -92,7 +93,7 @@ public class PCA
         }
 
         Matrix centred = Center(matrix);
-        (_, double[] sigma, Matrix v) = Svd.Decompose(centred, Math.Max(Iterations, 1) * 4);
+        (_, double[] sigma, Matrix v) = SingularValueDecomposition.Decompose(centred, Math.Max(Iterations, 1) * 4);
 
         var spectrum = new Vector(features);
         for (int j = 0; j < features; j++) spectrum[j] = sigma[j] * sigma[j] / (samples - 1);

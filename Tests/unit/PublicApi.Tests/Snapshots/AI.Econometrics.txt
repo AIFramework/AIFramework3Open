@@ -106,6 +106,7 @@ namespace AI.Econometrics
     {
         public DidResult() { }
         public int Cohorts { get; init; }
+        public double DegreesOfFreedom { get; init; }
         public double EstimatorGap { get; }
         public System.Collections.Generic.IReadOnlyList<AI.Econometrics.EventStudyPoint> EventStudy { get; init; }
         public int NeverTreated { get; init; }
@@ -164,6 +165,7 @@ namespace AI.Econometrics
         public EventStudyPoint(int RelativePeriod, double Estimate, double StandardError, int Observations) { }
         public double ConfidenceHigh { get; }
         public double ConfidenceLow { get; }
+        public double DegreesOfFreedom { get; init; }
         public double Estimate { get; init; }
         public bool IsSignificant { get; }
         public int Observations { get; init; }
@@ -317,6 +319,7 @@ namespace AI.Econometrics
         public double NullLogLikelihood { get; init; }
         public int Observations { get; init; }
         public double ScaleParameter { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> Warnings { get; init; }
         public AI.Insights.Interpretation Interpret() { }
     }
     public static class LinearRegression
@@ -371,6 +374,7 @@ namespace AI.Econometrics
     {
         public PanelResult() { }
         public System.Collections.Generic.IReadOnlyList<AI.Econometrics.Coefficient> Coefficients { get; init; }
+        public AI.DataStructs.Algebraic.Matrix CovarianceMatrix { get; init; }
         public AI.Econometrics.PanelEstimator Estimator { get; init; }
         public int Observations { get; init; }
         public int Periods { get; init; }
@@ -427,6 +431,7 @@ namespace AI.Econometrics
         public double ConfidenceHigh { get; }
         public double ConfidenceLow { get; }
         public double Cutoff { get; init; }
+        public double DegreesOfFreedom { get; init; }
         public double DensityPValue { get; init; }
         public double DensityStatistic { get; init; }
         public double Effect { get; init; }
@@ -483,6 +488,7 @@ namespace AI.Econometrics
         public double Sigma { get; init; }
         public System.Collections.Generic.IReadOnlyList<AI.Econometrics.Coefficient> Significant { get; }
         public AI.Econometrics.RobustVariance Variance { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> Warnings { get; init; }
         public AI.Insights.Interpretation Interpret() { }
     }
     public enum RobustVariance
@@ -543,6 +549,12 @@ namespace AI.Econometrics
     {
         public static AI.Econometrics.StationarityReport Analyze(AI.DataStructs.Algebraic.Vector series, AI.Econometrics.DeterministicTerms terms = 1, int lags = -1, string name = "ряд") { }
         public static AI.Econometrics.UnitRootTest DickeyFuller(AI.DataStructs.Algebraic.Vector series, AI.Econometrics.DeterministicTerms terms = 1, int lags = -1) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "OnePercent",
+                "FivePercent",
+                "TenPercent"})]
+        public static System.ValueTuple<double, double, double> DickeyFullerCriticalValues(AI.Econometrics.DeterministicTerms terms, int observations) { }
+        public static double DickeyFullerPValue(double statistic, AI.Econometrics.DeterministicTerms terms) { }
         public static AI.Econometrics.UnitRootTest Kpss(AI.DataStructs.Algebraic.Vector series, AI.Econometrics.DeterministicTerms terms = 1, int lags = -1) { }
     }
     public static class SyntheticControl
@@ -579,6 +591,7 @@ namespace AI.Econometrics
         public int Lags { get; init; }
         public string Name { get; init; }
         public string NullHypothesis { get; init; }
+        public double PValue { get; init; }
         public bool Rejected { get; init; }
         public double Statistic { get; init; }
     }

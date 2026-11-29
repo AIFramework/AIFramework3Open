@@ -1170,6 +1170,20 @@ namespace AI.HighLevelFunctions
         public double Residual { get; init; }
         public double Root { get; init; }
     }
+    [System.Serializable]
+    public static class SingularValueDecomposition
+    {
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "U",
+                "sigma",
+                "V"})]
+        public static System.ValueTuple<AI.DataStructs.Algebraic.Matrix, double[], AI.DataStructs.Algebraic.Matrix> Decompose(AI.DataStructs.Algebraic.Matrix A, int maxSweeps = 200, double eps = 1E-12) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "U",
+                "Sigma",
+                "V"})]
+        public static System.ValueTuple<AI.DataStructs.Algebraic.Matrix, AI.DataStructs.Algebraic.Vector, AI.DataStructs.Algebraic.Matrix> DecomposeVector(AI.DataStructs.Algebraic.Matrix A, int maxSweeps = 200, double eps = 1E-12) { }
+    }
     public static class SpecialFunctions
     {
         public const int MaxFactorialArgument = 170;
@@ -1253,6 +1267,11 @@ namespace AI.Insights
 }
 namespace AI.Statistics
 {
+    public static class BinaryLogit
+    {
+        public static AI.Statistics.LogitFit Fit(AI.DataStructs.Algebraic.Matrix design, AI.DataStructs.Algebraic.Vector response, double ridge = 0, int maxIterations = 100, double tolerance = 1E-10) { }
+        public static double Logistic(double x) { }
+    }
     public static class CircularStatistics
     {
         public static double DifferenceDegrees(double from, double to) { }
@@ -1263,6 +1282,27 @@ namespace AI.Statistics
         public static double MeanResultantLength(AI.DataStructs.Algebraic.Vector angles, AI.DataStructs.Algebraic.Vector weights) { }
         public static double WrapDegrees(double angle) { }
         public static double WrapRadians(double angle) { }
+    }
+    public readonly struct CoefficientEstimate : System.IEquatable<AI.Statistics.CoefficientEstimate>
+    {
+        public CoefficientEstimate(double Estimate, double StandardError, double Statistic, double PValue, double Low, double High) { }
+        public double Estimate { get; init; }
+        public double High { get; init; }
+        public double Low { get; init; }
+        public double PValue { get; init; }
+        public double StandardError { get; init; }
+        public double Statistic { get; init; }
+        public static AI.Statistics.CoefficientEstimate[] Table(System.ReadOnlySpan<double> estimates, System.ReadOnlySpan<double> standardErrors, double degreesOfFreedom, double level = 0.95) { }
+    }
+    public enum CovarianceKind
+    {
+        Classical = 0,
+        Hc0 = 1,
+        Hc1 = 2,
+        Hc2 = 3,
+        Hc3 = 4,
+        NeweyWest = 5,
+        Clustered = 6,
     }
     [System.Obsolete("Используйте FormStatistics (без опечатки).", false)]
     [System.Serializable]
@@ -1317,6 +1357,64 @@ namespace AI.Statistics
     public static class InverseTransformSampling
     {
         public static int Poisson(double u, double lambda) { }
+    }
+    public sealed class LeastSquaresFit
+    {
+        public LeastSquaresFit() { }
+        public double AdjustedRSquared { get; init; }
+        public double Aic { get; init; }
+        public double Bic { get; init; }
+        public AI.DataStructs.Algebraic.Vector Coefficients { get; init; }
+        public double ConditionNumber { get; }
+        public AI.DataStructs.Algebraic.Matrix Covariance { get; init; }
+        public AI.Statistics.CovarianceKind CovarianceKind { get; init; }
+        public double DegreesOfFreedom { get; init; }
+        public double FPValue { get; init; }
+        public double FStatistic { get; init; }
+        public AI.DataStructs.Algebraic.Vector Fitted { get; init; }
+        public int InterceptColumn { get; init; }
+        public double LogLikelihood { get; init; }
+        public int ModelDegreesOfFreedom { get; init; }
+        public int Observations { get; init; }
+        public int Parameters { get; init; }
+        public double RSquared { get; init; }
+        public int Rank { get; init; }
+        public double ResidualSumOfSquares { get; init; }
+        public AI.DataStructs.Algebraic.Vector Residuals { get; init; }
+        public double Scale { get; init; }
+        public AI.DataStructs.Algebraic.Vector StandardErrors { get; init; }
+        public System.Collections.Generic.IReadOnlyList<AI.Statistics.CoefficientEstimate> Table { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> Warnings { get; init; }
+    }
+    public sealed record LeastSquaresOptions : System.IEquatable<AI.Statistics.LeastSquaresOptions>
+    {
+        public LeastSquaresOptions() { }
+        public System.Collections.Generic.IReadOnlyList<int>? Clusters { get; init; }
+        public AI.Statistics.CovarianceKind Covariance { get; init; }
+        public int Lags { get; init; }
+        public double Ridge { get; init; }
+        public AI.DataStructs.Algebraic.Vector? Weights { get; init; }
+    }
+    public sealed class LogitFit
+    {
+        public LogitFit() { }
+        public double Aic { get; init; }
+        public double Bic { get; init; }
+        public AI.DataStructs.Algebraic.Vector Coefficients { get; init; }
+        public bool Converged { get; init; }
+        public AI.DataStructs.Algebraic.Matrix Covariance { get; init; }
+        public int Iterations { get; init; }
+        public double LogLikelihood { get; init; }
+        public double McFaddenRSquared { get; init; }
+        public double NullLogLikelihood { get; init; }
+        public AI.DataStructs.Algebraic.Vector Probabilities { get; init; }
+        public System.Collections.Generic.IReadOnlyList<AI.Statistics.CoefficientEstimate> Table { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> Warnings { get; init; }
+    }
+    public static class OrdinaryLeastSquares
+    {
+        public const double MulticollinearityThreshold = 100000D;
+        public static AI.Statistics.LeastSquaresFit Fit(AI.DataStructs.Algebraic.Matrix design, AI.DataStructs.Algebraic.Vector response, AI.Statistics.LeastSquaresOptions? options = null) { }
     }
     [System.Serializable]
     public class Quantile
@@ -1403,6 +1501,7 @@ namespace AI.Statistics
     public static class StatInference
     {
         public static AI.Statistics.StatInference.TestResult AndersonDarlingTest(double[] sortedData, int n, double mean, double std, double alpha = 0.05) { }
+        public static AI.Statistics.StatInference.TestResult BreuschPaganTest(AI.DataStructs.Algebraic.Vector residuals, AI.DataStructs.Algebraic.Matrix regressors, double alpha = 0.05) { }
         public static double ChiSquaredCdf(double x, double df) { }
         public static double ChiSquaredQuantile(double p, double df) { }
         public static double ChiSquaredSf(double x, double df) { }
@@ -1433,7 +1532,16 @@ namespace AI.Statistics
         public static double FSf(double f, double df1, double df2) { }
         public static AI.Statistics.StatInference.TestResult FisherExactTestGreater(int a, int b, int c, int d, double alpha = 0.05) { }
         public static AI.Statistics.StatInference.TestResult FisherExactTestTwoSided(int a, int b, int c, int d, double alpha = 0.05) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Result",
+                "DegreesOfFreedom"})]
+        public static System.ValueTuple<AI.Statistics.StatInference.TestResult, int> HausmanTest(AI.DataStructs.Algebraic.Vector consistent, AI.DataStructs.Algebraic.Vector efficient, AI.DataStructs.Algebraic.Matrix consistentCovariance, AI.DataStructs.Algebraic.Matrix efficientCovariance, double alpha = 0.05) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Aic",
+                "Bic"})]
+        public static System.ValueTuple<double, double> InformationCriteria(double logLikelihood, int parameters, int observations) { }
         public static AI.Statistics.StatInference.TestResult JarqueBeraTest(double skewness, double excessKurtosis, int n, double alpha = 0.05) { }
+        public static double JohansenCriticalValue(int commonTrends, double level = 0.95, bool trace = true) { }
         public static AI.Statistics.StatInference.TestResult LikelihoodRatioNestedModels(double logLikelihoodNested, double logLikelihoodGeneral, int parameterDifference, double alpha = 0.05) { }
         public static AI.Statistics.StatInference.TestResult LjungBoxTest(int sampleSize, System.ReadOnlySpan<double> autocorrelations, int adjustedChiSquareDf, double alpha = 0.05) { }
         [System.Obsolete("Используйте AI.HighLevelFunctions.SpecialFunctions.LogGamma — единственную реализ" +
@@ -1442,6 +1550,7 @@ namespace AI.Statistics
         public static double MantelHaenszelOddsRatio(System.ReadOnlySpan<AI.Statistics.StatInference.CmhStratum2x2> strata) { }
         public static AI.Statistics.StatInference.TestResult McNemarNoContinuity(int b, int c, double alpha = 0.05) { }
         public static AI.Statistics.StatInference.TestResult McNemarWithContinuity(int b, int c, double alpha = 0.05) { }
+        public static AI.Statistics.StatInference.TestResult NestedFTest(double rssRestricted, double rssFull, int restrictions, double residualDegreesOfFreedom, double alpha = 0.05) { }
         public static double NormalCdf(double x) { }
         public static double NormalPdf(double x) { }
         public static double NormalQuantile(double p) { }

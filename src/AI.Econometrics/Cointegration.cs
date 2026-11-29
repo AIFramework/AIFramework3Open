@@ -5,6 +5,7 @@ using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
 using AI.HighLevelFunctions;
 using AI.Insights;
+using AI.Statistics;
 
 namespace AI.Econometrics;
 
@@ -103,8 +104,8 @@ public sealed record JohansenResult : IInterpretable
             .WarningIf(Lags > 4,
                 $"Использовано {Lags} лагов. Каждый лаг добавляет по числу переменных " +
                 "параметров в каждое уравнение и быстро исчерпывает степени свободы.")
-            .Warning("Критические значения приведены для спецификации с ограниченной " +
-                     "константой в коинтеграционном соотношении. При другом составе " +
+            .Warning("Критические значения приведены для спецификации с константой вне " +
+                     "коинтеграционного соотношения (тренд в уровнях допускается). При другом составе " +
                      "детерминированной части пороги отличаются, и вывод о ранге может измениться.")
             .Recommendation("Проверьте порядок интегрирования каждого ряда до теста: " +
                             "коинтеграция определена для рядов одного порядка, обычно первого.")
@@ -244,10 +245,17 @@ public sealed record VecmResult : IInterpretable
 /// </remarks>
 public static class Cointegration
 {
-    private static readonly double[] TraceCritical = [9.24, 19.96, 34.91, 53.12, 76.07, 102.14];
-    private static readonly double[] MaxEigenCritical = [9.24, 15.67, 22.00, 28.14, 34.40, 40.30];
+    /// <summary>Наибольшее число переменных, для которого есть критические значения.</summary>
+    private const int MaxVariables = 12;
 
     /// <summary>Проводит тест Йохансена на число коинтеграционных соотношений.</summary>
+    /// <remarks>
+    /// Константа во вспомогательных регрессиях стоит вне коинтеграционного соотношения, поэтому критические
+    /// значения — для этой спецификации (<see cref="StatInference.JohansenCriticalValue"/>, как
+    /// <c>coint_johansen(det_order = 0)</c> statsmodels): для гипотезы «ранг r» — по n − r общим трендам,
+    /// на 5 % след 3,84 / 15,49 / 29,80. Прежняя таблица (9,24 / 19,96 / 34,91) относилась к константе внутри
+    /// соотношения и завышала пороги: на ряду с одним соотношением ранг выходил нулевым.
+    /// </remarks>
     /// <param name="data">Ряды: строка — наблюдение, столбец — переменная.</param>
     /// <param name="lags">Число лагов в разностях.</param>
     /// <param name="names">Названия переменных.</param>
@@ -264,8 +272,8 @@ public static class Cointegration
 
         if (rows <= (k * lags) + 2)
             throw new ArgumentException("Наблюдений недостаточно для теста.", nameof(data));
-        if (k > TraceCritical.Length)
-            throw new ArgumentException("Поддерживается не более шести переменных.", nameof(data));
+        if (k > MaxVariables)
+            throw new ArgumentException($"Поддерживается не более {MaxVariables} переменных.", nameof(data));
 
         (Matrix r0, Matrix r1) = AuxiliaryResiduals(data, lags, rows);
 
@@ -299,10 +307,10 @@ public static class Cointegration
 
             double maxEigen = -rows * Math.Log(Math.Max(1 - Math.Clamp(eigenvalues[r], 0, 0.999999), 1e-12));
 
-            int index = Math.Min(k - r - 1, TraceCritical.Length - 1);
+            // Гипотеза «ранг r» оставляет k − r общих стохастических трендов
             var row = new JohansenRow(
-                r, Math.Clamp(eigenvalues[r], 0, 1), trace, TraceCritical[index],
-                maxEigen, MaxEigenCritical[index]);
+                r, Math.Clamp(eigenvalues[r], 0, 1), trace, StatInference.JohansenCriticalValue(k - r),
+                maxEigen, StatInference.JohansenCriticalValue(k - r, trace: false));
 
             rowsTable.Add(row);
             if (row.TraceRejected && rank == r) rank = r + 1;

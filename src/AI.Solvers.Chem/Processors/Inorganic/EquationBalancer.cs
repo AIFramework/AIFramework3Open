@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
 using AI.Solvers.Chem.Core;
@@ -194,7 +195,7 @@ public class EquationBalancer
     /// </summary>
     private static double[] FindNullSpaceVector(Matrix matrix, out int nullity)
     {
-        var (_, sigma, v) = Svd.Decompose(matrix);
+        var (_, sigma, v) = SingularValueDecomposition.Decompose(matrix);
 
         double maxSigma = sigma.Length == 0 ? 0 : sigma.Max();
         double threshold = Math.Max(maxSigma * SingularTolerance, 1e-12);

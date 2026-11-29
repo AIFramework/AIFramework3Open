@@ -1,5 +1,4 @@
 using AI.DataStructs.Algebraic;
-using AI.ML.Regression;
 using AI.Statistics;
 
 namespace AI.Solvers.Chem.Metrology;
@@ -32,9 +31,9 @@ public enum WeightingScheme
 /// коэффициентов, остаточное СКО (Sy/x), доверительные интервалы.
 /// </summary>
 /// <remarks>
-/// Коэффициенты для невзвешенного случая берутся из регрессии фреймворка
-/// (<see cref="LinearRegression"/>); взвешенный случай считается здесь, поскольку
-/// весов регрессия фреймворка не поддерживает.
+/// Наклон, свободный член, их стандартные ошибки, Sy/x и R² — от МНК ядра
+/// (<see cref="OrdinaryLeastSquares"/>, матрица плана [1, x], веса схемы — <see cref="LeastSquaresOptions.Weights"/>);
+/// здесь только схема взвешивания и величины для обратной оценки (взвешенные x̄, Sxx, сумма весов).
 /// </remarks>
 public sealed class LinearFit
 {
@@ -167,7 +166,7 @@ public sealed class LinearFit
         meanX /= weightSum;
         meanY /= weightSum;
 
-        double sxx = 0, sxy = 0, syy = 0;
+        double sxx = 0, syy = 0;
 
         for (int i = 0; i < n; i++)
         {
@@ -175,52 +174,37 @@ public sealed class LinearFit
             double dy = y[i] - meanY;
 
             sxx += weights[i] * dx * dx;
-            sxy += weights[i] * dx * dy;
             syy += weights[i] * dy * dy;
         }
 
         if (sxx <= 0)
             throw new ArgumentException("All X values are identical: the slope is undefined");
 
-        double slope, intercept;
-
-        if (weighting == WeightingScheme.None && weights.All(w => Math.Abs(w - 1.0) < 1e-12))
-        {
-            // Равные веса - обычный МНК фреймворка
-            var model = new LinearRegression(new Vector(x), new Vector(y));
-            slope = model.Lrm.Slope;
-            intercept = model.Lrm.Intercept;
-        }
-        else
-        {
-            slope = sxy / sxx;
-            intercept = meanY - (slope * meanX);
-        }
-
-        var residuals = new double[n];
-        double weightedRss = 0;
+        var design = new Matrix(n, 2);
 
         for (int i = 0; i < n; i++)
         {
-            residuals[i] = y[i] - (intercept + (slope * x[i]));
-            weightedRss += weights[i] * residuals[i] * residuals[i];
+            design[i, 0] = 1;
+            design[i, 1] = x[i];
         }
 
-        double residualStd = Math.Sqrt(weightedRss / (n - 2));
+        LeastSquaresFit fit = OrdinaryLeastSquares.Fit(design, new Vector(y), new LeastSquaresOptions { Weights = new Vector(weights) });
 
         return new LinearFit
         {
-            Slope = slope,
-            Intercept = intercept,
-            SlopeStdError = residualStd / Math.Sqrt(sxx),
-            InterceptStdError = residualStd * Math.Sqrt((1.0 / weightSum) + (meanX * meanX / sxx)),
-            ResidualStd = residualStd,
-            R2 = syy <= 0 ? 1.0 : 1.0 - (weightedRss / syy),
+            Slope = fit.Coefficients[1],
+            Intercept = fit.Coefficients[0],
+            SlopeStdError = fit.StandardErrors[1],
+            InterceptStdError = fit.StandardErrors[0],
+            ResidualStd = Math.Sqrt(fit.Scale),
+
+            // Все y одинаковы: прямая проходит через все точки, R² по соглашению калибровки равен 1
+            R2 = syy <= 0 ? 1.0 : fit.RSquared,
             PointCount = n,
             X = (double[])x.Clone(),
             Y = (double[])y.Clone(),
             Weights = weights,
-            Residuals = residuals,
+            Residuals = fit.Residuals.ToArray(),
             MeanX = meanX,
             Sxx = sxx,
             WeightSum = weightSum,

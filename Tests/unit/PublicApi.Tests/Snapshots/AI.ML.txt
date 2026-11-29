@@ -584,6 +584,7 @@ namespace AI.ML.Regression
         public LinearRegression() { }
         public LinearRegression(AI.DataStructs.Algebraic.Vector x, AI.DataStructs.Algebraic.Vector y) { }
         public AI.ML.Regression.LinearRegressionModel Lrm { get; set; }
+        public System.Collections.Generic.IReadOnlyList<string> Warnings { get; }
         public void Fit(AI.DataStructs.Algebraic.Vector x, AI.DataStructs.Algebraic.Vector y) { }
         public AI.DataStructs.Algebraic.Vector Predict(AI.DataStructs.Algebraic.Vector x) { }
         public double Predict(double x) { }
@@ -614,6 +615,8 @@ namespace AI.ML.Regression
         public AI.DataStructs.Algebraic.Vector SerParam { get; set; }
         [System.Text.Json.Serialization.JsonPropertyName("_std")]
         public AI.DataStructs.Algebraic.Vector SerStd { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore]
+        public System.Collections.Generic.IReadOnlyList<string> Warnings { get; }
         public void LoadModel(string path) { }
         public AI.DataStructs.Algebraic.Vector Predict(AI.DataStructs.Algebraic.Vector[] inp) { }
         public double Predict(AI.DataStructs.Algebraic.Vector vect) { }
@@ -625,6 +628,7 @@ namespace AI.ML.Regression
     public class PolynomialRegression
     {
         public PolynomialRegression(AI.DataStructs.Algebraic.Vector inp, AI.DataStructs.Algebraic.Vector outp, int nPoly = 3) { }
+        public System.Collections.Generic.IReadOnlyList<string> Warnings { get; }
         public AI.DataStructs.Algebraic.Vector Predict(AI.DataStructs.Algebraic.Vector vect) { }
         public double Predict(double inp) { }
     }

@@ -350,6 +350,8 @@ namespace AI.ClassicMath.MatrixUtils
         public static AI.DataStructs.Algebraic.Matrix GetQ(AI.DataStructs.Algebraic.Matrix a) { }
         public static AI.DataStructs.Algebraic.Matrix GetR(AI.DataStructs.Algebraic.Matrix a, AI.DataStructs.Algebraic.Matrix q) { }
     }
+    [System.Obsolete("Используйте AI.HighLevelFunctions.SingularValueDecomposition — единственную реали" +
+        "зацию SVD.")]
     [System.Serializable]
     public static class Svd
     {

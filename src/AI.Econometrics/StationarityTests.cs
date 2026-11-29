@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
+using AI.Statistics;
 
 namespace AI.Econometrics;
 
@@ -31,7 +32,13 @@ public enum DeterministicTerms
 public sealed record UnitRootTest(
     string Name, string NullHypothesis, double Statistic,
     double CriticalOnePercent, double CriticalFivePercent, double CriticalTenPercent,
-    bool Rejected, int Lags);
+    bool Rejected, int Lags)
+{
+    /// <summary>
+    /// Приближённое p-значение (для ADF — по МакКиннону, как <c>mackinnonp</c> statsmodels); NaN — не вычисляется.
+    /// </summary>
+    public double PValue { get; init; } = double.NaN;
+}
 
 /// <summary>Свод проверки ряда на стационарность.</summary>
 public sealed record StationarityReport : IInterpretable
@@ -146,8 +153,10 @@ public sealed record StationarityReport : IInterpretable
 /// </code>
 /// <para>
 /// и проверяет <c>gamma = 0</c>. Статистика не имеет стьюдентова распределения,
-/// поэтому сравнивается с табличными критическими значениями Дики — Фуллера,
-/// зависящими от состава детерминированной части.
+/// поэтому сравнивается с критическими значениями Дики — Фуллера, зависящими от
+/// состава детерминированной части и объёма выборки: поверхности ответа
+/// МакКиннона (2010) с поправкой на число наблюдений регрессии, p-значение — его
+/// же аппроксимация (1994), как <c>adfuller</c> statsmodels.
 /// </para>
 /// <para>
 /// KPSS проверяет обратную гипотезу — стационарность вокруг константы или
@@ -158,9 +167,35 @@ public sealed record StationarityReport : IInterpretable
 /// </remarks>
 public static class StationarityTests
 {
-    private static readonly double[] AdfNone = [-2.58, -1.95, -1.62];
-    private static readonly double[] AdfConstant = [-3.43, -2.86, -2.57];
-    private static readonly double[] AdfTrend = [-3.96, -3.41, -3.13];
+    // Поверхности ответа МакКиннона (2010) для одного ряда (N = 1): строки — уровни 1 %, 5 %, 10 %,
+    // столбцы — β∞, β₁, β₂, β₃ в τ(T) = β∞ + β₁/T + β₂/T² + β₃/T³. Те же числа, что tau_*_2010 в
+    // statsmodels.tsa.adfvalues (без константы — значения 1996 года, их МакКиннон не обновлял).
+    private static readonly double[][] AdfCriticalNone =
+    [
+        [-2.56574, -2.2358, -3.627, 0.0], [-1.941, -0.2686, -3.365, 31.223], [-1.61682, 0.2656, -2.714, 25.364],
+    ];
+
+    private static readonly double[][] AdfCriticalConstant =
+    [
+        [-3.43035, -6.5393, -16.786, -79.433], [-2.86154, -2.8903, -4.234, -40.04], [-2.56677, -1.5384, -2.809, 0.0],
+    ];
+
+    private static readonly double[][] AdfCriticalTrend =
+    [
+        [-3.95877, -9.0531, -28.428, -134.155], [-3.41049, -4.3904, -9.036, -45.374], [-3.12705, -2.5856, -3.925, -22.38],
+    ];
+
+    // Аппроксимация p-значения МакКиннона (1994): p = Φ(c₀ + c₁τ + c₂τ² [+ c₃τ³]); левее τ* — малые p
+    // (квадратичная), правее — большие (кубическая); за границами τ_min и τ_max p равно 0 и 1.
+    private static readonly AdfPValueSurface PValueNone = new(
+        -19.04, double.PositiveInfinity, -1.04, [0.6344, 1.2378, 0.032496], [0.4797, 0.93557, -0.06999, 0.033066]);
+
+    private static readonly AdfPValueSurface PValueConstant = new(
+        -18.83, 2.74, -1.61, [2.1659, 1.4412, 0.038269], [1.7339, 0.93202, -0.12745, -0.010368]);
+
+    private static readonly AdfPValueSurface PValueTrend = new(
+        -16.18, 0.7, -2.89, [3.2512, 1.6047, 0.049588], [2.5261, 0.61654, -0.37956, -0.060285]);
+
     private static readonly double[] KpssConstant = [0.739, 0.463, 0.347];
     private static readonly double[] KpssTrend = [0.216, 0.146, 0.119];
 
@@ -256,17 +291,77 @@ public static class StationarityTests
             design, response, names, new RegressionOptions { AddIntercept = false }, "ADF");
 
         double statistic = fit.Coefficients[0].TStatistic;
-        double[] critical = terms switch
-        {
-            DeterministicTerms.None => AdfNone,
-            DeterministicTerms.Constant => AdfConstant,
-            _ => AdfTrend,
-        };
+
+        // Объём выборки в поправке — число наблюдений регрессии, как nobs в adfuller statsmodels
+        (double one, double five, double ten) = DickeyFullerCriticalValues(terms, rows);
 
         return new UnitRootTest(
-            "ADF", "ряд содержит единичный корень", statistic,
-            critical[0], critical[1], critical[2], statistic < critical[1], p);
+            "ADF", "ряд содержит единичный корень", statistic, one, five, ten, statistic < five, p)
+        {
+            PValue = DickeyFullerPValue(statistic, terms),
+        };
     }
+
+    /// <summary>
+    /// Критические значения статистики Дики — Фуллера по поверхностям ответа МакКиннона (2010).
+    /// </summary>
+    /// <param name="terms">Детерминированная часть регрессии.</param>
+    /// <param name="observations">Число наблюдений регрессии; <see cref="int.MaxValue"/> — асимптотические значения.</param>
+    /// <returns>Критические значения на уровнях 1 %, 5 % и 10 %.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Наблюдений меньше одного.</exception>
+    public static (double OnePercent, double FivePercent, double TenPercent) DickeyFullerCriticalValues(
+        DeterministicTerms terms, int observations)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(observations, 1);
+
+        double[][] surface = terms switch
+        {
+            DeterministicTerms.None => AdfCriticalNone,
+            DeterministicTerms.Constant => AdfCriticalConstant,
+            _ => AdfCriticalTrend,
+        };
+
+        double inverse = observations == int.MaxValue ? 0 : 1.0 / observations;
+
+        double Level(double[] b) => b[0] + (inverse * (b[1] + (inverse * (b[2] + (inverse * b[3])))));
+
+        return (Level(surface[0]), Level(surface[1]), Level(surface[2]));
+    }
+
+    /// <summary>
+    /// Приближённое p-значение статистики Дики — Фуллера по МакКиннону (1994), как <c>mackinnonp</c> statsmodels.
+    /// </summary>
+    /// <param name="statistic">t-статистика коэффициента при лаге уровня.</param>
+    /// <param name="terms">Детерминированная часть регрессии.</param>
+    /// <returns>Левостороннее p-значение; NaN для NaN-статистики.</returns>
+    public static double DickeyFullerPValue(double statistic, DeterministicTerms terms)
+    {
+        if (double.IsNaN(statistic)) return double.NaN;
+
+        AdfPValueSurface surface = terms switch
+        {
+            DeterministicTerms.None => PValueNone,
+            DeterministicTerms.Constant => PValueConstant,
+            _ => PValueTrend,
+        };
+
+        if (statistic > surface.Max) return 1;
+        if (statistic < surface.Min) return 0;
+
+        double[] c = statistic <= surface.Star ? surface.Small : surface.Large;
+        double index = 0;
+        for (int j = c.Length - 1; j >= 0; j--) index = (index * statistic) + c[j];
+
+        return StatInference.NormalCdf(index);
+    }
+
+    /// <summary>Аппроксимация p-значения МакКиннона для одной спецификации.</summary>
+    /// <param name="Min">Левее — p = 0.</param>
+    /// <param name="Max">Правее — p = 1.</param>
+    /// <param name="Star">Граница между приближениями малых и больших p.</param>
+    /// <param name="Small">Коэффициенты многочлена для малых p по возрастанию степени.</param>
+    /// <param name="Large">Коэффициенты многочлена для больших p по возрастанию степени.</param>
+    private sealed record AdfPValueSurface(double Min, double Max, double Star, double[] Small, double[] Large);
 
     /// <summary>Тест KPSS на стационарность.</summary>
     /// <param name="series">Временной ряд.</param>

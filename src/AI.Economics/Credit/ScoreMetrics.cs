@@ -4,6 +4,7 @@ using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
 using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Economics.Credit;
 
@@ -402,8 +403,12 @@ public static class ScoreMetrics
         Vector probabilities, IReadOnlyList<bool> defaults)
     {
         int n = probabilities.Count;
-        var x = new double[n, 2];
-        var y = new double[n];
+
+        // Два параметра по двум наблюдениям не оцениваются: логит требует n > k
+        if (n <= 2) return (double.NaN, double.NaN);
+
+        var x = new Matrix(n, 2);
+        var y = new Vector(n);
 
         for (int i = 0; i < n; i++)
         {
@@ -413,11 +418,10 @@ public static class ScoreMetrics
             y[i] = defaults[i] ? 1 : 0;
         }
 
-        var model = new LogisticRegression();
-        model.Fit(x, y, ridge: 0, maxIterations: 40);
+        // Как и прежде, без гребня и не более 40 итераций Ньютона
+        LogitFit model = BinaryLogit.Fit(x, y, maxIterations: 40);
 
-        return (model.Beta.Length > 1 ? model.Beta[1] : double.NaN,
-                model.Beta.Length > 0 ? model.Beta[0] : double.NaN);
+        return (model.Coefficients[1], model.Coefficients[0]);
     }
 
     private static int BinIndex(double value, Vector boundaries)
