@@ -57,7 +57,10 @@ public partial class Statistic
         Variance = variance;
         STD = Math.Sqrt(variance);
 
-        (MinValue, MaxValue) = MinMax(span);
+        // Границы гистограммы: NaN в разбиение не входит по смыслу, пропуск задан явно; без значений — 0
+        MinValue = _n == 0 ? 0 : Minimum(span, skipNaN: true);
+        MaxValue = _n == 0 ? 0 : Maximum(span, skipNaN: true);
+        if (double.IsNaN(MinValue)) (MinValue, MaxValue) = (0, 0);
     }
 
     #endregion
@@ -100,32 +103,83 @@ public partial class Statistic
 
     #region Min / Max
 
-    private static (double min, double max) MinMax(ReadOnlySpan<double> data)
+    /// <summary>Наименьшее значение выборки.</summary>
+    /// <remarks>
+    /// <para>
+    /// Единственная реализация минимума и максимума. Правило как в numpy: <c>NaN</c> в данных — результат <c>NaN</c>
+    /// (<c>numpy.min</c>); пропуск — явно: <paramref name="skipNaN"/> = <c>true</c> или область <see cref="NaNPolicy.Skip"/>
+    /// (<c>numpy.nanmin</c>); если после пропуска значений не осталось — <c>NaN</c>.
+    /// </para>
+    /// <para>
+    /// У пустой выборки минимума нет — <see cref="InvalidOperationException"/>. Прежде <c>NaN</c> выбрасывались молча,
+    /// а пустая выборка давала 0 (<see cref="MinimalValue"/>) или <c>double.MaxValue</c> (<c>Vector.Min</c>).
+    /// </para>
+    /// </remarks>
+    /// <param name="data">Выборка.</param>
+    /// <param name="skipNaN">Не включать <c>NaN</c>; <c>null</c> — по <see cref="NaNPolicy"/>.</param>
+    /// <exception cref="InvalidOperationException">Выборка пуста.</exception>
+    public static double Minimum(ReadOnlySpan<double> data, bool? skipNaN = null) => Extreme(data, skipNaN, maximum: false);
+
+    /// <summary>Наибольшее значение выборки; правила — как у <see cref="Minimum"/>.</summary>
+    /// <param name="data">Выборка.</param>
+    /// <param name="skipNaN">Не включать <c>NaN</c>; <c>null</c> — по <see cref="NaNPolicy"/>.</param>
+    /// <exception cref="InvalidOperationException">Выборка пуста.</exception>
+    public static double Maximum(ReadOnlySpan<double> data, bool? skipNaN = null) => Extreme(data, skipNaN, maximum: true);
+
+    /// <summary>Сумма значений.</summary>
+    /// <remarks>
+    /// Как <c>numpy.sum</c>: <c>NaN</c> делает сумму <c>NaN</c>, пропуск — явно (<paramref name="skipNaN"/> или
+    /// <see cref="NaNPolicy.Skip"/>, как <c>numpy.nansum</c>); сумма пустой выборки — 0.
+    /// </remarks>
+    /// <param name="data">Выборка.</param>
+    /// <param name="skipNaN">Не включать <c>NaN</c>; <c>null</c> — по <see cref="NaNPolicy"/>.</param>
+    public static double Sum(ReadOnlySpan<double> data, bool? skipNaN = null)
     {
-        double min = double.MaxValue, max = double.MinValue;
-        bool any = false;
-        for (int i = 0; i < data.Length; i++)
+        bool skip = NaNPolicy.Resolve(skipNaN);
+        double sum = 0;
+
+        foreach (double x in data)
         {
-            double x = data[i];
-            if (double.IsNaN(x)) continue;
-            any = true;
-            if (x < min) min = x;
-            if (x > max) max = x;
+            if (skip && double.IsNaN(x)) continue;
+            sum += x;
         }
-        return any ? (min, max) : (0.0, 0.0);
+
+        return sum;
     }
 
-    /// <summary>Максимум по алгебраической структуре (NaN игнорируются).</summary>
+    private static double Extreme(ReadOnlySpan<double> data, bool? skipNaN, bool maximum)
+    {
+        if (data.IsEmpty)
+            throw new InvalidOperationException(maximum
+                ? "Максимум пустой выборки не определён."
+                : "Минимум пустой выборки не определён.");
+
+        bool skip = NaNPolicy.Resolve(skipNaN);
+        double best = maximum ? double.NegativeInfinity : double.PositiveInfinity;
+        bool any = false;
+
+        foreach (double x in data)
+        {
+            if (double.IsNaN(x))
+            {
+                if (skip) continue;
+                return double.NaN;
+            }
+
+            any = true;
+            if (maximum ? x > best : x < best) best = x;
+        }
+
+        return any ? best : double.NaN;
+    }
+
+    /// <summary>Максимум по алгебраической структуре; правила — <see cref="Maximum"/>.</summary>
     public static double MaximalValue(IAlgebraicStructure<double> array)
-    {
-        return MinMax(array.Data).max;
-    }
+        => Maximum(array.Data.AsSpan(0, array.Shape.Count));
 
-    /// <summary>Минимум по алгебраической структуре (NaN игнорируются).</summary>
+    /// <summary>Минимум по алгебраической структуре; правила — <see cref="Minimum"/>.</summary>
     public static double MinimalValue(IAlgebraicStructure<double> array)
-    {
-        return MinMax(array.Data).min;
-    }
+        => Minimum(array.Data.AsSpan(0, array.Shape.Count));
 
     #endregion
 }

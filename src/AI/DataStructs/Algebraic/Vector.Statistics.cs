@@ -18,28 +18,22 @@ public partial class Vector
     public Vector Minimax() => new Vector(Statistic.MinMaxScale(((IAlgebraicStructure<double>)this).Data.AsSpan(0, Count)));
 
     /// <summary>
-    /// Минимальное значение (NaN игнорируются)
+    /// Минимальное значение; <c>NaN</c> в векторе — <c>NaN</c>, пустой вектор — ошибка (<see cref="Statistic.Minimum"/>)
     /// </summary>
-    public double Min()
-    {
-        double val = double.MaxValue;
-        for (int i = 0; i < Count; i++)
-            if (this[i] < val && !double.IsNaN(this[i]))
-                val = this[i];
-        return val;
-    }
+    public double Min() => Statistic.Minimum(((IAlgebraicStructure<double>)this).Data.AsSpan(0, Count));
+
+    /// <summary>Минимальное значение с явным правилом для <c>NaN</c></summary>
+    /// <param name="skipNaN">Не включать <c>NaN</c></param>
+    public double Min(bool skipNaN) => Statistic.Minimum(((IAlgebraicStructure<double>)this).Data.AsSpan(0, Count), skipNaN);
 
     /// <summary>
-    /// Максимальное значение (NaN игнорируются)
+    /// Максимальное значение; <c>NaN</c> в векторе — <c>NaN</c>, пустой вектор — ошибка (<see cref="Statistic.Maximum"/>)
     /// </summary>
-    public double Max()
-    {
-        double val = double.MinValue;
-        for (int i = 0; i < Count; i++)
-            if (this[i] > val && !double.IsNaN(this[i]))
-                val = this[i];
-        return val;
-    }
+    public double Max() => Statistic.Maximum(((IAlgebraicStructure<double>)this).Data.AsSpan(0, Count));
+
+    /// <summary>Максимальное значение с явным правилом для <c>NaN</c></summary>
+    /// <param name="skipNaN">Не включать <c>NaN</c></param>
+    public double Max(bool skipNaN) => Statistic.Maximum(((IAlgebraicStructure<double>)this).Data.AsSpan(0, Count), skipNaN);
 
     /// <summary>
     /// Максимальное по модулю значение (NaN игнорируются)

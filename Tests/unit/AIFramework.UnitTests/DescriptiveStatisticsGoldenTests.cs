@@ -132,9 +132,13 @@ public class DescriptiveStatisticsGoldenTests
     [Fact]
     public void Variance_Edges_HaveOneRule()
     {
-        Assert.Equal(0, Statistic.CalcVariance(ReadOnlySpan<double>.Empty));
-        Assert.Equal(0, Statistic.CalcVariance([5.0]));
+        // Как numpy: пустая выборка — NaN; одно значение — NaN при делителе n − 1 (ddof = 1) и 0 при n
+        Assert.True(double.IsNaN(Statistic.CalcVariance(ReadOnlySpan<double>.Empty)));
+        Assert.True(double.IsNaN(Statistic.CalcVariance([5.0])));
         Assert.Equal(0, Statistic.CalcVariance([5.0], population: true));
+        Assert.True(double.IsNaN(StatUtils.MeanAndVariance(ReadOnlySpan<double>.Empty).mean));
+        Assert.True(double.IsNaN(Statistic.Cov([5.0], [1.0])));
+        Assert.Equal(0, Statistic.Cov([5.0], [1.0], population: true));
         Assert.Equal(0, Statistic.CalcVariance([2.0, 2.0, 2.0]));
 
         // NaN по умолчанию попадает в результат, как в numpy; пропуск — явной областью

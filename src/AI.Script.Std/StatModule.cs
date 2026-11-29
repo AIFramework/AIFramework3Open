@@ -23,14 +23,26 @@ public static partial class StatModule
         return Require(v, "mean").Mean();
     }
 
-    [ScriptFn("sum", "Сумма значений выборки", Example = "stat.sum(v)")]
-    public static double Sum([ScriptParam("выборка")] Vector v) => v.Sum();
+    [ScriptFn("sum", "Сумма значений выборки; пропуск (NaN) даёт NaN, если не задано skip_nan: true; пустая — 0",
+        Example = "stat.sum(v, skip_nan: true)")]
+    public static double Sum(
+        [ScriptParam("выборка")] Vector v,
+        [ScriptParam("выбросить пропуски (NaN) из расчёта", Name = "skip_nan")] bool skipNaN = false)
+        => Statistic.Sum(((IAlgebraicStructure<double>)v).Data.AsSpan(0, v.Count), skipNaN);
 
-    [ScriptFn("min", "Наименьшее значение выборки", Example = "stat.min(v)")]
-    public static double Min([ScriptParam("выборка")] Vector v) => Require(v, "min").Min();
+    [ScriptFn("min", "Наименьшее значение выборки; пропуск (NaN) даёт NaN, если не задано skip_nan: true",
+        Example = "stat.min(v, skip_nan: true)")]
+    public static double Min(
+        [ScriptParam("выборка")] Vector v,
+        [ScriptParam("выбросить пропуски (NaN) из расчёта", Name = "skip_nan")] bool skipNaN = false)
+        => Require(v, "min").Min(skipNaN);
 
-    [ScriptFn("max", "Наибольшее значение выборки", Example = "stat.max(v)")]
-    public static double Max([ScriptParam("выборка")] Vector v) => Require(v, "max").Max();
+    [ScriptFn("max", "Наибольшее значение выборки; пропуск (NaN) даёт NaN, если не задано skip_nan: true",
+        Example = "stat.max(v, skip_nan: true)")]
+    public static double Max(
+        [ScriptParam("выборка")] Vector v,
+        [ScriptParam("выбросить пропуски (NaN) из расчёта", Name = "skip_nan")] bool skipNaN = false)
+        => Require(v, "max").Max(skipNaN);
 
     [ScriptFn("std", "Среднеквадратичное отклонение; пропуск (NaN) даёт NaN, если не задано skip_nan: true",
         Example = "stat.std(v, skip_nan: true)")]

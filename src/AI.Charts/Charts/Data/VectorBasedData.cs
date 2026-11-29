@@ -61,21 +61,21 @@ internal class VectorBasedData : IData
 
     public double MaxX()
     {
-        return _x.Max();
+        return _x.Max(skipNaN: true);
     }
 
     public double MaxY()
     {
-        return _y.Max();
+        return _y.Max(skipNaN: true);
     }
 
     public double MinX()
     {
-        return _x.Min();
+        return _x.Min(skipNaN: true);
     }
 
     public double MinY()
     {
-        return _y.Min();
+        return _y.Min(skipNaN: true);
     }
 }

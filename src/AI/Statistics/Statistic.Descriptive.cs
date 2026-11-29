@@ -46,7 +46,7 @@ public partial class Statistic
             sum += Math.Abs(data[i]);
             n++;
         }
-        return n == 0 ? 0.0 : sum / n;
+        return n == 0 ? double.NaN : sum / n;
     }
 
     /// <summary>
@@ -89,8 +89,9 @@ public partial class Statistic
     /// <paramref name="population"/> — с <c>numpy.var(x)</c>.
     /// </para>
     /// <para>
-    /// Правила краёв одни для всех: значения <c>NaN</c> не входят в расчёт; выборка без значений
-    /// и выборка из одного значения дают 0 (разброса нет).
+    /// Правила краёв одни для всех, как в numpy: <c>NaN</c> попадает в результат (пропуск — <see cref="NaNPolicy"/>);
+    /// выборка без значений — <c>NaN</c>; одно значение — <c>NaN</c> у выборочной дисперсии (делитель n − 1 = 0)
+    /// и 0 у генеральной.
     /// </para>
     /// </remarks>
     /// <param name="array">Выборка.</param>
@@ -161,7 +162,7 @@ public partial class Statistic
     /// <remarks>
     /// Два прохода с поправкой, как у дисперсии. <c>NaN</c> попадает в результат, как в <c>numpy.cov(x, y, ddof = 1)</c>;
     /// в области <see cref="NaNPolicy.Skip"/> пары, где хотя бы одно значение <c>NaN</c>, не входят в расчёт.
-    /// Меньше двух пар — 0.
+    /// Края, как у дисперсии: без пар — <c>NaN</c>; одна пара — <c>NaN</c> у выборочной (делитель n − 1 = 0), 0 у генеральной.
     /// </remarks>
     /// <param name="xS">Первая выборка.</param>
     /// <param name="yS">Вторая выборка той же длины.</param>
@@ -199,7 +200,7 @@ public partial class Statistic
             sy += y[i];
         }
 
-        if (k < 2) return 0.0;
+        if (k == 0 || (k == 1 && !population)) return double.NaN;
 
         double mx = sx / k, my = sy / k;
         double c = 0, rx = 0, ry = 0;
@@ -214,7 +215,7 @@ public partial class Statistic
 
         c -= rx * ry / k;
 
-        return k < 2 ? 0.0 : c / (population ? k : k - 1);
+        return c / (population ? k : k - 1);
     }
 
     /// <summary>Коэффициент корреляции Пирсона двух векторов; считает <see cref="Pearson"/>.</summary>
@@ -378,8 +379,10 @@ public partial class Statistic
     /// <param name="population">Генеральное отклонение (делитель n).</param>
     public static double[] ZScores(ReadOnlySpan<double> data, bool population = false)
     {
-        (double mean, double variance, _) = StatUtils.MeanAndVariance(data, unbiased: !population);
-        double std = Math.Sqrt(variance);
+        (double mean, double variance, int count) = StatUtils.MeanAndVariance(data, unbiased: !population);
+
+        // Одно значение — постоянная выборка: по правилу нулевого разброса z = 0 (выборочная дисперсия у него NaN)
+        double std = count == 1 ? 0.0 : Math.Sqrt(variance);
         var result = new double[data.Length];
 
         for (int i = 0; i < data.Length; i++)
@@ -487,14 +490,22 @@ public partial class Statistic
     /// <returns>Границы (на одну больше, чем интервалов) и счётчики.</returns>
     /// <exception cref="ArgumentOutOfRangeException">Интервалов меньше одного.</exception>
     public static (double[] Edges, double[] Counts) HistogramCounts(ReadOnlySpan<double> data, int bins)
+        => HistogramCounts(data, bins, out _);
+
+    /// <inheritdoc cref="HistogramCounts(ReadOnlySpan{double}, int)"/>
+    /// <param name="data">Выборка.</param>
+    /// <param name="bins">Число интервалов.</param>
+    /// <param name="skippedNaN">Сколько значений <c>NaN</c> не попало в счёт: гистограмма их учесть не может, но вызывающий должен это видеть.</param>
+    public static (double[] Edges, double[] Counts) HistogramCounts(ReadOnlySpan<double> data, int bins, out int skippedNaN)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(bins, 1);
 
         double min = double.PositiveInfinity, max = double.NegativeInfinity;
+        skippedNaN = 0;
 
         foreach (double value in data)
         {
-            if (double.IsNaN(value)) continue;
+            if (double.IsNaN(value)) { skippedNaN++; continue; }
             if (value < min) min = value;
             if (value > max) max = value;
         }

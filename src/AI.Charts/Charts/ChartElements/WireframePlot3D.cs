@@ -17,10 +17,10 @@ internal sealed class WireframePlot3D : Base3DChart
     public WireframePlot3D(string name, Vector xGrid, Vector yGrid, double[,] z) : base(name)
     {
         _data = new SurfaceData3D(xGrid, yGrid, z);
-        BoundsXMin = xGrid.Min();
-        BoundsXMax = xGrid.Max();
-        BoundsYMin = yGrid.Min();
-        BoundsYMax = yGrid.Max();
+        BoundsXMin = xGrid.Min(skipNaN: true);
+        BoundsXMax = xGrid.Max(skipNaN: true);
+        BoundsYMin = yGrid.Min(skipNaN: true);
+        BoundsYMax = yGrid.Max(skipNaN: true);
         BoundsZMin = _data.ZMin;
         BoundsZMax = _data.ZMax;
     }

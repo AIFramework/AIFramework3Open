@@ -19,10 +19,10 @@ internal sealed class ScatterPlot3D : Base3DChart
     public ScatterPlot3D(string name, Vector x, Vector y, Vector z) : base(name)
     {
         _data = new PointCloudData3D(x, y, z);
-        BoundsXMin = x.Min();
-        BoundsXMax = x.Max();
-        BoundsYMin = y.Min();
-        BoundsYMax = y.Max();
+        BoundsXMin = x.Min(skipNaN: true);
+        BoundsXMax = x.Max(skipNaN: true);
+        BoundsYMin = y.Min(skipNaN: true);
+        BoundsYMax = y.Max(skipNaN: true);
         BoundsZMin = _data.ZMin;
         BoundsZMax = _data.ZMax;
     }

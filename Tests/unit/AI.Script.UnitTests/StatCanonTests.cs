@@ -34,6 +34,29 @@ public sealed class StatCanonTests
     }
 
     [Fact]
+    public void MinMaxSum_WithNaN_AreNaN_UnlessSkipped()
+    {
+        RunResult result = Script.RunOk("""
+            let v = [1, nan, 2, 4]
+
+            emit min = stat.min(v)
+            emit max = stat.max(v)
+            emit sum = stat.sum(v)
+            emit nanmin = stat.min(v, skip_nan: true)
+            emit nanmax = stat.max(v, skip_nan: true)
+            emit nansum = stat.sum(v, skip_nan: true)
+            """);
+
+        // numpy.min / max / sum: nan; numpy.nanmin / nanmax / nansum: 1, 4, 7
+        Assert.True(double.IsNaN(Number(result, "min")));
+        Assert.True(double.IsNaN(Number(result, "max")));
+        Assert.True(double.IsNaN(Number(result, "sum")));
+        Assert.Equal(1.0, Number(result, "nanmin"));
+        Assert.Equal(4.0, Number(result, "nanmax"));
+        Assert.Equal(7.0, Number(result, "nansum"));
+    }
+
+    [Fact]
     public void Median_OfEvenCount_IsMeanOfTwoMiddle()
     {
         RunResult result = Script.RunOk("""

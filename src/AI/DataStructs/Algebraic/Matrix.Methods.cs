@@ -92,18 +92,12 @@ public partial class Matrix
     /// РњРёРЅРёРјР°Р»СЊРЅРѕРµ Р·РЅР°С‡РµРЅРёРµ РјР°С‚СЂРёС†С‹
     /// </summary>
     /// <returns></returns>
-    public double Min()
-    {
-        return Data.Min();
-    }
+    public double Min() => Statistic.Minimum(Data.AsSpan(0, Shape.Count));
     /// <summary>
     ///  РњР°РєСЃРёРјР°Р»СЊРЅРѕРµ Р·РЅР°С‡РµРЅРёРµ(Matrix)
     /// </summary>
     /// <returns></returns>
-    public double Max()
-    {
-        return Data.Max();
-    }
+    public double Max() => Statistic.Maximum(Data.AsSpan(0, Shape.Count));
     /// <summary>
     /// РЎСЂРµРґРЅРµРµ Р°СЂРёС„РјРµС‚РёС‡РµСЃРєРѕРµ РјР°С‚СЂРёС†С‹ 
     /// </summary>
@@ -111,21 +105,15 @@ public partial class Matrix
     /// <summary>
     /// РЎСѓРјРјР° 
     /// </summary>
-    public double Sum()
-    {
-        double m = 0;
-        int len = Shape.Count;
+    /// <remarks>
+    /// <c>NaN</c> делает сумму <c>NaN</c>, как <c>numpy.sum</c>; пропуск — <see cref="Sum(bool)"/> или
+    /// <see cref="NaNPolicy.Skip"/>. Прежде <c>NaN</c> выбрасывались молча
+    /// </remarks>
+    public double Sum() => Statistic.Sum(Data.AsSpan(0, Shape.Count));
 
-        for (int i = 0; i < len; i++)
-        {
-            if (!double.IsNaN(Data[i]))
-            {
-                m += Data[i];
-            }
-        }
-
-        return m;
-    }
+    /// <summary>Сумма с явным правилом для <c>NaN</c></summary>
+    /// <param name="skipNaN">Не включать <c>NaN</c></param>
+    public double Sum(bool skipNaN) => Statistic.Sum(Data.AsSpan(0, Shape.Count), skipNaN);
     /// <summary>
     /// Р”РёСЃРїРµСЂСЃРёСЏ
     /// </summary>

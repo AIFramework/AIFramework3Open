@@ -6,6 +6,27 @@
 
 ## 2026-11-30
 
+### Правило NaN: минимум, максимум, сумма, пустая выборка
+
+Продолжение правила «NaN как в numpy, пропуск — явно» (параметр `skipNaN` или область `NaNPolicy.Skip()`).
+Новый канон: `Statistic.Minimum / Maximum / Sum(span, skipNaN)`.
+
+| Вызов | Было | Стало |
+|---|---|---|
+| `Vector.Min/Max`, `Statistic.MinimalValue/MaximalValue`, `Matrix.Min/Max` на `[1, NaN, 2, 4]` | 1 / 4 (NaN выброшен; `Matrix.Min/Max` уже давали NaN) | NaN; `Min(skipNaN: true)` или область — 1 / 4 |
+| `Matrix.Sum()` на данных с NaN | сумма без NaN | NaN; `Sum(skipNaN: true)` — прежнее |
+| `stat.min / stat.max / stat.sum` (скрипт) | число без NaN (`stat.sum` — уже NaN) | NaN; `skip_nan: true` — число |
+| Минимум и максимум пустой выборки | `double.MaxValue` / `double.MinValue` (`Vector`), 0 (`MinimalValue`), исключение LINQ (`Matrix`) | `InvalidOperationException` «Минимум пустой выборки не определён» |
+| Все значения NaN при пропуске | 0 или ±MaxValue | NaN |
+| Среднее пустой выборки (`MeanAndVariance`, `Vector.Mean`, `ExpectedValue`, `ExpectedValueAbs`) | 0 | NaN |
+| Выборочная дисперсия и ковариация одной точки (делитель n − 1) | 0 | NaN (генеральная — 0); пустая выборка — NaN |
+| Сумма пустой выборки | 0 | 0 |
+| `Statistic.HistogramCounts` | NaN выбрасывался без счёта | перегрузка с `out int skippedNaN` — сколько NaN не вошло |
+
+Пропуск задан явно там, где он нужен по смыслу: границы осей графиков AI.Charts (NaN — разрыв линии), обучение
+`prep.minmax` (как `prep.zscore` и MinMaxScaler sklearn), границы гистограммы экземпляра `Statistic`. У z-оценок одно
+значение — по-прежнему постоянная выборка (z = 0).
+
 ### Встроенные подсчёты на канон
 
 **`Tally.StandardDeviation` (AI.Simulation).** Накопитель считал наивной формулой (Σx² − (Σx)²/n)/(n − 1) и терял все

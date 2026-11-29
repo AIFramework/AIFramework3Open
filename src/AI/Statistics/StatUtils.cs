@@ -93,7 +93,8 @@ public static class StatUtils
     /// формула <c>E[x²] − E[x]²</c> теряет всё, а однопроходная схема Уэлфорда — семь знаков из шестнадцати.
     /// </para>
     /// <para>
-    /// Выборка без значений даёт <c>(0, 0, 0)</c>, из одного значения — нулевую дисперсию.
+    /// Края, как в numpy: выборка без значений даёт <c>(NaN, NaN, 0)</c>; из одного значения — выборочную дисперсию
+    /// <c>NaN</c> (делитель n − 1 = 0) и генеральную 0. Прежде пустая выборка давала (0, 0, 0), одна точка — дисперсию 0.
     /// </para>
     /// <para>
     /// <c>NaN</c> по умолчанию попадает в результат (среднее и дисперсия — <c>NaN</c>), как в numpy. Пропуск — явно:
@@ -120,11 +121,11 @@ public static class StatUtils
             sum += x;
         }
 
-        if (n == 0) return (0.0, 0.0, 0);
+        if (n == 0) return (double.NaN, double.NaN, 0);
 
         double mean = sum / n;
 
-        if (n == 1) return (mean, double.IsNaN(mean) ? double.NaN : 0.0, 1);
+        if (n == 1) return (mean, double.IsNaN(mean) || unbiased ? double.NaN : 0.0, 1);
 
         double squares = 0.0, rest = 0.0;
 

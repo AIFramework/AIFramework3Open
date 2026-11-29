@@ -139,6 +139,7 @@ namespace AI.DataStructs.Algebraic
         public double Std() { }
         public double Std(bool population) { }
         public double Sum() { }
+        public double Sum(bool skipNaN) { }
         public void Swap(int i, int j, int dimension) { }
         public override string ToString() { }
         public string ToString(System.Globalization.NumberFormatInfo provider) { }
@@ -340,12 +341,14 @@ namespace AI.DataStructs.Algebraic
         public bool IsFilledWithZeros() { }
         public bool IsFilledWithZeros(int n) { }
         public double Max() { }
+        public double Max(bool skipNaN) { }
         public double MaxAbs() { }
         public int MaxElementIndex() { }
         public int MaxElementIndexInRegion(int a, int b) { }
         public AI.DataStructs.Algebraic.Vector MaxOutVector(double max = 1, double rest = -1) { }
         public double Mean() { }
         public double Min() { }
+        public double Min(bool skipNaN) { }
         public double MinAbs() { }
         public int MinElementIndex() { }
         public int MinElementIndexInRegion(int a, int b) { }
@@ -1705,9 +1708,14 @@ namespace AI.Statistics
                 "Edges",
                 "Counts"})]
         public static System.ValueTuple<double[], double[]> HistogramCounts(System.ReadOnlySpan<double> data, int bins) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Edges",
+                "Counts"})]
+        public static System.ValueTuple<double[], double[]> HistogramCounts(System.ReadOnlySpan<double> data, int bins, out int skippedNaN) { }
         public static AI.DataStructs.Algebraic.Vector MaxEnergeVector(AI.DataStructs.Algebraic.Vector[] ens) { }
         public static AI.DataStructs.Algebraic.Vector MaxEns(AI.DataStructs.Algebraic.Vector[] ensemble) { }
         public static double MaximalValue(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array) { }
+        public static double Maximum(System.ReadOnlySpan<double> data, bool? skipNaN = default) { }
         public static double MeanFreq(AI.DataStructs.Algebraic.Vector signal, double fd) { }
         public static double MeanGarmonic(AI.DataStructs.Algebraic.Vector vect) { }
         public static double MeanGeom(AI.DataStructs.Algebraic.Vector vect) { }
@@ -1716,6 +1724,7 @@ namespace AI.Statistics
         public static AI.DataStructs.Algebraic.Vector MeanVector(System.Collections.Generic.IEnumerable<AI.DataStructs.Algebraic.Vector> vectors) { }
         public static double[] MinMaxScale(System.ReadOnlySpan<double> data) { }
         public static double MinimalValue(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array) { }
+        public static double Minimum(System.ReadOnlySpan<double> data, bool? skipNaN = default) { }
         public static double Pearson(System.ReadOnlySpan<double> x, System.ReadOnlySpan<double> y) { }
         public static double RMS(AI.DataStructs.Algebraic.Vector vect) { }
         public static AI.DataStructs.Algebraic.Vector RandNorm(int n) { }
@@ -1729,6 +1738,7 @@ namespace AI.Statistics
         public static AI.DataStructs.Algebraic.Vector RandNormP(int n, System.Random rng, int iter = 100) { }
         public static double SimpleMeanFreq(AI.DataStructs.Algebraic.Vector signal) { }
         public static double Skewness(System.ReadOnlySpan<double> data, bool biasCorrected = false) { }
+        public static double Sum(System.ReadOnlySpan<double> data, bool? skipNaN = default) { }
         public static double SumOfSquaredDeviations(System.ReadOnlySpan<double> data) { }
         public static AI.DataStructs.Algebraic.Vector UniformDistribution(int n) { }
         public static AI.DataStructs.Algebraic.Matrix UniformDistribution(short n) { }

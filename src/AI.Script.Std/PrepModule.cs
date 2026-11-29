@@ -134,8 +134,9 @@ public static class PrepModule
         {
             Vector column = ColumnOf(data, j);
 
-            center[j] = column.Min();
-            scale[j] = column.Max() - column.Min();
+            // Как prep.zscore и MinMaxScaler sklearn: пропуски в границы не входят и остаются пропусками
+            center[j] = column.Min(skipNaN: true);
+            scale[j] = column.Max(skipNaN: true) - center[j];
         }
 
         var scaler = new FeatureScaler("нормировка на [0, 1]", center, scale);

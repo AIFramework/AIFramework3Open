@@ -67,7 +67,7 @@ public class ChartSample
     /// </summary>
     public double GetMaxData()
     {
-        return Data.Max();
+        return Data.Max(skipNaN: true);
     }
 
     /// <summary>
@@ -75,7 +75,7 @@ public class ChartSample
     /// </summary>
     public double GetMaxSteps()
     {
-        return Steps.Max();
+        return Steps.Max(skipNaN: true);
     }
 
 
@@ -84,7 +84,7 @@ public class ChartSample
     /// </summary>
     public double GetMinData()
     {
-        return Data.Min();
+        return Data.Min(skipNaN: true);
     }
 
     /// <summary>
@@ -92,7 +92,7 @@ public class ChartSample
     /// </summary>
     public double GetMinSteps()
     {
-        return Steps.Min();
+        return Steps.Min(skipNaN: true);
     }
 
 
