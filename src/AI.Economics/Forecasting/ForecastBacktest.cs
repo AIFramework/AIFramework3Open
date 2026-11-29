@@ -18,6 +18,12 @@ public sealed record BacktestSummary
     /// <summary>Симметричная процентная ошибка.</summary>
     public double SMape { get; init; }
 
+    /// <summary>
+    /// Точки, не вошедшие в sMAPE: факт и прогноз оба нулевые (0/0) — у прерывистого спроса таких много, и sMAPE
+    /// тогда описывает только ненулевые периоды.
+    /// </summary>
+    public int SMapeSkipped { get; init; }
+
     /// <summary>Корень из среднего квадрата ошибки.</summary>
     public double Rmse { get; init; }
 
@@ -103,6 +109,9 @@ public sealed record BacktestResult : IInterpretable
                 $"Разброс между моделями значим: худшая ошибается в " +
                 $"{Fmt.Num(Models.Last().Mase / Math.Max(Models.First().Mase, 1e-9))} раза чаще лучшей. " +
                 "Выбор модели здесь не формальность.")
+            .WarningIf(best is not null && best.SMapeSkipped > 0,
+                $"sMAPE лучшей модели посчитана без {best?.SMapeSkipped} точек, где факт и прогноз равны нулю (0/0 не " +
+                "определено): она описывает только ненулевые периоды. Для прерывистого спроса опирайтесь на MASE.")
             .WarningIf(!beatsNaive,
                 "Наивный прогноз не побеждён. Это либо признак случайного блуждания, либо " +
                 "того, что моделям не хватает данных. Внедрять сложную модель в таком случае — " +
@@ -234,13 +243,15 @@ public static class ForecastBacktest
         private readonly List<double> _coverage = [];
         private readonly double[] _maeByHorizon = new double[horizon];
         private int _folds;
+        private int _sMapeSkipped;
 
         public void Add(Vector actual, Vector forecast, Vector? lower, Vector? upper,
             Vector train, int seasonalPeriod, double confidenceLevel)
         {
             _folds++;
             _mase.Add(ForecastMetrics.Mase(actual, forecast, train, seasonalPeriod));
-            _sMape.Add(ForecastMetrics.SMape(actual, forecast));
+            _sMape.Add(ForecastMetrics.SMape(actual, forecast, out int skipped));
+            _sMapeSkipped += skipped;
             _rmse.Add(ForecastMetrics.Rmse(actual, forecast));
             _mae.Add(ForecastMetrics.Mae(actual, forecast));
 
@@ -266,6 +277,7 @@ public static class ForecastBacktest
                 Model = model,
                 Mase = Average(_mase),
                 SMape = Average(_sMape),
+                SMapeSkipped = _sMapeSkipped,
                 Rmse = Average(_rmse),
                 Mae = Average(_mae),
                 PinballLower = Average(_pinballLower),

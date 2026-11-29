@@ -22,7 +22,8 @@ public partial class Matrix
     public Matrix NanToMean()
     {
         Matrix outp = new Matrix(Height, Width);
-        double m = Mean();
+        // Заполнение пропусков по смыслу считает среднее по известным значениям
+        double m = Statistic.ExpectedValue(this, skipNaN: true);
 
         for (int i = 0; i < Data.Length; i++)
             outp.Data[i] = double.IsNaN(Data[i]) ? m : Data[i];
@@ -106,22 +107,7 @@ public partial class Matrix
     /// <summary>
     /// РЎСЂРµРґРЅРµРµ Р°СЂРёС„РјРµС‚РёС‡РµСЃРєРѕРµ РјР°С‚СЂРёС†С‹ 
     /// </summary>
-    public double Mean()
-    {
-        double m = 0, n = 0;
-        int len = Shape.Count;
-
-        for (int i = 0; i < len; i++)
-        {
-            if (!double.IsNaN(Data[i]))
-            {
-                m += Data[i];
-                n++;
-            }
-        }
-
-        return m / n;
-    }
+    public double Mean() => Statistic.ExpectedValue(this);
     /// <summary>
     /// РЎСѓРјРјР° 
     /// </summary>

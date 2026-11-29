@@ -95,20 +95,26 @@ public static class StatUtils
     /// <para>
     /// Выборка без значений даёт <c>(0, 0, 0)</c>, из одного значения — нулевую дисперсию.
     /// </para>
+    /// <para>
+    /// <c>NaN</c> по умолчанию попадает в результат (среднее и дисперсия — <c>NaN</c>), как в numpy. Пропуск — явно:
+    /// <paramref name="skipNaN"/> = <c>true</c> или область <see cref="NaNPolicy.Skip"/>; тогда <c>count</c> — число
+    /// оставшихся значений. Прежде пропуск был умолчанием.
+    /// </para>
     /// </remarks>
     /// <param name="data">Выборка.</param>
-    /// <param name="skipNaN">Не включать <c>NaN</c> в расчёт.</param>
+    /// <param name="skipNaN">Не включать <c>NaN</c> в расчёт; <c>null</c> — по <see cref="NaNPolicy"/> (по умолчанию включать).</param>
     /// <param name="unbiased">Выборочная дисперсия (делитель n − 1) вместо генеральной (n).</param>
     public static (double mean, double variance, int count) MeanAndVariance(
-        ReadOnlySpan<double> data, bool skipNaN = true, bool unbiased = true)
+        ReadOnlySpan<double> data, bool? skipNaN = null, bool unbiased = true)
     {
+        bool skip = NaNPolicy.Resolve(skipNaN);
         double sum = 0.0;
         int n = 0;
 
         for (int i = 0; i < data.Length; i++)
         {
             double x = data[i];
-            if (skipNaN && double.IsNaN(x)) continue;
+            if (skip && double.IsNaN(x)) continue;
 
             n++;
             sum += x;
@@ -118,14 +124,14 @@ public static class StatUtils
 
         double mean = sum / n;
 
-        if (n == 1) return (mean, 0.0, 1);
+        if (n == 1) return (mean, double.IsNaN(mean) ? double.NaN : 0.0, 1);
 
         double squares = 0.0, rest = 0.0;
 
         for (int i = 0; i < data.Length; i++)
         {
             double x = data[i];
-            if (skipNaN && double.IsNaN(x)) continue;
+            if (skip && double.IsNaN(x)) continue;
 
             double d = x - mean;
             squares += d * d;

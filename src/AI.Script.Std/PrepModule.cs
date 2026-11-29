@@ -2,6 +2,7 @@ using AI.DataStructs.Algebraic;
 using AI.Script.Binding;
 using AI.Script.Runtime;
 using AI.Script.Semantics;
+using AI.Statistics;
 
 namespace AI.Script.Std;
 
@@ -102,12 +103,17 @@ public static class PrepModule
         var center = new Vector(data.Width);
         var scale = new Vector(data.Width);
 
-        for (int j = 0; j < data.Width; j++)
+        // Пропуски (NaN) в обучении нормировщика не участвуют и остаются пропусками при применении — как
+        // StandardScaler в sklearn; без явной области NaN сделал бы параметры всего признака неопределёнными
+        using (NaNPolicy.Skip())
         {
-            Vector column = ColumnOf(data, j);
+            for (int j = 0; j < data.Width; j++)
+            {
+                Vector column = ColumnOf(data, j);
 
-            center[j] = column.Mean();
-            scale[j] = column.Std();
+                center[j] = column.Mean();
+                scale[j] = column.Std();
+            }
         }
 
         var scaler = new FeatureScaler("z-нормировка", center, scale);
@@ -190,7 +196,11 @@ public static class PrepModule
 
         var deviations = new Vector(data.Width);
 
-        for (int j = 0; j < data.Width; j++) deviations[j] = ColumnOf(data, j).Std() * sigma;
+        // Масштаб шума — по известным значениям признака (пропуски остаются пропусками)
+        using (NaNPolicy.Skip())
+        {
+            for (int j = 0; j < data.Width; j++) deviations[j] = ColumnOf(data, j).Std() * sigma;
+        }
 
         var result = new Matrix(total, data.Width);
         var targets = new Vector(total);

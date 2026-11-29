@@ -1414,6 +1414,12 @@ namespace AI.Statistics
         public System.Collections.Generic.IReadOnlyList<AI.Statistics.CoefficientEstimate> Table { get; init; }
         public System.Collections.Generic.IReadOnlyList<string> Warnings { get; init; }
     }
+    public static class NaNPolicy
+    {
+        public static bool SkipsNaN { get; }
+        public static bool Resolve(bool? skipNaN) { }
+        public static System.IDisposable Skip() { }
+    }
     public static class OrdinaryLeastSquares
     {
         public const double MulticollinearityThreshold = 100000D;
@@ -1621,7 +1627,7 @@ namespace AI.Statistics
                 "mean",
                 "variance",
                 "count"})]
-        public static System.ValueTuple<double, double, int> MeanAndVariance(System.ReadOnlySpan<double> data, bool skipNaN = true, bool unbiased = true) { }
+        public static System.ValueTuple<double, double, int> MeanAndVariance(System.ReadOnlySpan<double> data, bool? skipNaN = default, bool unbiased = true) { }
         public static double SafeLog(double x, double eps = 1E-300) { }
         public static double SafeStd(double std) { }
         [System.Obsolete("Используйте StatUtils.MeanAndVariance: два прохода точнее на данных со сдвигом.")]
@@ -1667,6 +1673,7 @@ namespace AI.Statistics
         public static AI.DataStructs.Algebraic.Vector EnsembleStd(AI.DataStructs.Algebraic.Vector[] ensemble, AI.DataStructs.Algebraic.Vector mean) { }
         public static double ExcessKurtosis(System.ReadOnlySpan<double> data, bool biasCorrected = false) { }
         public static double ExpectedValue(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array) { }
+        public static double ExpectedValue(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array, bool skipNaN) { }
         public static double ExpectedValueAbs(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array) { }
         public static double ExpectedValueAbsNotCheckNaN(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array) { }
         public static double ExpectedValueNotCheckNaN(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array) { }

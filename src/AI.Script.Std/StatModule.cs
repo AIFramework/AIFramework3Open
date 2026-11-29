@@ -13,8 +13,15 @@ namespace AI.Script.Std;
 [ScriptModule("stat", "Описательные статистики, корреляции и метрики качества", Version = "0.1", Group = "анализ")]
 public static partial class StatModule
 {
-    [ScriptFn("mean", "Среднее арифметическое выборки", Example = "stat.mean(v)")]
-    public static double Mean([ScriptParam("выборка")] Vector v) => Require(v, "mean").Mean();
+    [ScriptFn("mean", "Среднее арифметическое выборки; пропуск (NaN) даёт NaN, если не задано skip_nan: true",
+        Example = "stat.mean(v, skip_nan: true)")]
+    public static double Mean(
+        [ScriptParam("выборка")] Vector v,
+        [ScriptParam("выбросить пропуски (NaN) из расчёта", Name = "skip_nan")] bool skipNaN = false)
+    {
+        using IDisposable? scope = skipNaN ? NaNPolicy.Skip() : null;
+        return Require(v, "mean").Mean();
+    }
 
     [ScriptFn("sum", "Сумма значений выборки", Example = "stat.sum(v)")]
     public static double Sum([ScriptParam("выборка")] Vector v) => v.Sum();
@@ -25,11 +32,24 @@ public static partial class StatModule
     [ScriptFn("max", "Наибольшее значение выборки", Example = "stat.max(v)")]
     public static double Max([ScriptParam("выборка")] Vector v) => Require(v, "max").Max();
 
-    [ScriptFn("std", "Среднеквадратичное отклонение", Example = "stat.std(v)")]
-    public static double Std([ScriptParam("выборка")] Vector v) => Require(v, "std").Std();
+    [ScriptFn("std", "Среднеквадратичное отклонение; пропуск (NaN) даёт NaN, если не задано skip_nan: true",
+        Example = "stat.std(v, skip_nan: true)")]
+    public static double Std(
+        [ScriptParam("выборка")] Vector v,
+        [ScriptParam("выбросить пропуски (NaN) из расчёта", Name = "skip_nan")] bool skipNaN = false)
+    {
+        using IDisposable? scope = skipNaN ? NaNPolicy.Skip() : null;
+        return Require(v, "std").Std();
+    }
 
-    [ScriptFn("var", "Дисперсия", Example = "stat.var(v)")]
-    public static double Variance([ScriptParam("выборка")] Vector v) => Require(v, "var").Dispersion();
+    [ScriptFn("var", "Дисперсия; пропуск (NaN) даёт NaN, если не задано skip_nan: true", Example = "stat.var(v, skip_nan: true)")]
+    public static double Variance(
+        [ScriptParam("выборка")] Vector v,
+        [ScriptParam("выбросить пропуски (NaN) из расчёта", Name = "skip_nan")] bool skipNaN = false)
+    {
+        using IDisposable? scope = skipNaN ? NaNPolicy.Skip() : null;
+        return Require(v, "var").Dispersion();
+    }
 
     [ScriptFn("median", "Медиана: значение посередине упорядоченного ряда", Example = "stat.median(v)")]
     public static double Median([ScriptParam("выборка")] Vector v) => Quantile(v, 0.5);

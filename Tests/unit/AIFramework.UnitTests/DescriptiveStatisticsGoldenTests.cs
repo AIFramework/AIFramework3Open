@@ -137,8 +137,13 @@ public class DescriptiveStatisticsGoldenTests
         Assert.Equal(0, Statistic.CalcVariance([5.0], population: true));
         Assert.Equal(0, Statistic.CalcVariance([2.0, 2.0, 2.0]));
 
-        // NaN не входит в расчёт
-        Assert.Equal(Statistic.CalcVariance([1.0, 2.0, 4.0]), Statistic.CalcVariance([1.0, double.NaN, 2.0, 4.0]));
+        // NaN по умолчанию попадает в результат, как в numpy; пропуск — явной областью
+        Assert.True(double.IsNaN(Statistic.CalcVariance([1.0, double.NaN, 2.0, 4.0])));
+
+        using (NaNPolicy.Skip())
+            Assert.Equal(Statistic.CalcVariance([1.0, 2.0, 4.0]), Statistic.CalcVariance([1.0, double.NaN, 2.0, 4.0]));
+
+        Assert.True(double.IsNaN(Statistic.CalcVariance([1.0, double.NaN, 2.0, 4.0])));
     }
 
     // --- ковариация и корреляция ---

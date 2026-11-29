@@ -1199,6 +1199,7 @@ namespace AI.Economics.Forecasting
         public double PinballUpper { get; init; }
         public double Rmse { get; init; }
         public double SMape { get; init; }
+        public int SMapeSkipped { get; init; }
     }
     public static class CalendarFeatures
     {
@@ -1256,6 +1257,7 @@ namespace AI.Economics.Forecasting
         public static double PinballLoss(AI.DataStructs.Algebraic.Vector actual, AI.DataStructs.Algebraic.Vector quantileForecast, double quantile) { }
         public static double Rmse(AI.DataStructs.Algebraic.Vector actual, AI.DataStructs.Algebraic.Vector forecast) { }
         public static double SMape(AI.DataStructs.Algebraic.Vector actual, AI.DataStructs.Algebraic.Vector forecast) { }
+        public static double SMape(AI.DataStructs.Algebraic.Vector actual, AI.DataStructs.Algebraic.Vector forecast, out int skipped) { }
     }
     public sealed record ForecastResult : AI.Insights.IInterpretable, System.IEquatable<AI.Economics.Forecasting.ForecastResult>
     {

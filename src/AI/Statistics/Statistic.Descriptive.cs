@@ -13,26 +13,38 @@ public partial class Statistic
 {
     #region Математическое ожидание
 
-    /// <summary>Оценка математического ожидания (NaN игнорируются).</summary>
+    /// <summary>
+    /// Оценка математического ожидания. <c>NaN</c> попадает в результат, если пропуск не задан явно
+    /// (<see cref="ExpectedValue(IAlgebraicStructure{double}, bool)"/> или <see cref="NaNPolicy.Skip"/>).
+    /// </summary>
     public static double ExpectedValue(IAlgebraicStructure<double> array)
     {
-        var (mean, _, _) = StatUtils.MeanAndVariance(array.Data, skipNaN: true);
+        var (mean, _, _) = StatUtils.MeanAndVariance(array.Data.AsSpan(0, array.Shape.Count));
         return mean;
     }
 
-    /// <summary>Оценка математического ожидания от |x|.</summary>
+    /// <summary>Оценка математического ожидания с явным правилом для <c>NaN</c>.</summary>
+    /// <param name="array">Выборка.</param>
+    /// <param name="skipNaN">Выбросить <c>NaN</c> из расчёта.</param>
+    public static double ExpectedValue(IAlgebraicStructure<double> array, bool skipNaN)
+    {
+        var (mean, _, _) = StatUtils.MeanAndVariance(array.Data.AsSpan(0, array.Shape.Count), skipNaN);
+        return mean;
+    }
+
+    /// <summary>Оценка математического ожидания от |x|; <c>NaN</c> — по <see cref="NaNPolicy"/>.</summary>
     public static double ExpectedValueAbs(IAlgebraicStructure<double> array)
     {
+        bool skip = NaNPolicy.SkipsNaN;
         double sum = 0.0;
         int n = 0;
         double[] data = array.Data;
-        for (int i = 0; i < data.Length; i++)
+        for (int i = 0; i < array.Shape.Count; i++)
         {
-            if (!double.IsNaN(data[i]))
-            {
-                sum += Math.Abs(data[i]);
-                n++;
-            }
+            if (skip && double.IsNaN(data[i])) continue;
+
+            sum += Math.Abs(data[i]);
+            n++;
         }
         return n == 0 ? 0.0 : sum / n;
     }
@@ -95,7 +107,7 @@ public partial class Statistic
     /// <param name="population">Генеральная дисперсия (делитель n) вместо выборочной (n − 1).</param>
     public static double CalcVariance(ReadOnlySpan<double> data, bool population = false)
     {
-        var (_, variance, _) = StatUtils.MeanAndVariance(data, skipNaN: true, unbiased: !population);
+        var (_, variance, _) = StatUtils.MeanAndVariance(data, unbiased: !population);
         return variance;
     }
 
@@ -132,8 +144,9 @@ public partial class Statistic
     /// Ковариация двух выборок: по умолчанию выборочная (делитель n − 1), генеральная — параметром.
     /// </summary>
     /// <remarks>
-    /// Два прохода с поправкой, как у дисперсии. Пары, где хотя бы одно значение <c>NaN</c>, не входят
-    /// в расчёт; меньше двух пар — 0. Совпадает с <c>numpy.cov(x, y, ddof = 1)</c>.
+    /// Два прохода с поправкой, как у дисперсии. <c>NaN</c> попадает в результат, как в <c>numpy.cov(x, y, ddof = 1)</c>;
+    /// в области <see cref="NaNPolicy.Skip"/> пары, где хотя бы одно значение <c>NaN</c>, не входят в расчёт.
+    /// Меньше двух пар — 0.
     /// </remarks>
     /// <param name="xS">Первая выборка.</param>
     /// <param name="yS">Вторая выборка той же длины.</param>
@@ -160,11 +173,12 @@ public partial class Statistic
 
         // Два прохода, как у дисперсии: средние, затем сумма произведений отклонений с поправкой
         // на остатки сумм отклонений
+        bool skip = NaNPolicy.SkipsNaN;
         double sx = 0, sy = 0;
         int k = 0;
         for (int i = 0; i < n; i++)
         {
-            if (double.IsNaN(x[i]) || double.IsNaN(y[i])) continue;
+            if (skip && (double.IsNaN(x[i]) || double.IsNaN(y[i]))) continue;
             k++;
             sx += x[i];
             sy += y[i];
@@ -176,7 +190,7 @@ public partial class Statistic
         double c = 0, rx = 0, ry = 0;
         for (int i = 0; i < n; i++)
         {
-            if (double.IsNaN(x[i]) || double.IsNaN(y[i])) continue;
+            if (skip && (double.IsNaN(x[i]) || double.IsNaN(y[i]))) continue;
             double dx = x[i] - mx, dy = y[i] - my;
             c += dx * dy;
             rx += dx;
@@ -195,14 +209,17 @@ public partial class Statistic
 
     /// <summary>Коэффициент корреляции Пирсона по двум выборкам — сама реализация.</summary>
     /// <remarks>
-    /// Пары с <c>NaN</c> не входят в расчёт; меньше двух пар или нулевой разброс одной из выборок — 0
-    /// (связь не определена). Результат приведён к [−1; 1]. Совпадает с <c>numpy.corrcoef</c>.
+    /// <c>NaN</c> попадает в результат, как в <c>numpy.corrcoef</c>; пары с <c>NaN</c> выбрасываются только в области
+    /// <see cref="NaNPolicy.Skip"/>.
+    /// Меньше двух пар или нулевой разброс одной из выборок — 0 (связь не определена). Результат приведён к [−1; 1].
     /// </remarks>
     /// <param name="x">Первая выборка.</param>
     /// <param name="y">Вторая выборка той же длины.</param>
     /// <exception cref="ArgumentException">Длины выборок различаются.</exception>
     public static double Pearson(ReadOnlySpan<double> x, ReadOnlySpan<double> y)
     {
+        bool skipNaN = NaNPolicy.SkipsNaN;
+
         if (x.Length != y.Length)
             throw new ArgumentException(
                 $"Размеры векторов должны совпадать: {x.Length} vs {y.Length}", nameof(y));
@@ -213,7 +230,7 @@ public partial class Statistic
 
         for (int i = 0; i < n; i++)
         {
-            if (double.IsNaN(x[i]) || double.IsNaN(y[i])) continue;
+            if (skipNaN && (double.IsNaN(x[i]) || double.IsNaN(y[i]))) continue;
             k++;
             mx += x[i];
             my += y[i];
@@ -226,7 +243,7 @@ public partial class Statistic
 
         for (int i = 0; i < n; i++)
         {
-            if (double.IsNaN(x[i]) || double.IsNaN(y[i])) continue;
+            if (skipNaN && (double.IsNaN(x[i]) || double.IsNaN(y[i]))) continue;
             double dx = x[i] - mx;
             double dy = y[i] - my;
             cor += dx * dy;
@@ -235,6 +252,7 @@ public partial class Statistic
         }
 
         double denom = Math.Sqrt(dx2 * dy2);
+        if (double.IsNaN(denom) || double.IsNaN(cor)) return double.NaN;
         if (denom < double.Epsilon) return 0.0;
 
         cor /= denom;
@@ -259,8 +277,8 @@ public partial class Statistic
     /// По умолчанию моментная оценка g₁ = m₃ / m₂^1.5 (моменты с делителем n) — то же, что
     /// <c>scipy.stats.skew(x)</c>. С параметром <paramref name="biasCorrected"/> — поправленная
     /// оценка G₁ = g₁·√(n(n − 1))/(n − 2), как в Excel, pandas и <c>scipy.stats.skew(x, bias = False)</c>.
-    /// Значения <c>NaN</c> не входят в расчёт. Когда оценка не определена (нулевой разброс, меньше
-    /// трёх значений для G₁), результат — <c>NaN</c>.
+    /// <c>NaN</c> попадает в результат; пропуск — в области <see cref="NaNPolicy.Skip"/>. Когда оценка не определена
+    /// (нулевой разброс, меньше трёх значений для G₁), результат — <c>NaN</c>.
     /// </remarks>
     /// <param name="data">Выборка.</param>
     /// <param name="biasCorrected">Поправленная оценка G₁ вместо моментной g₁.</param>
@@ -305,15 +323,17 @@ public partial class Statistic
     /// <summary>Число значений и центральные моменты второго, третьего и четвёртого порядка (делитель n).</summary>
     private static (int Count, double M2, double M3, double M4) CentralMoments(ReadOnlySpan<double> data)
     {
-        (double mean, _, int n) = StatUtils.MeanAndVariance(data, skipNaN: true, unbiased: false);
+        bool skip = NaNPolicy.SkipsNaN;
+        (double mean, _, int n) = StatUtils.MeanAndVariance(data, skip, unbiased: false);
 
         if (n == 0) return (0, 0, 0, 0);
+        if (double.IsNaN(mean)) return (n, double.NaN, double.NaN, double.NaN);
 
         double m2 = 0, m3 = 0, m4 = 0;
 
         foreach (double value in data)
         {
-            if (double.IsNaN(value)) continue;
+            if (skip && double.IsNaN(value)) continue;
 
             double d = value - mean, d2 = d * d;
 
@@ -336,19 +356,20 @@ public partial class Statistic
     /// Единственная реализация z-нормировки. Отклонение по умолчанию выборочное (n − 1), как и
     /// <see cref="CalcStd(ReadOnlySpan{double}, bool)"/>. Правило нулевого разброса одно: у постоянной
     /// выборки все z-оценки равны нулю — каждое значение совпадает со средним, и делить нечего.
-    /// <c>NaN</c> в расчёт среднего и отклонения не входит и остаётся <c>NaN</c> на своём месте.
+    /// <c>NaN</c> по умолчанию делает среднее и отклонение неопределёнными — все z-оценки <c>NaN</c>, как в numpy;
+    /// в области <see cref="NaNPolicy.Skip"/> он не входит в расчёт и остаётся <c>NaN</c> на своём месте.
     /// </remarks>
     /// <param name="data">Выборка.</param>
     /// <param name="population">Генеральное отклонение (делитель n).</param>
     public static double[] ZScores(ReadOnlySpan<double> data, bool population = false)
     {
-        (double mean, double variance, _) = StatUtils.MeanAndVariance(data, skipNaN: true, unbiased: !population);
+        (double mean, double variance, _) = StatUtils.MeanAndVariance(data, unbiased: !population);
         double std = Math.Sqrt(variance);
         var result = new double[data.Length];
 
         for (int i = 0; i < data.Length; i++)
         {
-            result[i] = double.IsNaN(data[i]) ? double.NaN : std > 0 ? (data[i] - mean) / std : 0.0;
+            result[i] = double.IsNaN(data[i]) || double.IsNaN(std) ? double.NaN : std > 0 ? (data[i] - mean) / std : 0.0;
         }
 
         return result;

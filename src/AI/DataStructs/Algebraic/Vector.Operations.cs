@@ -61,7 +61,8 @@ public partial class Vector
     /// </summary>
     public Vector NanToMean()
     {
-        double mean = Mean();
+        // Заполнение пропусков по смыслу считает среднее по известным значениям
+        double mean = AI.Statistics.Statistic.ExpectedValue(this, skipNaN: true);
 
         if (double.IsNaN(mean))
             return new Vector(Count);

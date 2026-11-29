@@ -151,18 +151,34 @@ public static class ForecastMetrics
     }
 
     /// <summary>Симметричная средняя абсолютная процентная ошибка.</summary>
+    /// <remarks>
+    /// В точке, где факт и прогноз оба равны нулю, слагаемое 0/0 не определено, и точка не входит в среднее; сколько
+    /// таких точек — сообщает перегрузка <see cref="SMape(Vector, Vector, out int)"/>. Все точки такие — <c>NaN</c>.
+    /// </remarks>
     /// <param name="actual">Факт.</param>
     /// <param name="forecast">Прогноз.</param>
-    public static double SMape(Vector actual, Vector forecast)
+    public static double SMape(Vector actual, Vector forecast) => SMape(actual, forecast, out _);
+
+    /// <summary>Симметричная средняя абсолютная процентная ошибка и число исключённых точек.</summary>
+    /// <param name="actual">Факт.</param>
+    /// <param name="forecast">Прогноз.</param>
+    /// <param name="skipped">Сколько точек не вошло в среднее: факт и прогноз оба нулевые (0/0).</param>
+    public static double SMape(Vector actual, Vector forecast, out int skipped)
     {
         Check(actual, forecast);
         double sum = 0;
         int counted = 0;
+        skipped = 0;
 
         for (int i = 0; i < actual.Count; i++)
         {
             double denominator = (Math.Abs(actual[i]) + Math.Abs(forecast[i])) / 2;
-            if (denominator < 1e-12) continue;
+            if (denominator < 1e-12)
+            {
+                skipped++;
+                continue;
+            }
+
             sum += Math.Abs(actual[i] - forecast[i]) / denominator;
             counted++;
         }

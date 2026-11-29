@@ -425,6 +425,7 @@ public static class LimitedDependent
             Accuracy = (double)correct / n,
             Observations = n,
             Converged = converged,
+            Warnings = NewtonWarnings(information is not null, converged),
         };
     }
 
@@ -443,7 +444,11 @@ public static class LimitedDependent
 
         double Negative(double[] parameters) => TobitNegativeLogLikelihood(design, y, censorPoint, parameters);
 
-        double[] estimate = NelderMead.Minimize(Negative, initial, maxIter: 4000);
+        // Сам метод Нелдера — Мида, а не переходник: нужен признак сходимости, а не только точка
+        AI.Solvers.Optimization.NelderMeadResult search = AI.Solvers.Optimization.NelderMead.Minimize(
+            point => Negative(point.ToArray()), new Vector(initial),
+            new AI.Solvers.Optimization.NelderMeadOptions { Step = 0.25, MaxIterations = 4000, Tolerance = 1e-10 });
+        double[] estimate = search.Point.ToArray();
         double sigmaHat = Math.Exp(Math.Clamp(estimate[k], -20, 20));
 
         var beta = new double[k];
@@ -480,6 +485,19 @@ public static class LimitedDependent
         // Параметров k + 1: коэффициенты и σ
         (double aic, double bic) = StatInference.InformationCriteria(logLikelihood, k + 1, n);
 
+        var warnings = new List<string>();
+        if (!search.Converged)
+        {
+            warnings.Add($"Поиск максимума правдоподобия (Нелдер — Мид) не сошёлся за {search.Iterations} итераций: " +
+                "оценки приближённые.");
+        }
+
+        if (double.IsNaN(covariance[0, 0]))
+        {
+            warnings.Add("Гессиан правдоподобия в найденной точке не положительно определён: стандартные ошибки, z и p " +
+                "не определены (NaN). Обычно причина — максимум не найден или параметры не идентифицированы.");
+        }
+
         return new LimitedDependentResult
         {
             Model = LimitedDependentModel.Tobit,
@@ -493,7 +511,8 @@ public static class LimitedDependent
             ScaleParameter = sigmaHat,
             CensoredShare = (double)censored / n,
             Observations = n,
-            Converged = true,
+            Converged = search.Converged,
+            Warnings = warnings,
         };
     }
 
@@ -635,6 +654,7 @@ public static class LimitedDependent
             ScaleParameter = alpha,
             Observations = n,
             Converged = converged,
+            Warnings = NewtonWarnings(information is not null, converged),
         };
     }
 
@@ -676,6 +696,28 @@ public static class LimitedDependent
         return SpecialFunctions.LogGamma(y + theta) - SpecialFunctions.LogGamma(theta) - SpecialFunctions.LogGamma(y + 1)
             + (theta * Math.Log(theta / (theta + mu)))
             + (y * Math.Log(Math.Max(mu / (theta + mu), 1e-300)));
+    }
+
+    /// <summary>
+    /// Предупреждения метода Ньютона (пробит, Пуассон, отрицательная биномиальная): как у логита ядра и VAR —
+    /// неопределённые ошибки и отсутствие сходимости видны в результате, а не только в NaN таблицы.
+    /// </summary>
+    private static IReadOnlyList<string> NewtonWarnings(bool informationInvertible, bool converged)
+    {
+        var warnings = new List<string>();
+
+        if (!informationInvertible)
+        {
+            warnings.Add("Информационная матрица необратима: стандартные ошибки, z и p не определены (NaN). " +
+                "Обычно причина — линейно зависимые регрессоры или полное разделение выборки.");
+        }
+
+        if (!converged)
+        {
+            warnings.Add($"Метод Ньютона не сошёлся за {MaxIterations} итераций: оценки приближённые.");
+        }
+
+        return warnings;
     }
 
     /// <summary>Ковариационная матрица из численного гессиана; при необратимом гессиане — NaN.</summary>

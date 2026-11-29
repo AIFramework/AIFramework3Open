@@ -1115,8 +1115,9 @@ namespace AI.Script.Std
         public static double Mape([AI.Script.Binding.ScriptParam("истинные значения")] AI.DataStructs.Algebraic.Vector y, [AI.Script.Binding.ScriptParam("предсказания")] AI.DataStructs.Algebraic.Vector pred) { }
         [AI.Script.Binding.ScriptFn("max", "Наибольшее значение выборки", Example="stat.max(v)")]
         public static double Max([AI.Script.Binding.ScriptParam("выборка")] AI.DataStructs.Algebraic.Vector v) { }
-        [AI.Script.Binding.ScriptFn("mean", "Среднее арифметическое выборки", Example="stat.mean(v)")]
-        public static double Mean([AI.Script.Binding.ScriptParam("выборка")] AI.DataStructs.Algebraic.Vector v) { }
+        [AI.Script.Binding.ScriptFn("mean", "Среднее арифметическое выборки; пропуск (NaN) даёт NaN, если не задано skip_nan: " +
+            "true", Example="stat.mean(v, skip_nan: true)")]
+        public static double Mean([AI.Script.Binding.ScriptParam("выборка")] AI.DataStructs.Algebraic.Vector v, [AI.Script.Binding.ScriptParam("выбросить пропуски (NaN) из расчёта", Name="skip_nan")] bool skipNaN = false) { }
         [AI.Script.Binding.ScriptFn("median", "Медиана: значение посередине упорядоченного ряда", Example="stat.median(v)")]
         public static double Median([AI.Script.Binding.ScriptParam("выборка")] AI.DataStructs.Algebraic.Vector v) { }
         [AI.Script.Binding.ScriptFn("min", "Наименьшее значение выборки", Example="stat.min(v)")]
@@ -1143,12 +1144,13 @@ namespace AI.Script.Std
         public static double Silhouette([AI.Script.Binding.ScriptParam("матрица объект × признак")] AI.DataStructs.Algebraic.Matrix data, [AI.Script.Binding.ScriptParam("метки кластеров")] AI.DataStructs.Algebraic.Vector labels) { }
         [AI.Script.Binding.ScriptFn("spearman", "Ранговая корреляция Спирмена: согласие порядков двух выборок", Example="stat.spearman(x, y)")]
         public static double Spearman([AI.Script.Binding.ScriptParam("первая выборка")] AI.DataStructs.Algebraic.Vector x, [AI.Script.Binding.ScriptParam("вторая выборка")] AI.DataStructs.Algebraic.Vector y) { }
-        [AI.Script.Binding.ScriptFn("std", "Среднеквадратичное отклонение", Example="stat.std(v)")]
-        public static double Std([AI.Script.Binding.ScriptParam("выборка")] AI.DataStructs.Algebraic.Vector v) { }
+        [AI.Script.Binding.ScriptFn("std", "Среднеквадратичное отклонение; пропуск (NaN) даёт NaN, если не задано skip_nan: t" +
+            "rue", Example="stat.std(v, skip_nan: true)")]
+        public static double Std([AI.Script.Binding.ScriptParam("выборка")] AI.DataStructs.Algebraic.Vector v, [AI.Script.Binding.ScriptParam("выбросить пропуски (NaN) из расчёта", Name="skip_nan")] bool skipNaN = false) { }
         [AI.Script.Binding.ScriptFn("sum", "Сумма значений выборки", Example="stat.sum(v)")]
         public static double Sum([AI.Script.Binding.ScriptParam("выборка")] AI.DataStructs.Algebraic.Vector v) { }
-        [AI.Script.Binding.ScriptFn("var", "Дисперсия", Example="stat.var(v)")]
-        public static double Variance([AI.Script.Binding.ScriptParam("выборка")] AI.DataStructs.Algebraic.Vector v) { }
+        [AI.Script.Binding.ScriptFn("var", "Дисперсия; пропуск (NaN) даёт NaN, если не задано skip_nan: true", Example="stat.var(v, skip_nan: true)")]
+        public static double Variance([AI.Script.Binding.ScriptParam("выборка")] AI.DataStructs.Algebraic.Vector v, [AI.Script.Binding.ScriptParam("выбросить пропуски (NaN) из расчёта", Name="skip_nan")] bool skipNaN = false) { }
         [AI.Script.Binding.ScriptFn("zscore", "Z-нормировка выборки", Example="v |> stat.zscore()")]
         public static AI.DataStructs.Algebraic.Vector ZScore([AI.Script.Binding.ScriptParam("выборка")] AI.DataStructs.Algebraic.Vector v) { }
     }

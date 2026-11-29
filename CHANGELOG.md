@@ -6,6 +6,42 @@
 
 ## 2026-11-29
 
+### Честность результатов: NaN, LimitedDependent, sMAPE
+
+**NaN в описательной статистике (Я1).** По умолчанию, как в numpy, `NaN` попадает в результат. Пропуск — явно:
+параметр `skipNaN` (`StatUtils.MeanAndVariance`, `Statistic.ExpectedValue(…, skipNaN)`) или область
+`using (NaNPolicy.Skip()) { … }` — ограничена блоком и потоком выполнения (`AsyncLocal`), глобального флага нет.
+
+| Вызов, вход `[1, NaN, 2, 4]` | Было | Стало |
+|---|---|---|
+| `Vector.Mean()`, `Statistic.ExpectedValue`, `Matrix.Mean()` | 2,3333 (NaN молча выброшен) | NaN; в области `NaNPolicy.Skip()` — 2,3333 |
+| `Vector.Std()`, `Dispersion()`, `Statistic.CalcVariance/CalcStd` | 1,5275 / 2,3333 | NaN |
+| `StatUtils.MeanAndVariance(data)` без `skipNaN` | среднее и дисперсия по 3 значениям, count = 3 | NaN, NaN, count = 4 |
+| `Statistic.Cov`, `Statistic.Pearson`, `CorrelationCoefficient` | по парам без NaN | NaN |
+| `Statistic.Skewness`, `ExcessKurtosis` | по значениям без NaN | NaN |
+| `Statistic.ZScores` | NaN на своём месте, остальные — по значениям без NaN | все NaN |
+| `Statistic.ExpectedValueAbs` | по значениям без NaN | NaN |
+| `stat.mean`, `stat.std`, `stat.var` (AI-скрипт) | число | NaN; `skip_nan: true` — число |
+
+Где пропуск нужен по смыслу, он задан явно: `Vector.NanToMean`, `Matrix.NanToMean` (заполнение пропусков средним по
+известным значениям), `prep.zscore` и `prep.augment` (параметры нормировщика по известным значениям, как StandardScaler
+sklearn). `table.describe` и `ZNormalizer` и прежде отбирали значения сами. `Statistic` (конструктор сводки) и
+`MinMaxScale` — по общему правилу. `MaximalValue/MinimalValue`, `Vector.Min/Max`, `Matrix.Sum` пока выбрасывают NaN, как
+прежде.
+
+Сигнатуры: у `StatUtils.MeanAndVariance` параметр `skipNaN` стал `bool?` со значением по умолчанию `null` (правило
+`NaNPolicy`); у `StatModule.Mean/Std/Variance` — необязательный `skipNaN`. Исходный код вызывающих компилируется без
+правок, собранные против старой версии сборки — нет (двоичная несовместимость).
+
+**LimitedDependent (Я2).** У пробита, Пуассона, отрицательной биномиальной и тобита — канал `Warnings`, как у логита
+ядра и VAR: «информационная матрица необратима: ошибки, z и p не определены (NaN)», «метод Ньютона не сошёлся».
+У тобита `Converged` — признак сходимости поиска Нелдера — Мида (прежде всегда `true`), при неположительно
+определённом гессиане — предупреждение.
+
+**sMAPE (Я3).** `ForecastMetrics.SMape(actual, forecast, out int skipped)` сообщает, сколько точек не вошло в среднее
+(факт и прогноз оба нулевые, 0/0); значение прежнее. `BacktestSummary.SMapeSkipped` и предупреждение в толковании
+бэктеста, если таких точек больше нуля.
+
 ### Эконометрика: исправления тестов и моделей
 
 Эталоны — `Tools/EconGolden/export_econ_fixes_golden.py` → `Golden/econometrics_fixes.json` (statsmodels, scipy), тесты
