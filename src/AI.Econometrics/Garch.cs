@@ -294,8 +294,8 @@ public static class Garch
 
         if (rows <= lags + 2) { pValue = 1; return 0; }
 
-        var design = new double[rows, lags + 1];
-        var response = new double[rows];
+        var design = new Matrix(rows, lags + 1);
+        var response = new Vector(rows);
 
         for (int i = 0; i < rows; i++)
         {

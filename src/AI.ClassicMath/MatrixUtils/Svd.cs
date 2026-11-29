@@ -99,22 +99,97 @@ public static class Svd
             if (!rotated || offNorm < eps * eps) break;
         }
 
-        double[] sigma = new double[n];
-        Matrix U = new Matrix(m, n);
+        double[] norms = new double[n];
 
         for (int j = 0; j < n; j++)
         {
             double norm = 0;
             for (int i = 0; i < m; i++) norm += B[i, j] * B[i, j];
-            sigma[j] = Math.Sqrt(norm);
+            norms[j] = Math.Sqrt(norm);
+        }
 
-            if (sigma[j] > eps)
+        // Сингулярные числа по убыванию, как numpy.linalg.svd и LAPACK: потребители (Кабш, псевдообратная,
+        // ранг, нуль-пространство) берут последний столбец как направление наименьшего числа
+        int[] order = new int[n];
+        for (int j = 0; j < n; j++) order[j] = j;
+        Array.Sort(order, (a, b) => norms[b].CompareTo(norms[a]) != 0 ? norms[b].CompareTo(norms[a]) : a.CompareTo(b));
+
+        double[] sigma = new double[n];
+        Matrix U = new Matrix(m, n);
+        Matrix sortedV = new Matrix(n, n);
+
+        double largest = n > 0 ? norms[order[0]] : 0;
+        double floor = Math.Max(m, n) * MachineEpsilon * largest;
+        var filled = new bool[n];
+
+        for (int j = 0; j < n; j++)
+        {
+            int source = order[j];
+            sigma[j] = norms[source];
+
+            for (int i = 0; i < n; i++) sortedV[i, j] = V[i, source];
+
+            if (sigma[j] > floor && sigma[j] > 0)
             {
                 double inv = 1.0 / sigma[j];
-                for (int i = 0; i < m; i++) U[i, j] = B[i, j] * inv;
+                for (int i = 0; i < m; i++) U[i, j] = B[i, source] * inv;
+                filled[j] = true;
             }
         }
 
-        return (U, sigma, V);
+        CompleteOrthonormal(U, filled);
+
+        return (U, sigma, sortedV);
+    }
+
+    private const double MachineEpsilon = 2.220446049250313e-16;
+
+    /// <summary>
+    /// Дополняет столбцы U при нулевых сингулярных числах до ортонормированного набора (как в редуцированном
+    /// SVD numpy): иначе произведение V·Uᵀ вырождено, и, например, поворот Кабша для плоской молекулы не ортогонален.
+    /// </summary>
+    private static void CompleteOrthonormal(Matrix u, bool[] filled)
+    {
+        int m = u.Height, n = u.Width;
+        int count = 0;
+        foreach (bool f in filled) if (f) count++;
+
+        int basis = 0;
+        var candidate = new double[m];
+
+        for (int j = 0; j < n && count < m; j++)
+        {
+            if (filled[j]) continue;
+
+            while (basis < m)
+            {
+                Array.Clear(candidate);
+                candidate[basis++] = 1;
+
+                // Ортогонализация дважды: одного прохода Грама — Шмидта мало для точной ортогональности
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    for (int k = 0; k < n; k++)
+                    {
+                        if (!filled[k]) continue;
+
+                        double dot = 0;
+                        for (int i = 0; i < m; i++) dot += u[i, k] * candidate[i];
+                        for (int i = 0; i < m; i++) candidate[i] -= dot * u[i, k];
+                    }
+                }
+
+                double norm = 0;
+                for (int i = 0; i < m; i++) norm += candidate[i] * candidate[i];
+                norm = Math.Sqrt(norm);
+
+                if (norm < 0.5) continue;
+
+                for (int i = 0; i < m; i++) u[i, j] = candidate[i] / norm;
+                filled[j] = true;
+                count++;
+                break;
+            }
+        }
     }
 }

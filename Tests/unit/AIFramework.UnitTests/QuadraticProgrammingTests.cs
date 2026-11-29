@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
 using AI.Solvers.Optimization;
@@ -110,7 +111,7 @@ public class QuadraticProgrammingTests
             qp.AddBounds(i, 0, double.PositiveInfinity);
 
         QpSolution solution = QpSolver.Solve(qp);
-        Vector raw = LU.Solve(covariance, new Vector(new[] { 1.0, 1.0, 1.0 }));
+        Vector raw = LuDecomposition.Solve(covariance, new Vector(new[] { 1.0, 1.0, 1.0 }));
         double total = raw.ToArray().Sum();
 
         for (int i = 0; i < 3; i++)
@@ -171,7 +172,7 @@ public class QuadraticProgrammingTests
 
             try
             {
-                x = LU.Solve(kkt, rhs).ToArray()[..n];
+                x = LuDecomposition.Solve(kkt, rhs).ToArray()[..n];
             }
             catch (InvalidOperationException)
             {

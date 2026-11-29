@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
+using AI.ML.DataHandling.FeaturesTransforms;
 using AI.Econometrics;
 using AI.Insights;
 using AI.Econometrics.Numerics;
@@ -327,40 +328,16 @@ public static class FactorModels
 
         int k = Math.Clamp(factorCount, 1, n);
 
-        var data = new double[t, n];
-        for (int i = 0; i < t; i++)
-            for (int j = 0; j < n; j++) data[i, j] = returns[i, j];
+        // Метод главных компонент реализован один раз — AI.ML PCA (SVD центрированных данных, как sklearn)
+        var pca = new PCA(k);
+        PCAInfo info = pca.Train(returns);
+        double total = info.SaveVar + info.LastVar;
 
-        double[,] covariance = LinearAlgebra.Covariance(data);
-        (double[] values, double[,] vectors) = LinearAlgebra.SymmetricEigen(covariance);
-
-        double total = values.Sum(v => Math.Max(v, 0));
-
-        var factors = new Matrix(t, k);
-        var loadings = new Matrix(n, k);
+        Matrix factors = pca.Transform(returns);
+        Matrix loadings = pca.Components;
         var explained = new Vector(k);
 
-        var means = new double[n];
-        for (int j = 0; j < n; j++)
-        {
-            double sum = 0;
-            for (int i = 0; i < t; i++) sum += data[i, j];
-            means[j] = sum / t;
-        }
-
-        for (int f = 0; f < k; f++)
-        {
-            explained[f] = total > 0 ? Math.Max(values[f], 0) / total : 0;
-
-            for (int j = 0; j < n; j++) loadings[j, f] = vectors[j, f];
-
-            for (int i = 0; i < t; i++)
-            {
-                double score = 0;
-                for (int j = 0; j < n; j++) score += (data[i, j] - means[j]) * vectors[j, f];
-                factors[i, f] = score;
-            }
-        }
+        for (int f = 0; f < k; f++) explained[f] = total > 0 ? pca.Eigenvalues[f] / total : 0;
 
         return (factors, explained, loadings);
     }

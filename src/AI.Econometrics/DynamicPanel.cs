@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 using AI.Insights;
 using AI.Econometrics.Numerics;
 
@@ -176,23 +177,28 @@ public static class DynamicPanel
 
         instrumentColumns += exogenousCount;
 
-        var xRows = new List<double[]>();
-        var zRows = new List<double[]>();
-        var yValues = new List<double>();
-        var equationUnit = new List<int>();
-        var equationTime = new List<int>();
+        // Уравнений по объекту — периодов без двух первых: число строк известно заранее
+        int n = units.Values.Sum(series => Math.Max(0, series.Count - 2));
+
+        if (n <= parameters)
+            throw new ArgumentException("После разностей уравнений не осталось.", nameof(dataset));
+
+        var x = new Matrix(n, parameters);
+        var z = new Matrix(n, instrumentColumns);
+        var y = new Vector(n);
+        var equationUnit = new List<int>(n);
+        var equationTime = new List<int>(n);
+        int row = 0;
 
         foreach ((int unit, List<PanelPoint> series) in units)
         {
-            for (int t = 2; t < series.Count; t++)
+            for (int t = 2; t < series.Count; t++, row++)
             {
-                var regressors = new double[parameters];
-                regressors[0] = series[t - 1].Y - series[t - 2].Y;
+                x[row, 0] = series[t - 1].Y - series[t - 2].Y;
 
                 for (int j = 0; j < exogenousCount; j++)
-                    regressors[1 + j] = series[t].X[j] - series[t - 1].X[j];
+                    x[row, 1 + j] = series[t].X[j] - series[t - 1].X[j];
 
-                var instruments = new double[instrumentColumns];
                 int offset = 0;
 
                 for (int s = 2; s < maxPeriods; s++)
@@ -204,7 +210,7 @@ public static class DynamicPanel
                         for (int lag = 0; lag < available; lag++)
                         {
                             int index = t - 2 - lag;
-                            if (index >= 0) instruments[offset + lag] = series[index].Y;
+                            if (index >= 0) z[row, offset + lag] = series[index].Y;
                         }
                     }
 
@@ -213,57 +219,39 @@ public static class DynamicPanel
 
                 // Разности экзогенных регрессоров инструментируют сами себя
                 for (int j = 0; j < exogenousCount; j++)
-                    instruments[offset + j] = series[t].X[j] - series[t - 1].X[j];
+                    z[row, offset + j] = series[t].X[j] - series[t - 1].X[j];
 
-                xRows.Add(regressors);
-                zRows.Add(instruments);
-                yValues.Add(series[t].Y - series[t - 1].Y);
+                y[row] = series[t].Y - series[t - 1].Y;
                 equationUnit.Add(unit);
                 equationTime.Add(t);
             }
         }
 
-        if (xRows.Count <= parameters)
-            throw new ArgumentException("После разностей уравнений не осталось.", nameof(dataset));
+        // Весовая матрица ZᵀHZ симметрична и положительно определена при инструментах полного ранга:
+        // Холецкий вместо обращения. Обратная нужна сама — в «хлебе», сэндвиче и статистике Саргана
+        if (!CholeskyDecomposition.TryDecompose(OneStepWeight(z, equationUnit, equationTime), out Matrix weightFactor))
+            throw new ArgumentException("Матрица инструментов вырождена.", nameof(dataset));
 
-        int n = xRows.Count;
-        var x = new double[n, parameters];
-        var z = new double[n, instrumentColumns];
-        var y = new double[n];
+        Matrix weightInverse = CholeskyDecomposition.InverseFromFactor(weightFactor);
 
-        for (int i = 0; i < n; i++)
-        {
-            for (int j = 0; j < parameters; j++) x[i, j] = xRows[i][j];
-            for (int j = 0; j < instrumentColumns; j++) z[i, j] = zRows[i][j];
-            y[i] = yValues[i];
-        }
+        Matrix ztx = z.Transpose() * x;
+        Vector zty = z.TransposeMultiply(y);
 
-        double[,] weight = OneStepWeight(z, equationUnit, equationTime);
-        double[,] weightInverse = EconMath.Inverse(weight)
-            ?? throw new ArgumentException("Матрица инструментов вырождена.", nameof(dataset));
+        Matrix left = ztx.Transpose() * weightInverse;
+        Matrix bread = left * ztx;
 
-        double[,] zt = LinearAlgebra.Transpose(z);
-        double[,] ztx = LinearAlgebra.Multiply(zt, x);
-        double[] zty = LinearAlgebra.Multiply(zt, y);
-        double[,] xtz = LinearAlgebra.Transpose(ztx);
+        if (!CholeskyDecomposition.TryDecompose(bread, out Matrix breadFactor))
+            throw new ArgumentException("Модель не идентифицирована.", nameof(dataset));
 
-        double[,] left = LinearAlgebra.Multiply(xtz, weightInverse);
-        double[,] bread = LinearAlgebra.Multiply(left, ztx);
-        double[,] breadInverse = EconMath.Inverse(bread)
-            ?? throw new ArgumentException("Модель не идентифицирована.", nameof(dataset));
+        Vector beta = CholeskyDecomposition.SolveFactored(breadFactor, left.MulMatrOnVectColumn(zty));
+        Matrix breadInverse = CholeskyDecomposition.InverseFromFactor(breadFactor);
 
-        double[] beta = LinearAlgebra.Multiply(breadInverse, LinearAlgebra.Multiply(left, zty));
+        Vector fitted = x.MulMatrOnVectColumn(beta);
+        var residuals = new Vector(n);
+        for (int i = 0; i < n; i++) residuals[i] = y[i] - fitted[i];
 
-        var residuals = new double[n];
-        for (int i = 0; i < n; i++)
-        {
-            double prediction = 0;
-            for (int j = 0; j < parameters; j++) prediction += x[i, j] * beta[j];
-            residuals[i] = y[i] - prediction;
-        }
-
-        double[,] covariance = RobustCovariance(
-            x, z, residuals, equationUnit, weightInverse, breadInverse);
+        Matrix covariance = RobustCovariance(
+            ztx, z, residuals, equationUnit, weightInverse, breadInverse);
 
         var names = new List<string> { "лаг отклика" };
         for (int j = 0; j < exogenousCount; j++)
@@ -332,14 +320,17 @@ public static class DynamicPanel
     }
 
     /// <summary>Одношаговая весовая матрица с блоками для разностей.</summary>
-    private static double[,] OneStepWeight(
-        double[,] z, IReadOnlyList<int> equationUnit, IReadOnlyList<int> equationTime)
+    private static Matrix OneStepWeight(
+        Matrix z, IReadOnlyList<int> equationUnit, IReadOnlyList<int> equationTime)
     {
-        int n = z.GetLength(0), m = z.GetLength(1);
-        var weight = new double[m, m];
+        int n = z.Height, m = z.Width;
+        var weight = new Matrix(m, m);
+        double[] w = weight.Data, data = z.Data;
 
         for (int i = 0; i < n; i++)
         {
+            ReadOnlySpan<double> left = data.AsSpan(i * m, m);
+
             for (int j = 0; j < n; j++)
             {
                 if (equationUnit[i] != equationUnit[j]) continue;
@@ -350,22 +341,27 @@ public static class DynamicPanel
                 double h = gap == 0 ? 2 : gap == 1 ? -1 : 0;
                 if (h == 0) continue;
 
+                ReadOnlySpan<double> right = data.AsSpan(j * m, m);
+
                 for (int a = 0; a < m; a++)
-                    for (int b = 0; b < m; b++) weight[a, b] += h * z[i, a] * z[j, b];
+                {
+                    double factor = h * left[a];
+                    Span<double> target = w.AsSpan(a * m, m);
+                    for (int b = 0; b < m; b++) target[b] += factor * right[b];
+                }
             }
         }
 
-        for (int a = 0; a < m; a++) weight[a, a] += 1e-8;
         return weight;
     }
 
     /// <summary>Устойчивая ковариационная матрица оценок.</summary>
-    private static double[,] RobustCovariance(
-        double[,] x, double[,] z, double[] residuals, IReadOnlyList<int> equationUnit,
-        double[,] weightInverse, double[,] breadInverse)
+    private static Matrix RobustCovariance(
+        Matrix ztx, Matrix z, Vector residuals, IReadOnlyList<int> equationUnit,
+        Matrix weightInverse, Matrix breadInverse)
     {
-        int n = z.GetLength(0), m = z.GetLength(1);
-        var meat = new double[m, m];
+        int n = z.Height, m = z.Width;
+        var meat = new Matrix(m, m);
         var groups = new Dictionary<int, double[]>();
 
         for (int i = 0; i < n; i++)
@@ -384,32 +380,21 @@ public static class DynamicPanel
             for (int a = 0; a < m; a++)
                 for (int b = 0; b < m; b++) meat[a, b] += sum[a] * sum[b];
 
-        double[,] middle = LinearAlgebra.Multiply(LinearAlgebra.Multiply(weightInverse, meat), weightInverse);
-        double[,] zt = LinearAlgebra.Transpose(z);
-        double[,] ztx = LinearAlgebra.Multiply(zt, x);
-        double[,] xtz = LinearAlgebra.Transpose(ztx);
+        Matrix middle = weightInverse * meat * weightInverse;
 
-        double[,] sandwich = LinearAlgebra.Multiply(
-            LinearAlgebra.Multiply(LinearAlgebra.Multiply(breadInverse, xtz), middle),
-            LinearAlgebra.Multiply(ztx, breadInverse));
-
-        return sandwich;
+        return breadInverse * ztx.Transpose() * middle * (ztx * breadInverse);
     }
 
     /// <summary>Тест Саргана на сверхидентифицирующие ограничения.</summary>
     private static (double Statistic, double PValue) Sargan(
-        double[,] z, double[] residuals, double[,] weightInverse, int restrictions)
+        Matrix z, Vector residuals, Matrix weightInverse, int restrictions)
     {
         if (restrictions <= 0) return (0, 1);
 
-        int n = z.GetLength(0), m = z.GetLength(1);
-        var moments = new double[m];
-
-        for (int a = 0; a < m; a++)
-            for (int i = 0; i < n; i++) moments[a] += z[i, a] * residuals[i];
+        int n = z.Height;
 
         double variance = residuals.Sum(e => e * e) / Math.Max(1, n);
-        double statistic = LinearAlgebra.QuadraticForm(moments, weightInverse) / Math.Max(variance, 1e-300);
+        double statistic = weightInverse.QuadraticForm(z.TransposeMultiply(residuals)) / Math.Max(variance, 1e-300);
 
         return (statistic, Distributions.ChiSquarePValue(statistic, restrictions));
     }
@@ -422,13 +407,13 @@ public static class DynamicPanel
     /// настоящее p-значение может быть ниже расчётного.
     /// </remarks>
     private static (double Statistic, double PValue) AutocorrelationTest(
-        double[] residuals, IReadOnlyList<int> equationUnit, IReadOnlyList<int> equationTime, int order)
+        Vector residuals, IReadOnlyList<int> equationUnit, IReadOnlyList<int> equationTime, int order)
     {
         double numerator = 0, denominator = 0;
 
-        for (int i = 0; i < residuals.Length; i++)
+        for (int i = 0; i < residuals.Count; i++)
         {
-            for (int j = 0; j < residuals.Length; j++)
+            for (int j = 0; j < residuals.Count; j++)
             {
                 if (equationUnit[i] != equationUnit[j]) continue;
                 if (equationTime[i] - equationTime[j] != order) continue;

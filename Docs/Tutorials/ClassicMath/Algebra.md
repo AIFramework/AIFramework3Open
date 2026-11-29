@@ -1,7 +1,7 @@
 # Линейная алгебра
 
 **Пространство имён:** `AI.ClassicMath`  
-**Классы:** `Gauss`, `Kramer`, `QR`, `EigenValuesVectors`
+**Классы:** `Gauss`, `Kramer` (переходники к `LuDecomposition`), `QR`, `EigenValuesVectors`
 
 ---
 
@@ -36,11 +36,15 @@ $$x_k = \frac{b_k - \displaystyle\sum_{j=k+1}^{n-1} a_{kj}\,x_j}{a_{kk}}, \quad 
 |-------|----------|
 | `Gauss.SolvingEquations(A, b)` | Возвращает вектор \(x\) решения СЛАУ. |
 
+`Gauss` — прежнее имя с пометкой `[Obsolete]`: исключение Гаусса реализовано один раз, в
+`AI.HighLevelFunctions.LuDecomposition` (см. [LU-разложение](../Geometry/lu.md)). Вызывайте канон:
+`LuDecomposition.Solve(A, b)`. Входные `A` и `b` он не меняет; вырожденная матрица — исключение с номером столбца.
+
 ### Примеры
 
 ```csharp
-using AI.ClassicMath;
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 
 var A = new Matrix(new double[,]
 {
@@ -50,7 +54,7 @@ var A = new Matrix(new double[,]
 });
 var b = new Vector(new[] { 8.0, -11.0, -3.0 });
 
-Vector x = Gauss.SolvingEquations(A, b);
+Vector x = LuDecomposition.Solve(A, b);
 // Ожидаемый результат: x ≈ [2, 3, -1]
 Console.WriteLine(x);
 ```
@@ -75,13 +79,16 @@ $$x_k = \frac{\det A_k}{\det A}, \quad k = 0, \ldots, n-1$$
 |-------|----------|
 | `Kramer.SolvingEquations(A, b)` | Возвращает вектор \(x\) решения СЛАУ. |
 
+`Kramer` — прежнее имя с пометкой `[Obsolete]`: правило Крамера требует \(n + 1\) определителей и теряет
+точность, поэтому переходник решает систему каноном `LuDecomposition.Solve(A, b)` — одним разложением.
+
 ### Примеры
 
 ```csharp
 var A = new Matrix(new double[,] { { 3, 1 }, { 1, 2 } });
 var b = new Vector(new[] { 9.0, 8.0 });
 
-Vector x = Kramer.SolvingEquations(A, b);
+Vector x = LuDecomposition.Solve(A, b);
 // Ожидаемый результат: x ≈ [2, 3]
 ```
 

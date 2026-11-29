@@ -275,8 +275,8 @@ public static class DifferenceInDifferences
         // считался нулевым, и на отклике около ста эффект 3 оценивался как 16.
         int n = observations.Count;
         int k = 1 + units.Count + (periods.Count - 1);
-        var design = new double[n, k];
-        var response = new double[n];
+        var design = new Matrix(n, k);
+        var response = new Vector(n);
 
         for (int i = 0; i < n; i++)
         {
@@ -297,7 +297,7 @@ public static class DifferenceInDifferences
         {
             RegressionResult fit = LinearRegression.FitDesign(
                 design, response, names,
-                new RegressionOptions { AddIntercept = false, Ridge = 1e-8 }, "TWFE");
+                new RegressionOptions { AddIntercept = false }, "TWFE");
 
             return fit.Coefficients[0].Estimate;
         }

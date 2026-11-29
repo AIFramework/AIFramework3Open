@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
-using AI.Econometrics.Numerics;
+using AI.HighLevelFunctions;
 
 namespace AI.Economics.Portfolio;
 
@@ -181,29 +181,29 @@ public static class BlackLitterman
         for (int i = 0; i < n; i++)
             names.Add(assets is not null && i < assets.Count ? assets[i] : $"актив {i + 1}");
 
-        var sigma = new double[n, n];
-        for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) sigma[i, j] = covariance[i, j];
+        Matrix sigma = covariance;
+        Vector weights = marketWeights;
 
-        double[] weights = [.. marketWeights];
+        if (!CholeskyDecomposition.TryDecompose(sigma, out Matrix sigmaFactor))
+            throw new ArgumentException("Ковариационная матрица не является положительно определённой.", nameof(covariance));
 
         // Равновесные доходности: обратная оптимизация из рыночных весов
-        double[] implied = LinearAlgebra.Multiply(sigma, weights);
+        Vector implied = sigma.MulMatrOnVectColumn(weights);
         for (int i = 0; i < n; i++) implied[i] *= riskAversion;
 
-        double[] posterior;
+        Vector posterior;
         IReadOnlyList<InvestorView> list = views ?? [];
 
         if (list.Count == 0)
         {
-            posterior = (double[])implied.Clone();
+            posterior = new Vector(implied);
         }
         else
         {
             int k = list.Count;
-            var p = new double[k, n];
-            var q = new double[k];
-            var omega = new double[k, k];
+            var p = new Matrix(k, n);
+            var q = new Vector(k);
+            var omegaInverse = new Vector(k);
 
             for (int v = 0; v < k; v++)
             {
@@ -211,50 +211,39 @@ public static class BlackLitterman
                 q[v] = list[v].ExpectedReturn;
 
                 // Неопределённость взгляда обратна заявленной уверенности
-                var row = new double[n];
+                var row = new Vector(n);
                 for (int i = 0; i < n; i++) row[i] = p[v, i];
 
-                double viewVariance = tau * LinearAlgebra.QuadraticForm(row, sigma);
+                double viewVariance = tau * sigma.QuadraticForm(row);
                 double confidence = Math.Clamp(list[v].Confidence, 0.01, 0.99);
+                double omega = viewVariance * (1 - confidence) / confidence;
 
-                omega[v, v] = Math.Max(viewVariance * (1 - confidence) / confidence, 1e-12);
+                if (!(omega > 0) || double.IsPositiveInfinity(omega))
+                    throw new ArgumentException(
+                        $"Матрица неопределённости взглядов вырождена: дисперсия взгляда «{list[v].Description}» " +
+                        $"равна {omega:G3} — его коэффициенты нулевые или ковариация вдоль него вырождена.", nameof(views));
+
+                omegaInverse[v] = 1 / omega;
             }
 
-            var priorPrecision = new double[n, n];
-            for (int i = 0; i < n; i++)
-                for (int j = 0; j < n; j++) priorPrecision[i, j] = sigma[i, j] * tau;
+            // Матрица Omega диагональна: P' Omega^-1 P и P' Omega^-1 Q — взвешенные произведения
+            Matrix priorInverse = CholeskyDecomposition.InverseFromFactor(sigmaFactor) / tau;
+            Matrix precision = priorInverse + p.Gram(omegaInverse);
 
-            double[,] priorInverse = EconMath.Inverse(priorPrecision)
-                ?? throw new ArgumentException("Ковариационная матрица вырождена.", nameof(covariance));
+            if (!CholeskyDecomposition.TryDecompose(precision, out Matrix precisionFactor))
+                throw new ArgumentException("Апостериорная матрица точности не является положительно определённой.", nameof(views));
 
-            double[,] omegaInverse = EconMath.Inverse(omega)
-                ?? throw new ArgumentException("Матрица неопределённости взглядов вырождена.", nameof(views));
+            Vector priorTerm = CholeskyDecomposition.SolveFactored(sigmaFactor, implied);
+            Vector viewTerm = p.TransposeMultiply(q, omegaInverse);
 
-            double[,] pt = LinearAlgebra.Transpose(p);
-            double[,] middle = LinearAlgebra.Multiply(LinearAlgebra.Multiply(pt, omegaInverse), p);
+            var combined = new Vector(n);
+            for (int i = 0; i < n; i++) combined[i] = (priorTerm[i] / tau) + viewTerm[i];
 
-            var precision = new double[n, n];
-            for (int i = 0; i < n; i++)
-                for (int j = 0; j < n; j++) precision[i, j] = priorInverse[i, j] + middle[i, j];
-
-            double[,] posteriorCovariance = EconMath.Inverse(precision)
-                ?? throw new ArgumentException("Апостериорная матрица вырождена.", nameof(views));
-
-            double[] priorTerm = LinearAlgebra.Multiply(priorInverse, implied);
-            double[] viewTerm = LinearAlgebra.Multiply(
-                LinearAlgebra.Multiply(pt, omegaInverse), q);
-
-            var combined = new double[n];
-            for (int i = 0; i < n; i++) combined[i] = priorTerm[i] + viewTerm[i];
-
-            posterior = LinearAlgebra.Multiply(posteriorCovariance, combined);
+            posterior = CholeskyDecomposition.SolveFactored(precisionFactor, combined);
         }
 
         // Оптимальные веса при апостериорных доходностях
-        double[,] sigmaInverse = EconMath.Inverse(sigma)
-            ?? throw new ArgumentException("Ковариационная матрица вырождена.", nameof(covariance));
-
-        double[] optimal = LinearAlgebra.Multiply(sigmaInverse, posterior);
+        Vector optimal = CholeskyDecomposition.SolveFactored(sigmaFactor, posterior);
         for (int i = 0; i < n; i++) optimal[i] /= riskAversion;
 
         double sum = optimal.Sum();
@@ -266,10 +255,10 @@ public static class BlackLitterman
         return new BlackLittermanResult
         {
             Assets = names,
-            ImpliedReturns = ToVector(implied),
-            PosteriorReturns = ToVector(posterior),
+            ImpliedReturns = implied,
+            PosteriorReturns = posterior,
             MarketWeights = marketWeights,
-            OptimalWeights = ToVector(optimal),
+            OptimalWeights = optimal,
             ActiveWeights = active,
             Views = list,
             RiskAversion = riskAversion,
@@ -326,13 +315,5 @@ public static class BlackLitterman
         return new InvestorView(
             string.IsNullOrEmpty(description) ? $"доходность актива {asset + 1}" : description,
             weights, expectedReturn, confidence);
-    }
-
-    /// <summary>Преобразует массив в вектор фреймворка.</summary>
-    private static Vector ToVector(double[] values)
-    {
-        var vector = new Vector(values.Length);
-        for (int i = 0; i < values.Length; i++) vector[i] = values[i];
-        return vector;
     }
 }

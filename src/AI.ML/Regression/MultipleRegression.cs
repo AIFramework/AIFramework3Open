@@ -120,7 +120,7 @@ public class MultipleRegression : IRegression
     // Генерация параметров системы
     private void GenParam()
     {
-        _param = Gauss.SolvingEquations(A, B);
+        _param = LuDecomposition.Solve(A, B);
     }
 
     /// <summary>

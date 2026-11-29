@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using System;
 using AI.ClassicMath.MatrixUtils;
 using AI.ControlSystems.Internal;
@@ -84,7 +85,7 @@ public static class LyapunovEquation
 
         try
         {
-            solution = LU.Solve(system, rhs);
+            solution = LuDecomposition.Solve(system, rhs);
         }
         catch (InvalidOperationException)
         {

@@ -1,6 +1,7 @@
 using System;
 using AI.DataStructs.Algebraic;
 using AI.Econometrics.Numerics;
+using AI.HighLevelFunctions;
 
 using AI.Insights;
 
@@ -28,6 +29,8 @@ namespace AI.Economics.Market;
 /// </remarks>
 public sealed partial class BassDiffusion
 {
+    private bool _defaultStart;
+
     /// <summary>Потенциал рынка <c>m</c> — предельное число принявших.</summary>
     public double MarketPotential { get; private set; }
 
@@ -59,6 +62,7 @@ public sealed partial class BassDiffusion
         MarketPotential = marketPotential;
         Innovation = innovation;
         Imitation = imitation;
+        _defaultStart = false;
     }
 
     /// <summary>
@@ -87,7 +91,7 @@ public sealed partial class BassDiffusion
         var cumulative = new double[n];
         for (int i = 0; i < n; i++) cumulative[i] = cumulativeAdopters[i];
 
-        (double m, double p, double q) = RegressionGuess(cumulative);
+        (double m, double p, double q, _defaultStart) = RegressionGuess(cumulative);
 
         double[] best = NelderMead.MinimizePositive(
             v => SumSquaredError(cumulative, v[0], v[1], v[2]),
@@ -159,31 +163,31 @@ public sealed partial class BassDiffusion
     /// <summary>
     /// Регрессия Басса: <c>n_t = a + b N_(t-1) + c N_(t-1)^2</c>, откуда
     /// <c>m</c> — положительный корень квадратного уравнения,
-    /// <c>p = a / m</c>, <c>q = -c m</c>.
+    /// <c>p = a / m</c>, <c>q = -c m</c>. Если нормальная система регрессии вырождена
+    /// (например, ряд постоянен), начальное приближение берётся по умолчанию и это отмечается
+    /// флагом <c>Default</c>.
     /// </summary>
-    private static (double M, double P, double Q) RegressionGuess(double[] cumulative)
+    private static (double M, double P, double Q, bool Default) RegressionGuess(double[] cumulative)
     {
         int n = cumulative.Length - 1;
-        var design = new double[3, 3];
-        var rhs = new double[3];
+        var regressors = new Matrix(n, 3);
+        var increments = new Vector(n);
 
         for (int i = 1; i <= n; i++)
         {
             double prev = cumulative[i - 1];
-            double increment = cumulative[i] - prev;
-            double[] row = [1.0, prev, prev * prev];
-
-            for (int j = 0; j < 3; j++)
-            {
-                rhs[j] += row[j] * increment;
-                for (int k = 0; k < 3; k++) design[j, k] += row[j] * row[k];
-            }
+            regressors[i - 1, 0] = 1.0;
+            regressors[i - 1, 1] = prev;
+            regressors[i - 1, 2] = prev * prev;
+            increments[i - 1] = cumulative[i] - prev;
         }
 
-        double[]? beta = EconMath.SolveLinear(design, rhs);
         double last = cumulative[^1];
 
-        if (beta is null) return (last * 3, 0.02, 0.4);
+        if (!CholeskyDecomposition.TryDecompose(regressors.Gram(), out Matrix factor))
+            return (last * 3, 0.02, 0.4, true);
+
+        Vector beta = CholeskyDecomposition.SolveFactored(factor, regressors.TransposeMultiply(increments));
 
         double a = beta[0], b = beta[1], c = beta[2];
         double m = last * 3;
@@ -201,6 +205,6 @@ public sealed partial class BassDiffusion
         double p = m > 0 ? Math.Max(a / m, 1e-4) : 0.02;
         double q = Math.Max(-c * m, 1e-3);
 
-        return (m, p, q);
+        return (m, p, q, false);
     }
 }

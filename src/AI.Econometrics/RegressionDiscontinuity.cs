@@ -243,8 +243,8 @@ public static class RegressionDiscontinuity
         if (leftCount < 3 || rightCount < 3) return (0, 0, 0, 0, leftCount, rightCount);
 
         int n = inside.Count;
-        var design = new double[n, 4];
-        var response = new double[n];
+        var design = new Matrix(n, 4);
+        var response = new Vector(n);
         var weights = new double[n];
 
         for (int i = 0; i < n; i++)

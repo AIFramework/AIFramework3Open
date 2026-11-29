@@ -15,12 +15,12 @@ public sealed class ClassicMathModule : ILibraryModule
     [
         new("algebra", "Линейная алгебра: СЛАУ", "Метод Гаусса и Крамера",
         [
-            new("gauss", "Гаусс: x", "Gauss.SolvingEquations", "Gauss", "Algebra.md",
+            new("gauss", "Гаусс: x", "LuDecomposition.Solve", "LuDecomposition", "Algebra.md",
                 [
                     new("_matrix","Матрица A",0,0,0,0,Hint:"Строки через ';', элементы через пробел",TextDefault:"2 1 -1;-3 -1 2;-2 1 2"),
                     new("_vector","Вектор b",0,0,0,0,Hint:"Правая часть СЛАУ, числа через пробел",TextDefault:"8 -11 -3"),
                 ]),
-            new("kramer", "Крамер: x", "Kramer.SolvingEquations", "Kramer", "Algebra.md",
+            new("kramer", "Крамер: x", "LuDecomposition.Solve", "LuDecomposition", "Algebra.md",
                 [
                     new("_matrix","Матрица A",0,0,0,0,Hint:"Строки через ';', элементы через пробел",TextDefault:"2 1;5 3"),
                     new("_vector","Вектор b",0,0,0,0,Hint:"Правая часть СЛАУ, числа через пробел",TextDefault:"4 7"),

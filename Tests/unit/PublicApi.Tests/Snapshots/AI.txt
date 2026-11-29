@@ -120,6 +120,7 @@ namespace AI.DataStructs.Algebraic
         public double GetMinor(int h, int w) { }
         public AI.DataStructs.Algebraic.Vector GetVector(int index, int dimension) { }
         public AI.DataStructs.Algebraic.Matrix GradientMatrixConvDelts(AI.DataStructs.Algebraic.Matrix core, AI.DataStructs.Algebraic.Matrix delts) { }
+        public AI.DataStructs.Algebraic.Matrix Gram(AI.DataStructs.Algebraic.Vector weights = null) { }
         public AI.DataStructs.Algebraic.Vector LikeVector() { }
         public double Max() { }
         public AI.DataStructs.Algebraic.Matrix MaxPool(int poolH, int poolW, out int[] indexPool) { }
@@ -129,6 +130,7 @@ namespace AI.DataStructs.Algebraic
         public AI.DataStructs.Algebraic.Vector MulMatrOnVectColumn(AI.DataStructs.Algebraic.Vector vectCol) { }
         public AI.DataStructs.Algebraic.Matrix NanToMean() { }
         public AI.DataStructs.Algebraic.Matrix NanToValue(double value = 0) { }
+        public double QuadraticForm(AI.DataStructs.Algebraic.Vector x) { }
         public AI.DataStructs.Algebraic.Matrix Region(int x, int y, int dx, int dy) { }
         public AI.DataStructs.Algebraic.Matrix Round(int n) { }
         public void Save(System.IO.Stream stream) { }
@@ -144,6 +146,7 @@ namespace AI.DataStructs.Algebraic
         public double Trace() { }
         public AI.DataStructs.Algebraic.Matrix Transform(System.Func<double, double> transformFunc) { }
         public AI.DataStructs.Algebraic.Matrix Transpose() { }
+        public AI.DataStructs.Algebraic.Vector TransposeMultiply(AI.DataStructs.Algebraic.Vector y, AI.DataStructs.Algebraic.Vector weights = null) { }
         public static AI.DataStructs.Algebraic.Matrix AlternativMatrix(System.Func<double, double>[] functions, AI.DataStructs.Algebraic.Vector values) { }
         public static AI.DataStructs.Algebraic.Matrix DispersionMatrix(AI.DataStructs.Algebraic.Matrix[] matrices) { }
         public static AI.DataStructs.Algebraic.Matrix FromBytes(byte[] data) { }
@@ -174,6 +177,7 @@ namespace AI.DataStructs.Algebraic
         public static AI.DataStructs.Algebraic.Matrix Sum2Vec(AI.DataStructs.Algebraic.Vector A, AI.DataStructs.Algebraic.Vector B) { }
         public static bool TryParse(string str, out AI.DataStructs.Algebraic.Matrix result) { }
         public static bool TryParse(string str, out AI.DataStructs.Algebraic.Matrix result, System.Globalization.NumberFormatInfo provider) { }
+        public static AI.DataStructs.Algebraic.Matrix op_Implicit(double[] data) { }
         public static bool operator !=(AI.DataStructs.Algebraic.Matrix left, AI.DataStructs.Algebraic.Matrix right) { }
         public static AI.DataStructs.Algebraic.Matrix operator *(AI.DataStructs.Algebraic.Matrix A, AI.DataStructs.Algebraic.Matrix B) { }
         public static AI.DataStructs.Algebraic.Matrix operator *(AI.DataStructs.Algebraic.Matrix A, AI.DataStructs.Algebraic.Vector B) { }
@@ -1103,6 +1107,28 @@ namespace AI.HighLevelFunctions
         public static AI.DataStructs.Algebraic.Vector Walsh(AI.DataStructs.Algebraic.Vector x, int num) { }
         public static double Walsh(double x, int num) { }
         public static AI.DataStructs.Algebraic.Vector ctg(AI.DataStructs.Algebraic.Vector Inp) { }
+    }
+    public static class LuDecomposition
+    {
+        public static AI.HighLevelFunctions.LuFactors Decompose(AI.DataStructs.Algebraic.Matrix matrix) { }
+        public static double Determinant(AI.DataStructs.Algebraic.Matrix matrix) { }
+        public static AI.DataStructs.Algebraic.Matrix Inverse(AI.DataStructs.Algebraic.Matrix matrix) { }
+        public static AI.DataStructs.Algebraic.Matrix Solve(AI.DataStructs.Algebraic.Matrix matrix, AI.DataStructs.Algebraic.Matrix rightHandSides) { }
+        public static AI.DataStructs.Algebraic.Vector Solve(AI.DataStructs.Algebraic.Matrix matrix, AI.DataStructs.Algebraic.Vector rightHandSide) { }
+    }
+    public sealed class LuFactors
+    {
+        public double Determinant { get; }
+        public bool IsSingular { get; }
+        public AI.DataStructs.Algebraic.Matrix Lower { get; }
+        public int Order { get; }
+        public int[] Permutation { get; }
+        public int Sign { get; }
+        public int SingularColumn { get; }
+        public AI.DataStructs.Algebraic.Matrix Upper { get; }
+        public AI.DataStructs.Algebraic.Matrix Inverse() { }
+        public AI.DataStructs.Algebraic.Matrix Solve(AI.DataStructs.Algebraic.Matrix rightHandSides) { }
+        public AI.DataStructs.Algebraic.Vector Solve(AI.DataStructs.Algebraic.Vector rightHandSide) { }
     }
     public static class NumericalDifferentiation
     {

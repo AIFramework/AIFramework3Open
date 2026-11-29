@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 using AI.Insights;
 using AI.Econometrics.Numerics;
 
@@ -47,8 +48,11 @@ public sealed record RegressionOptions
     /// <summary>Веса наблюдений для взвешенного МНК; при <c>null</c> все веса равны единице.</summary>
     public IReadOnlyList<double>? Weights { get; init; }
 
-    /// <summary>Коэффициент гребневой регуляризации при обращении матрицы.</summary>
-    public double Ridge { get; init; } = 1e-10;
+    /// <summary>
+    /// Коэффициент гребневой регуляризации: добавляется к диагонали XᵀWX у всех столбцов, кроме свободного члена.
+    /// По умолчанию 0 — обычный МНК; вырожденная матрица регрессоров тогда — отказ, а не тихий сдвиг.
+    /// </summary>
+    public double Ridge { get; init; }
 
     /// <summary>Добавлять ли свободный член автоматически.</summary>
     public bool AddIntercept { get; init; } = true;
@@ -273,15 +277,13 @@ public static class LinearRegression
         if (n <= k)
             throw new ArgumentException("Наблюдений должно быть больше числа параметров.", nameof(x));
 
-        var design = new double[n, k];
-        var response = new double[n];
+        var design = new Matrix(n, k);
+        int offset = options.AddIntercept ? 1 : 0;
 
         for (int i = 0; i < n; i++)
         {
-            int offset = 0;
-            if (options.AddIntercept) { design[i, 0] = 1; offset = 1; }
-            for (int j = 0; j < regressors; j++) design[i, j + offset] = x[i, j];
-            response[i] = y[i];
+            if (options.AddIntercept) design.Data[i * k] = 1;
+            for (int j = 0; j < regressors; j++) design.Data[(i * k) + j + offset] = x[i, j];
         }
 
         var labels = new List<string>(k);
@@ -289,7 +291,7 @@ public static class LinearRegression
         for (int j = 0; j < regressors; j++)
             labels.Add(names is not null && j < names.Count ? names[j] : $"x{j + 1}");
 
-        return FitDesign(design, response, labels, options, "МНК");
+        return FitDesign(design, y, labels, options, "МНК");
     }
 
     /// <summary>Оценивает регрессию по уже собранной матрице плана.</summary>
@@ -300,45 +302,46 @@ public static class LinearRegression
     /// <param name="model">Название модели для отчёта.</param>
     /// <returns>Результат оценивания.</returns>
     internal static RegressionResult FitDesign(
-        double[,] design, double[] response, IReadOnlyList<string> names,
+        Matrix design, Vector response, IReadOnlyList<string> names,
         RegressionOptions options, string model)
     {
-        int n = design.GetLength(0), k = design.GetLength(1);
+        int n = design.Height, k = design.Width;
 
-        var weights = new double[n];
+        var weights = new Vector(n);
         for (int i = 0; i < n; i++)
             weights[i] = options.Weights is not null && i < options.Weights.Count
                 ? Math.Max(options.Weights[i], 0)
                 : 1;
 
-        double[,] gram = LinearAlgebra.WeightedGram(design, weights);
-        for (int j = 0; j < k; j++) gram[j, j] += options.Ridge;
+        bool hasIntercept = names.Count > 0 && names[0] == "const";
 
-        double[,] gramInverse = EconMath.Inverse(gram)
-            ?? throw new ArgumentException(
+        // XᵀWX симметрична: решение через Холецкого, а не обращение. Гребень — только по явной настройке
+        // и без свободного члена (штраф на константу сдвигал бы оценки при сдвиге отклика)
+        Matrix gram = design.Gram(weights);
+        if (options.Ridge > 0)
+            for (int j = hasIntercept ? 1 : 0; j < k; j++) gram[j, j] += options.Ridge;
+
+        if (!CholeskyDecomposition.TryDecompose(gram, out Matrix factor))
+            throw new ArgumentException(
                 "Матрица регрессоров вырождена: проверьте коллинеарность.", nameof(design));
 
-        double[] cross = LinearAlgebra.WeightedCross(design, weights, response);
-        double[] beta = LinearAlgebra.Multiply(gramInverse, cross);
+        Vector beta = CholeskyDecomposition.SolveFactored(factor, design.TransposeMultiply(response, weights));
+        Matrix gramInverse = CholeskyDecomposition.InverseFromFactor(factor);
 
-        var fitted = new double[n];
-        var residuals = new double[n];
+        Vector fitted = design.MulMatrOnVectColumn(beta);
+        var residuals = new Vector(n);
         double rss = 0, tss = 0;
         double mean = response.Average();
 
         for (int i = 0; i < n; i++)
         {
-            double prediction = 0;
-            for (int j = 0; j < k; j++) prediction += design[i, j] * beta[j];
-
-            fitted[i] = prediction;
-            residuals[i] = response[i] - prediction;
+            residuals[i] = response[i] - fitted[i];
             rss += weights[i] * residuals[i] * residuals[i];
             tss += weights[i] * (response[i] - mean) * (response[i] - mean);
         }
 
         double sigmaSquared = rss / Math.Max(1, n - k);
-        double[,] covariance = Sandwich(design, residuals, weights, gramInverse, sigmaSquared, options);
+        Matrix covariance = Sandwich(design, residuals, weights, gramInverse, sigmaSquared, options);
 
         var coefficients = new List<Coefficient>(k);
         int df = Math.Max(1, n - k);
@@ -358,7 +361,6 @@ public static class LinearRegression
         double rSquared = tss > 0 ? 1 - (rss / tss) : 0;
         double adjusted = n > k ? 1 - ((1 - rSquared) * (n - 1) / (n - k)) : 0;
 
-        bool hasIntercept = names.Count > 0 && names[0] == "const";
         int restrictions = Math.Max(1, k - (hasIntercept ? 1 : 0));
         double fStatistic = rSquared < 1 && restrictions > 0
             ? rSquared / restrictions / ((1 - rSquared) / df)
@@ -366,16 +368,12 @@ public static class LinearRegression
 
         double logLikelihood = -0.5 * n * (Math.Log(2 * Math.PI) + Math.Log(Math.Max(rss / n, 1e-300)) + 1);
 
-        var covarianceMatrix = new Matrix(k, k);
-        for (int a = 0; a < k; a++)
-            for (int b = 0; b < k; b++) covarianceMatrix[a, b] = covariance[a, b];
-
         return new RegressionResult
         {
             Model = model,
             Coefficients = coefficients,
-            Residuals = ToVector(residuals),
-            Fitted = ToVector(fitted),
+            Residuals = residuals,
+            Fitted = fitted,
             RSquared = rSquared,
             AdjustedRSquared = adjusted,
             FStatistic = double.IsNaN(fStatistic) ? 0 : fStatistic,
@@ -387,27 +385,21 @@ public static class LinearRegression
             Observations = n,
             Parameters = k,
             Variance = options.Variance,
-            CovarianceMatrix = covarianceMatrix,
+            CovarianceMatrix = covariance,
         };
     }
 
     /// <summary>Сэндвич-оценка ковариационной матрицы коэффициентов.</summary>
-    private static double[,] Sandwich(
-        double[,] design, double[] residuals, double[] weights,
-        double[,] gramInverse, double sigmaSquared, RegressionOptions options)
+    private static Matrix Sandwich(
+        Matrix design, Vector residuals, Vector weights,
+        Matrix gramInverse, double sigmaSquared, RegressionOptions options)
     {
-        int n = design.GetLength(0), k = design.GetLength(1);
+        int n = design.Height, k = design.Width;
 
         if (options.Variance == RobustVariance.Classical)
-        {
-            var classical = new double[k, k];
-            for (int a = 0; a < k; a++)
-                for (int b = 0; b < k; b++) classical[a, b] = sigmaSquared * gramInverse[a, b];
+            return gramInverse * sigmaSquared;
 
-            return classical;
-        }
-
-        var meat = new double[k, k];
+        var meat = new Matrix(k, k);
 
         if (options.Variance == RobustVariance.Clustered)
         {
@@ -426,7 +418,9 @@ public static class LinearRegression
                     groups[group] = sum;
                 }
 
-                for (int j = 0; j < k; j++) sum[j] += weights[i] * design[i, j] * residuals[i];
+                double factor = weights[i] * residuals[i];
+                ReadOnlySpan<double> row = design.Data.AsSpan(i * k, k);
+                for (int j = 0; j < k; j++) sum[j] += factor * row[j];
             }
 
             foreach (double[] sum in groups.Values)
@@ -448,15 +442,12 @@ public static class LinearRegression
             {
                 for (int i = 0; i < n; i++)
                 {
-                    double h = 0;
-                    for (int a = 0; a < k; a++)
-                        for (int b = 0; b < k; b++) h += design[i, a] * gramInverse[a, b] * design[i, b];
-
-                    leverage[i] = Math.Min(h * weights[i], 0.9999);
+                    var row = new Vector(design.Data[(i * k)..((i + 1) * k)]);
+                    leverage[i] = Math.Min(gramInverse.QuadraticForm(row) * weights[i], 0.9999);
                 }
             }
 
-            var scaled = new double[n];
+            var scaled = new Vector(n);
             for (int i = 0; i < n; i++)
             {
                 double e2 = weights[i] * residuals[i] * residuals[i];
@@ -469,10 +460,8 @@ public static class LinearRegression
                 };
             }
 
-            for (int i = 0; i < n; i++)
-                for (int a = 0; a < k; a++)
-                    for (int b = 0; b < k; b++)
-                        meat[a, b] += scaled[i] * weights[i] * design[i, a] * design[i, b];
+            for (int i = 0; i < n; i++) scaled[i] *= weights[i];
+            meat = design.Gram(scaled);
 
             if (options.Variance == RobustVariance.Hc1)
             {
@@ -493,21 +482,22 @@ public static class LinearRegression
 
                     for (int t = l; t < n; t++)
                     {
-                        double product = residuals[t] * residuals[t - l] * weights[t] * weights[t - l];
+                        double product = bartlett * residuals[t] * residuals[t - l] * weights[t] * weights[t - l];
+                        ReadOnlySpan<double> current = design.Data.AsSpan(t * k, k);
+                        ReadOnlySpan<double> lagged = design.Data.AsSpan((t - l) * k, k);
 
                         for (int a = 0; a < k; a++)
+                        {
+                            Span<double> target = meat.Data.AsSpan(a * k, k);
                             for (int b = 0; b < k; b++)
-                            {
-                                meat[a, b] += bartlett * product *
-                                    ((design[t, a] * design[t - l, b]) + (design[t - l, a] * design[t, b]));
-                            }
+                                target[b] += product * ((current[a] * lagged[b]) + (lagged[a] * current[b]));
+                        }
                     }
                 }
             }
         }
 
-        double[,] left = LinearAlgebra.Multiply(gramInverse, meat);
-        return LinearAlgebra.Multiply(left, gramInverse);
+        return gramInverse * meat * gramInverse;
     }
 
     /// <summary>Критическое значение Стьюдента для 95-процентного интервала.</summary>
@@ -520,25 +510,5 @@ public static class LinearRegression
         var vector = new Vector(values.Length);
         for (int i = 0; i < values.Length; i++) vector[i] = values[i];
         return vector;
-    }
-
-    /// <summary>Преобразует матрицу фреймворка в массив.</summary>
-    internal static double[,] ToArray(Matrix matrix)
-    {
-        var array = new double[matrix.Height, matrix.Width];
-        for (int i = 0; i < matrix.Height; i++)
-            for (int j = 0; j < matrix.Width; j++) array[i, j] = matrix[i, j];
-
-        return array;
-    }
-
-    /// <summary>Преобразует массив в матрицу фреймворка.</summary>
-    internal static Matrix ToMatrix(double[,] array)
-    {
-        var matrix = new Matrix(array.GetLength(0), array.GetLength(1));
-        for (int i = 0; i < array.GetLength(0); i++)
-            for (int j = 0; j < array.GetLength(1); j++) matrix[i, j] = array[i, j];
-
-        return matrix;
     }
 }

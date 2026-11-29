@@ -50,23 +50,31 @@ $$\det(A) = (-1)^s \prod_{i=1}^{n} u_{ii}$$
 
 ## API
 
-Класс `LU` лежит в `AI.ClassicMath.MatrixUtils` и **статичен**: разложение не сохраняется между вызовами, поэтому `Solve` и `Determinant` принимают матрицу заново.
+LU-разложение во фреймворке одно — `LuDecomposition` в ядре (`AI.HighLevelFunctions`). Через него же считают
+`Matrix.Determinant`, `Matrix.GetInvertMatrix` и функции скрипта `mat.det`, `mat.inv`, `mat.solve`, `mat.lu`.
+Прежний класс `AI.ClassicMath.MatrixUtils.LU` оставлен переходником с пометкой `[Obsolete]`.
 
 | Член | Описание |
 |------|----------|
-| `LU.Decompose(Matrix A)` | `(Matrix L, Matrix U, int[] perm)` — вектор перестановки строк |
-| `LU.Solve(Matrix A, Vector b)` | Решение $Ax = b$ |
-| `LU.Determinant(Matrix A)` | Определитель |
+| `LuDecomposition.Decompose(Matrix A)` | `LuFactors`: множители `Lower`, `Upper`, перестановка `Permutation`, `Determinant`, `SingularColumn` |
+| `LuFactors.Solve(Vector b)` / `Solve(Matrix B)` | Решение $Ax = b$ (или нескольких правых частей) по готовому разложению за $O(n^2)$ |
+| `LuFactors.Inverse()` | Обратная матрица |
+| `LuDecomposition.Solve(A, b)`, `Determinant(A)`, `Inverse(A)` | То же одним вызовом |
 
-При решении нескольких систем с одной и той же матрицей `Solve` каждый раз раскладывает её заново — выигрыш от повторного использования разложения здесь не получить.
+Разложение доводится до конца и для вырожденной матрицы (как `scipy.linalg.lu_factor`): её определитель равен
+произведению ведущих элементов, обычно 0. Решение и обращение вырожденной матрицы — исключение
+`InvalidOperationException` с номером столбца, который линейно зависит от предыдущих. Порог вырожденности
+относительный: ведущий элемент не больше $n\,\varepsilon\,\|A\|_\infty$.
 
-Исходник: `src/AI.ClassicMath/MatrixUtils/LU.cs`.
+Для симметричной положительно определённой матрицы быстрее и честнее `CholeskyDecomposition`.
+
+Исходник: `src/AI/HighLevelFunctions/LuDecomposition.cs`.
 
 ## Код
 
 ```csharp
-using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 
 var A = new Matrix(3, 3);
 A[0, 0] = 2; A[0, 1] = 1; A[0, 2] = -1;
@@ -75,16 +83,16 @@ A[2, 0] = -2; A[2, 1] = 1; A[2, 2] = 2;
 
 var b = new Vector(new[] { 8.0, -11.0, -3.0 });
 
-var x = LU.Solve(A, b);
+// Разложение считается один раз, решения и определитель берутся из него
+LuFactors lu = LuDecomposition.Decompose(A);
+
+var x = lu.Solve(b);
 Console.WriteLine($"x = [{x[0]:F4}, {x[1]:F4}, {x[2]:F4}]");   // [2, 3, -1]
 
-Console.WriteLine($"det(A) = {LU.Determinant(A):F4}");
-
-// Разложение с частичным выбором ведущего элемента
-var (L, U, perm) = LU.Decompose(A);
-Console.WriteLine($"Перестановка строк: [{string.Join(", ", perm)}]");
+Console.WriteLine($"det(A) = {lu.Determinant:F4}");
+Console.WriteLine($"Перестановка строк: [{string.Join(", ", lu.Permutation)}]");
 
 // Проверка невязки
-var residual = (A * x).LikeVector() - b;
+var residual = A.MulMatrOnVectColumn(x) - b;
 Console.WriteLine($"‖Ax − b‖ = {residual.NormL2():E3}");
 ```

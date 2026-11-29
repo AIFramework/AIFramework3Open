@@ -1,13 +1,18 @@
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 using System;
-using System.Threading.Tasks;
 
 namespace AI.MathUtils.Algebra;
 
 /// <summary>
 /// Метод Крамера
 /// </summary>
+/// <remarks>
+/// Прежнее имя. Правило Крамера требует n + 1 определителей и теряет точность; систему решает канон
+/// <see cref="LuDecomposition"/> — одно разложение. Абсолютный порог |det| &lt; 1e-12 заменён относительным.
+/// </remarks>
 [Serializable]
+[Obsolete("Используйте AI.HighLevelFunctions.LuDecomposition.Solve — единственную реализацию решения СЛАУ общего вида.")]
 public class Kramer
 {
     /// <summary>
@@ -15,6 +20,7 @@ public class Kramer
     /// </summary>
     /// <param name="A">Матрица коэффициентов</param>
     /// <param name="B">Вектор свободных членов</param>
+    /// <exception cref="InvalidOperationException">Матрица вырождена (в сообщении — номер столбца)</exception>
     public Vector SolvingEquations(Matrix A, Vector B)
     {
         if (!A.IsSquared)
@@ -23,23 +29,6 @@ public class Kramer
         if (A.Height != B.Count)
             throw new InvalidOperationException("Число строк матрицы A должно совпадать с длиной вектора B");
 
-        double detA = A.Determinant;
-
-        const double EpsilonSingular = 1e-12;
-        if (Math.Abs(detA) < EpsilonSingular)
-            throw new InvalidOperationException(
-                $"Матрица вырожденная или плохо обусловленная (det = {detA}). Метод Крамера неприменим.");
-
-        Vector x = new Vector(B.Count);
-
-        _ = Parallel.For(0, B.Count, i =>
-        {
-            Matrix newA = A.Copy();
-            for (int r = 0; r < B.Count; r++)
-                newA[r, i] = B[r];
-            x[i] = newA.Determinant / detA;
-        });
-
-        return x;
+        return LuDecomposition.Solve(A, B);
     }
 }

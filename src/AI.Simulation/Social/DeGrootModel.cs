@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using AI.Algorithms.EWG;
 using AI.Algorithms.GraphStructure;
 using AI.ClassicMath.MatrixUtils;
@@ -267,7 +268,7 @@ public sealed class DeGrootModel
             system[n - 1, j] = 1;
 
         right[n - 1] = 1;
-        Vector power = LU.Solve(system, right);
+        Vector power = LuDecomposition.Solve(system, right);
 
         return [.. power.Select(p => Math.Max(p, 0))];
     }

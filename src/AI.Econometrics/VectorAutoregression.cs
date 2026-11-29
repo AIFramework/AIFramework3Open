@@ -185,7 +185,7 @@ public static class VectorAutoregression
         for (int j = 0; j < k; j++)
             labels.Add(names is not null && j < names.Count ? names[j] : $"y{j + 1}");
 
-        var design = new double[rows, regressors];
+        var design = new Matrix(rows, regressors);
         for (int i = 0; i < rows; i++)
         {
             design[i, 0] = 1;
@@ -203,8 +203,7 @@ public static class VectorAutoregression
 
         for (int equation = 0; equation < k; equation++)
         {
-            var response = new double[rows];
-            for (int i = 0; i < rows; i++) response[i] = data[i + order, equation];
+            Vector response = ColumnTail(data, equation, order);
 
             RegressionResult fit = LinearRegression.FitDesign(
                 design, response, regressorNames,
@@ -287,28 +286,21 @@ public static class VectorAutoregression
 
         int k = result.Variables.Count, p = result.Order;
         // Тот же множитель, что при оценке: о сдвиге, если он понадобился, сообщает result.CovarianceShift
-        double[,] chol = LinearRegression.ToArray(CholeskyDecomposition.DecomposeRegularized(result.ResidualCovariance).Lower);
+        Matrix chol = CholeskyDecomposition.DecomposeRegularized(result.ResidualCovariance).Lower;
+
+        // Матрицы коэффициентов при лагах A_1..A_p — один раз, а не на каждом шаге горизонта
+        var lagMatrices = new Matrix[p];
+        for (int lag = 1; lag <= p; lag++) lagMatrices[lag - 1] = LagMatrix(result, lag, k);
 
         // Матрицы psi рекуррентно: psi_0 = I, psi_h = sum_i A_i psi_{h-i}
-        var psi = new List<double[,]> { LinearAlgebra.Identity(k) };
+        var psi = new List<Matrix> { Matrix.Identity(k) };
 
         for (int h = 1; h < horizon; h++)
         {
-            var current = new double[k, k];
+            var current = new Matrix(k, k);
 
             for (int lag = 1; lag <= Math.Min(p, h); lag++)
-            {
-                double[,] a = LagMatrix(result, lag, k);
-                double[,] previous = psi[h - lag];
-
-                for (int i = 0; i < k; i++)
-                    for (int j = 0; j < k; j++)
-                    {
-                        double sum = 0;
-                        for (int m = 0; m < k; m++) sum += a[i, m] * previous[m, j];
-                        current[i, j] += sum;
-                    }
-            }
+                current += lagMatrices[lag - 1] * psi[h - lag];
 
             psi.Add(current);
         }
@@ -369,15 +361,23 @@ public static class VectorAutoregression
     }
 
     /// <summary>Матрица коэффициентов при заданном лаге.</summary>
-    private static double[,] LagMatrix(VarResult result, int lag, int k)
+    private static Matrix LagMatrix(VarResult result, int lag, int k)
     {
-        var matrix = new double[k, k];
+        var matrix = new Matrix(k, k);
 
         for (int i = 0; i < k; i++)
             for (int j = 0; j < k; j++)
                 matrix[i, j] = result.Coefficients[i, 1 + ((lag - 1) * k) + j];
 
         return matrix;
+    }
+
+    /// <summary>Столбец ряда без первых <paramref name="skip"/> наблюдений — отклик уравнения.</summary>
+    private static Vector ColumnTail(Matrix data, int column, int skip)
+    {
+        var tail = new Vector(data.Height - skip);
+        for (int i = 0; i < tail.Count; i++) tail[i] = data[i + skip, column];
+        return tail;
     }
 
     /// <summary>Тесты причинности по Гренджеру для всех упорядоченных пар.</summary>
@@ -390,24 +390,45 @@ public static class VectorAutoregression
 
         if (k < 2) return tests;
 
-        for (int target = 0; target < k; target++)
+        // Матрицы плана не зависят от целевой переменной: полная и по одной ограниченной
+        // на каждый исключаемый источник строятся один раз
+        int fullColumns = 1 + (k * order);
+        int restrictedColumns = fullColumns - order;
+        var full = new Matrix(rows, fullColumns);
+        var restricted = new Matrix[k];
+
+        for (int source = 0; source < k; source++) restricted[source] = new Matrix(rows, restrictedColumns);
+
+        for (int i = 0; i < rows; i++)
         {
-            var response = new double[rows];
-            for (int i = 0; i < rows; i++) response[i] = data[i + order, target];
+            full[i, 0] = 1;
+            for (int lag = 1; lag <= order; lag++)
+                for (int j = 0; j < k; j++)
+                    full[i, 1 + ((lag - 1) * k) + j] = data[i + order - lag, j];
 
-            int fullColumns = 1 + (k * order);
-            var full = new double[rows, fullColumns];
-
-            for (int i = 0; i < rows; i++)
+            for (int source = 0; source < k; source++)
             {
-                full[i, 0] = 1;
+                restricted[source][i, 0] = 1;
+                int column = 1;
+
                 for (int lag = 1; lag <= order; lag++)
                     for (int j = 0; j < k; j++)
-                        full[i, 1 + ((lag - 1) * k) + j] = data[i + order - lag, j];
+                    {
+                        if (j == source) continue;
+                        restricted[source][i, column++] = data[i + order - lag, j];
+                    }
             }
+        }
 
-            var fullNames = new List<string>();
-            for (int j = 0; j < fullColumns; j++) fullNames.Add($"c{j}");
+        var fullNames = new List<string>();
+        for (int j = 0; j < fullColumns; j++) fullNames.Add($"c{j}");
+
+        var restrictedNames = new List<string>();
+        for (int j = 0; j < restrictedColumns; j++) restrictedNames.Add($"c{j}");
+
+        for (int target = 0; target < k; target++)
+        {
+            Vector response = ColumnTail(data, target, order);
 
             RegressionResult unrestricted = LinearRegression.FitDesign(
                 full, response, fullNames, new RegressionOptions { AddIntercept = false }, "полная");
@@ -418,27 +439,8 @@ public static class VectorAutoregression
             {
                 if (source == target) continue;
 
-                int restrictedColumns = fullColumns - order;
-                var restricted = new double[rows, restrictedColumns];
-
-                for (int i = 0; i < rows; i++)
-                {
-                    restricted[i, 0] = 1;
-                    int column = 1;
-
-                    for (int lag = 1; lag <= order; lag++)
-                        for (int j = 0; j < k; j++)
-                        {
-                            if (j == source) continue;
-                            restricted[i, column++] = data[i + order - lag, j];
-                        }
-                }
-
-                var restrictedNames = new List<string>();
-                for (int j = 0; j < restrictedColumns; j++) restrictedNames.Add($"c{j}");
-
                 RegressionResult limited = LinearRegression.FitDesign(
-                    restricted, response, restrictedNames,
+                    restricted[source], response, restrictedNames,
                     new RegressionOptions { AddIntercept = false }, "ограниченная");
 
                 double rssRestricted = Diagnostics.Rss(limited.Residuals);

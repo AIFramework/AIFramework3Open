@@ -251,14 +251,7 @@ public static class MigrationMatrix
         ArgumentNullException.ThrowIfNull(result);
         ArgumentOutOfRangeException.ThrowIfLessThan(periods, 1);
 
-        int k = result.Ratings.Count;
-        var power = new Matrix(k, k);
-        for (int i = 0; i < k; i++) power[i, i] = 1;
-
-        for (int step = 0; step < periods; step++)
-            power = Multiply(power, result.Transitions);
-
-        return power;
+        return Matrix.Pow(result.Transitions, periods);
     }
 
     /// <summary>Кумулятивные вероятности дефолта по горизонтам.</summary>
@@ -282,7 +275,7 @@ public static class MigrationMatrix
 
         for (int t = 0; t < horizon; t++)
         {
-            power = Multiply(power, absorbing);
+            power *= absorbing;
             for (int i = 0; i < k; i++) curves[i][t] = power[i, result.DefaultIndex];
         }
 
@@ -340,22 +333,5 @@ public static class MigrationMatrix
         matrix[result.DefaultIndex, result.DefaultIndex] = 1;
 
         return matrix;
-    }
-
-    /// <summary>Произведение двух квадратных матриц.</summary>
-    private static Matrix Multiply(Matrix left, Matrix right)
-    {
-        int k = left.Height;
-        var product = new Matrix(k, k);
-
-        for (int i = 0; i < k; i++)
-            for (int j = 0; j < k; j++)
-            {
-                double sum = 0;
-                for (int m = 0; m < k; m++) sum += left[i, m] * right[m, j];
-                product[i, j] = sum;
-            }
-
-        return product;
     }
 }

@@ -1,5 +1,6 @@
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 using AI.Script.Binding;
 using AI.Script.Runtime;
 using AI.Script.Semantics;
@@ -144,14 +145,14 @@ public static class MatModule
     public static double Determinant([ScriptParam("квадратная матрица")] Matrix m)
     {
         RequireSquare(m, "mat.det");
-        return LU.Determinant(m);
+        return LuDecomposition.Determinant(m);
     }
 
     [ScriptFn("inv", "Обратная матрица", Example = "mat.inv(m)")]
     public static Matrix Invert([ScriptParam("квадратная невырожденная матрица")] Matrix m)
     {
         RequireSquare(m, "mat.inv");
-        return m.GetInvertMatrix();
+        return LuDecomposition.Inverse(m);
     }
 
     [ScriptFn("pinv", "Псевдообратная матрица (Мура — Пенроуза)", Example = "mat.pinv(m)")]
@@ -174,14 +175,16 @@ public static class MatModule
                 $"mat.solve: матрица {a.Height}×{a.Width} и правая часть длиной {b.Count}");
         }
 
-        return LU.Solve(a, b);
+        return LuDecomposition.Solve(a, b);
     }
 
     [ScriptFn("lu", "LU-разложение с перестановками", Example = "mat.lu(m).l")]
     public static ScriptRecord Lu([ScriptParam("квадратная матрица")] Matrix m)
     {
         RequireSquare(m, "mat.lu");
-        (Matrix l, Matrix u, int[] perm) = LU.Decompose(m);
+        LuFactors factors = LuDecomposition.Decompose(m);
+        Matrix l = factors.Lower, u = factors.Upper;
+        int[] perm = factors.Permutation;
 
         var order = new Vector(perm.Length);
         for (int i = 0; i < perm.Length; i++) order[i] = perm[i];

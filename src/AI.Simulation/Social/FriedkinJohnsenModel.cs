@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
 
@@ -100,7 +101,7 @@ public sealed class FriedkinJohnsenModel
 
         try
         {
-            return [.. LU.Solve(system, right)];
+            return [.. LuDecomposition.Solve(system, right)];
         }
         catch (InvalidOperationException error)
         {

@@ -1,5 +1,6 @@
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 using AI.Geometry.Primitives;
 using AI.Solvers.Chem.Structures;
 
@@ -89,14 +90,15 @@ public static class StructureAlignment
 
         var (u, _, v) = Svd.Decompose(covariance);
 
-        // Знак определителя V·Uᵀ отличает поворот от отражения
-        double sign = Determinant(Multiply(v, Transpose(u))) < 0 ? -1 : 1;
+        // Сингулярные числа идут по убыванию, поэтому поправка на отражение ложится на направление наименьшего
+        // числа (последний столбец), как в алгоритме Кабша. Знак определителя V·Uᵀ отличает поворот от отражения
+        double sign = LuDecomposition.Determinant(v * u.Transpose()) < 0 ? -1 : 1;
         var correction = new Matrix(3, 3);
         correction[0, 0] = 1;
         correction[1, 1] = 1;
         correction[2, 2] = sign;
 
-        Matrix rotation = Multiply(Multiply(v, correction), Transpose(u));
+        Matrix rotation = v * correction * u.Transpose();
 
         var aligned = new MolecularStructure { Cell = mobile.Cell, Name = mobile.Name };
 
@@ -201,42 +203,4 @@ public static class StructureAlignment
             (rotation[0, 0] * point.X) + (rotation[0, 1] * point.Y) + (rotation[0, 2] * point.Z),
             (rotation[1, 0] * point.X) + (rotation[1, 1] * point.Y) + (rotation[1, 2] * point.Z),
             (rotation[2, 0] * point.X) + (rotation[2, 1] * point.Y) + (rotation[2, 2] * point.Z));
-
-    private static Matrix Multiply(Matrix left, Matrix right)
-    {
-        var result = new Matrix(3, 3);
-
-        for (int row = 0; row < 3; row++)
-        {
-            for (int column = 0; column < 3; column++)
-            {
-                double sum = 0;
-
-                for (int k = 0; k < 3; k++)
-                    sum += left[row, k] * right[k, column];
-
-                result[row, column] = sum;
-            }
-        }
-
-        return result;
-    }
-
-    private static Matrix Transpose(Matrix matrix)
-    {
-        var result = new Matrix(3, 3);
-
-        for (int row = 0; row < 3; row++)
-        {
-            for (int column = 0; column < 3; column++)
-                result[row, column] = matrix[column, row];
-        }
-
-        return result;
-    }
-
-    private static double Determinant(Matrix matrix)
-        => (matrix[0, 0] * ((matrix[1, 1] * matrix[2, 2]) - (matrix[1, 2] * matrix[2, 1])))
-            - (matrix[0, 1] * ((matrix[1, 0] * matrix[2, 2]) - (matrix[1, 2] * matrix[2, 0])))
-            + (matrix[0, 2] * ((matrix[1, 0] * matrix[2, 1]) - (matrix[1, 1] * matrix[2, 0])));
 }

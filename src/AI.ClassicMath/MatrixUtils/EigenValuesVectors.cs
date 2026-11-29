@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using AI.DataStructs.Algebraic;
 using AI.MathUtils.Algebra;
 using System;
@@ -116,7 +117,7 @@ public class EigenValuesVectors
         for (int i = 0; i < a.Width; i++)
             coef[i, i] += ridge;
 
-        var vect = Gauss.SolvingEquations(coef, b);
+        var vect = LuDecomposition.Solve(coef, b);
         vect /= vect.NormL2();
 
         return vect;

@@ -231,8 +231,8 @@ public static class StationarityTests
         };
 
         int k = 1 + p + deterministic;
-        var design = new double[rows, k];
-        var response = new double[rows];
+        var design = new Matrix(rows, k);
+        var response = new Vector(rows);
         var names = new List<string> { "уровень" };
 
         for (int j = 0; j < p; j++) names.Add($"лаг разности {j + 1}");
@@ -288,18 +288,16 @@ public static class StationarityTests
 
         if (trend)
         {
-            var design = new double[n, 2];
-            var response = new double[n];
+            var design = new Matrix(n, 2);
 
             for (int t = 0; t < n; t++)
             {
                 design[t, 0] = 1;
                 design[t, 1] = t + 1;
-                response[t] = series[t];
             }
 
             RegressionResult fit = LinearRegression.FitDesign(
-                design, response, ["const", "тренд"],
+                design, series, ["const", "тренд"],
                 new RegressionOptions { AddIntercept = false }, "KPSS");
 
             for (int t = 0; t < n; t++) residuals[t] = fit.Residuals[t];

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
-using AI.Econometrics.Numerics;
 using AI.Solvers.Optimization;
 
 namespace AI.Economics.Portfolio;
@@ -172,39 +171,35 @@ public static class CvarOptimization
         for (int i = 0; i < n; i++)
             names.Add(assets is not null && i < assets.Count ? assets[i] : $"актив {i + 1}");
 
-        var returns = new double[t, n];
-        for (int s = 0; s < t; s++)
-            for (int i = 0; i < n; i++) returns[s, i] = scenarios[s, i];
-
-        var means = new double[n];
+        var means = new Vector(n);
         for (int i = 0; i < n; i++)
         {
             double sum = 0;
-            for (int s = 0; s < t; s++) sum += returns[s, i];
+            for (int s = 0; s < t; s++) sum += scenarios[s, i];
             means[i] = sum / t;
         }
 
-        double[] weights = Solve(returns, means, confidence, minimumReturn, maximumWeight);
-        (double var, double cvar) = Evaluate(returns, weights, confidence, out int tailCount);
+        Vector weights = Solve(scenarios, means, confidence, minimumReturn, maximumWeight);
+        (double var, double cvar) = Evaluate(scenarios, weights, confidence, out int tailCount);
 
-        double[,] covariance = LinearAlgebra.Covariance(returns);
-        double[] minimumVariance = MinimumVariance(covariance, maximumWeight);
-        (double _, double referenceCvar) = Evaluate(returns, minimumVariance, confidence, out _);
+        Matrix covariance = Matrix.GetCovMatrixFromColumns(scenarios);
+        Vector minimumVariance = MinimumVariance(covariance, maximumWeight);
+        (double _, double referenceCvar) = Evaluate(scenarios, minimumVariance, confidence, out _);
 
-        double expectedReturn = LinearAlgebra.Dot(weights, means);
-        double volatility = Math.Sqrt(Math.Max(LinearAlgebra.QuadraticForm(weights, covariance), 0));
+        double expectedReturn = weights.Dot(means);
+        double volatility = Math.Sqrt(Math.Max(covariance.QuadraticForm(weights), 0));
 
         return new CvarOptimizationResult
         {
             Assets = names,
-            Weights = ToVector(weights),
+            Weights = weights,
             ConditionalValueAtRisk = cvar,
             ValueAtRisk = var,
             ExpectedReturn = expectedReturn,
             Volatility = volatility,
             Confidence = confidence,
             MeanVarianceCvar = referenceCvar,
-            MeanVarianceWeights = ToVector(minimumVariance),
+            MeanVarianceWeights = minimumVariance,
             Scenarios = t,
             TailScenarios = tailCount,
         };
@@ -222,18 +217,14 @@ public static class CvarOptimization
         ArgumentNullException.ThrowIfNull(scenarios);
         ArgumentNullException.ThrowIfNull(weights);
 
-        var returns = new double[scenarios.Height, scenarios.Width];
-        for (int s = 0; s < scenarios.Height; s++)
-            for (int i = 0; i < scenarios.Width; i++) returns[s, i] = scenarios[s, i];
-
-        return Evaluate(returns, [.. weights], confidence, out _);
+        return Evaluate(scenarios, weights, confidence, out _);
     }
 
     /// <summary>Строит задачу линейного программирования Рокафеллара — Урясева и решает её точно.</summary>
-    private static double[] Solve(
-        double[,] returns, double[] means, double confidence, double minimumReturn, double maximumWeight)
+    private static Vector Solve(
+        Matrix returns, Vector means, double confidence, double minimumReturn, double maximumWeight)
     {
-        int t = returns.GetLength(0), n = returns.GetLength(1);
+        int t = returns.Height, n = returns.Width;
         double alpha = 1 - confidence;
 
         var lp = new LinearProgram(name: "Оптимизация портфеля по ожидаемым потерям в хвосте");
@@ -292,7 +283,7 @@ public static class CvarOptimization
             throw new InvalidOperationException(
                 $"Решатель не нашёл оптимум: {solution.Status}.");
 
-        var weights = new double[n];
+        var weights = new Vector(n);
         for (int i = 0; i < n; i++)
             weights[i] = Math.Clamp(solution[weightVars[i]], 0, maximumWeight);
 
@@ -306,9 +297,9 @@ public static class CvarOptimization
 
     /// <summary>Оценивает риск портфеля по сценариям.</summary>
     private static (double ValueAtRisk, double ConditionalValueAtRisk) Evaluate(
-        double[,] returns, double[] weights, double confidence, out int tailCount)
+        Matrix returns, Vector weights, double confidence, out int tailCount)
     {
-        int t = returns.GetLength(0), n = returns.GetLength(1);
+        int t = returns.Height, n = returns.Width;
         var losses = new double[t];
 
         for (int s = 0; s < t; s++)
@@ -328,10 +319,10 @@ public static class CvarOptimization
     }
 
     /// <summary>Портфель минимальной дисперсии с ограничением на вес.</summary>
-    private static double[] MinimumVariance(double[,] covariance, double maximumWeight)
+    private static Vector MinimumVariance(Matrix covariance, double maximumWeight)
     {
-        int n = covariance.GetLength(0);
-        var weights = new double[n];
+        int n = covariance.Height;
+        var weights = new Vector(n);
         for (int i = 0; i < n; i++) weights[i] = 1.0 / n;
 
         double scale = 0;
@@ -340,7 +331,7 @@ public static class CvarOptimization
 
         for (int iteration = 0; iteration < 3000; iteration++)
         {
-            double[] gradient = LinearAlgebra.Multiply(covariance, weights);
+            Vector gradient = covariance.MulMatrOnVectColumn(weights);
             for (int i = 0; i < n; i++) weights[i] -= step * 2 * gradient[i];
 
             ProjectToSimplex(weights, maximumWeight);
@@ -350,9 +341,9 @@ public static class CvarOptimization
     }
 
     /// <summary>Проекция весов на симплекс с верхней границей.</summary>
-    private static void ProjectToSimplex(double[] weights, double maximumWeight)
+    private static void ProjectToSimplex(Vector weights, double maximumWeight)
     {
-        int n = weights.Length;
+        int n = weights.Count;
 
         for (int pass = 0; pass < 60; pass++)
         {
@@ -372,13 +363,5 @@ public static class CvarOptimization
             double share = excess / adjustable.Count;
             foreach (int i in adjustable) weights[i] -= share;
         }
-    }
-
-    /// <summary>Преобразует массив в вектор фреймворка.</summary>
-    private static Vector ToVector(double[] values)
-    {
-        var vector = new Vector(values.Length);
-        for (int i = 0; i < values.Length; i++) vector[i] = values[i];
-        return vector;
     }
 }

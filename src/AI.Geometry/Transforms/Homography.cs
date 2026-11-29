@@ -1,4 +1,5 @@
 using System;
+using AI.HighLevelFunctions;
 using Vector = AI.DataStructs.Algebraic.Vector;
 using Matrix = AI.DataStructs.Algebraic.Matrix;
 
@@ -65,69 +66,23 @@ public class Homography
 
     private static double[] SolveHomogeneous8(double[,] A, int rows, int cols)
     {
-        var AtA = new double[cols, cols];
-        for (int i = 0; i < cols; i++)
-            for (int j = 0; j < cols; j++)
-            {
-                double s = 0;
-                for (int k = 0; k < rows; k++)
-                    s += A[k, i] * A[k, j];
-                AtA[i, j] = s;
-            }
+        _ = rows;
+        Matrix AtA = new Matrix(A).Gram();
 
-        // Фиксируем h[8] = 1 и решаем 8×8 систему
-        var b = new double[8];
-        var M8 = new double[8, 8];
+        // Фиксируем h[8] = 1 и решаем систему 8×8 каноном LU ядра; вырожденная конфигурация точек — исключение
+        var b = new Vector(8);
+        var M8 = new Matrix(8, 8);
         for (int i = 0; i < 8; i++)
         {
             for (int j = 0; j < 8; j++)
                 M8[i, j] = AtA[i, j];
-            b[i] = -AtA[i, 8];
+            b[i] = -AtA[i, cols - 1];
         }
 
-        var x = GaussSolve(M8, b, 8);
+        Vector x = LuDecomposition.Solve(M8, b);
         var result = new double[9];
         for (int i = 0; i < 8; i++) result[i] = x[i];
         result[8] = 1;
         return result;
-    }
-
-    private static double[] GaussSolve(double[,] A, double[] b, int n)
-    {
-        var aug = new double[n, n + 1];
-        for (int i = 0; i < n; i++)
-        {
-            for (int j = 0; j < n; j++)
-                aug[i, j] = A[i, j];
-            aug[i, n] = b[i];
-        }
-
-        for (int col = 0; col < n; col++)
-        {
-            int pivot = col;
-            for (int row = col + 1; row < n; row++)
-                if (Math.Abs(aug[row, col]) > Math.Abs(aug[pivot, col]))
-                    pivot = row;
-
-            for (int j = 0; j <= n; j++)
-                (aug[col, j], aug[pivot, j]) = (aug[pivot, j], aug[col, j]);
-
-            double div = aug[col, col];
-            if (Math.Abs(div) < 1e-15) continue;
-            for (int j = col; j <= n; j++)
-                aug[col, j] /= div;
-
-            for (int row = 0; row < n; row++)
-            {
-                if (row == col) continue;
-                double f = aug[row, col];
-                for (int j = col; j <= n; j++)
-                    aug[row, j] -= f * aug[col, j];
-            }
-        }
-
-        var x = new double[n];
-        for (int i = 0; i < n; i++) x[i] = aug[i, n];
-        return x;
     }
 }

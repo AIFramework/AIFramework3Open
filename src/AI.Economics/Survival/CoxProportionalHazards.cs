@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Econometrics.Numerics;
+using AI.HighLevelFunctions;
 
 using AI.Insights;
 
@@ -64,6 +65,7 @@ public sealed partial class CoxProportionalHazards
     private double[] _beta = [];
     private double[] _baselineTimes = [];
     private double[] _baselineCumulativeHazard = [];
+    private bool _informationLost;
 
     /// <summary>Оценки коэффициентов.</summary>
     public IReadOnlyList<CoxCoefficient> Coefficients { get; private set; } = [];
@@ -90,6 +92,10 @@ public sealed partial class CoxProportionalHazards
     /// <param name="tolerance">Порог сходимости по приросту правдоподобия.</param>
     /// <exception cref="ArgumentNullException">Данные не заданы.</exception>
     /// <exception cref="ArgumentException">Нет ковариат или наблюдений.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Информационная матрица в начальной точке не положительно определена: ковариаты постоянны,
+    /// линейно зависимы или событий нет.
+    /// </exception>
     public void Fit(
         IReadOnlyList<SurvivalRecord> data,
         IReadOnlyList<string>? covariateNames = null,
@@ -119,19 +125,28 @@ public sealed partial class CoxProportionalHazards
 
         var beta = new double[p];
         double previous = double.NegativeInfinity;
-        double[,]? lastInverse = null;
+        Matrix? lastFactor = null;
+        _informationLost = false;
 
         for (int iter = 1; iter <= maxIterations; iter++)
         {
-            (double ll, double[] gradient, double[,] information) = Derivatives(x, time, evt, beta);
+            (double ll, Vector gradient, Matrix information) = Derivatives(x, time, evt, beta);
 
-            double[,]? inv = EconMath.Inverse(information);
-            if (inv is null) break;
-            lastInverse = inv;
+            if (!CholeskyDecomposition.TryDecompose(information, out Matrix factor))
+            {
+                if (iter == 1)
+                    throw new InvalidOperationException(
+                        "Информационная матрица частичного правдоподобия не является положительно определённой " +
+                        "в начальной точке: ковариаты постоянны, линейно зависимы или событий нет.");
 
-            var step = new double[p];
-            for (int j = 0; j < p; j++)
-                for (int k = 0; k < p; k++) step[j] += inv[j, k] * gradient[k];
+                // Оценки остаются с предыдущего шага, но стандартные ошибки по матрице из другой точки не подставляются
+                _informationLost = true;
+                lastFactor = null;
+                break;
+            }
+
+            lastFactor = factor;
+            Vector step = CholeskyDecomposition.SolveFactored(factor, gradient);
 
             // Демпфирование шага. Без него на разделимых данных (когда ковариата
             // безошибочно предсказывает, кто уйдёт раньше) частичное
@@ -153,10 +168,12 @@ public sealed partial class CoxProportionalHazards
             ? covariateNames
             : Enumerable.Range(1, p).Select(i => $"x{i}").ToArray();
 
+        Matrix? estimateCovariance = lastFactor is null ? null : CholeskyDecomposition.InverseFromFactor(lastFactor);
+
         var coefficients = new List<CoxCoefficient>(p);
         for (int j = 0; j < p; j++)
         {
-            double se = lastInverse is null ? double.NaN : Math.Sqrt(Math.Max(lastInverse[j, j], 0));
+            double se = estimateCovariance is null ? double.NaN : Math.Sqrt(Math.Max(estimateCovariance[j, j], 0));
             double z = se > 0 ? beta[j] / se : double.NaN;
             double pv = double.IsNaN(z) ? double.NaN : Distributions.NormalPValue(z);
 
@@ -208,15 +225,15 @@ public sealed partial class CoxProportionalHazards
     /// Логарифм частичного правдоподобия, его градиент и информационная матрица
     /// (взятая со знаком плюс, то есть минус гессиан).
     /// </summary>
-    private static (double LogLikelihood, double[] Gradient, double[,] Information) Derivatives(
+    private static (double LogLikelihood, Vector Gradient, Matrix Information) Derivatives(
         double[,] x, double[] time, bool[] evt, double[] beta)
     {
         int n = time.Length;
         int p = beta.Length;
 
         double ll = 0;
-        var gradient = new double[p];
-        var information = new double[p, p];
+        var gradient = new Vector(p);
+        var information = new Matrix(p, p);
 
         var eta = new double[n];
         for (int i = 0; i < n; i++)

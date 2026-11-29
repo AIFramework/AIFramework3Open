@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using System;
 using Vector = AI.DataStructs.Algebraic.Vector;
 using Matrix = AI.DataStructs.Algebraic.Matrix;
@@ -120,50 +121,8 @@ public class Affine3D
     }
 
     /// <summary>
-    /// Обратное преобразование (обращение матрицы 4×4 методом Гаусса).
+    /// Обратное преобразование: обращение матрицы 4×4 каноном LU ядра.
     /// </summary>
-    public Affine3D Inverse()
-    {
-        int n = 4;
-        var aug = new double[n, 2 * n];
-        for (int i = 0; i < n; i++)
-        {
-            for (int j = 0; j < n; j++)
-                aug[i, j] = M[i, j];
-            aug[i, n + i] = 1;
-        }
-
-        for (int col = 0; col < n; col++)
-        {
-            int pivot = col;
-            for (int row = col + 1; row < n; row++)
-                if (Math.Abs(aug[row, col]) > Math.Abs(aug[pivot, col]))
-                    pivot = row;
-
-            if (Math.Abs(aug[pivot, col]) < 1e-15)
-                throw new InvalidOperationException("Матрица вырождена.");
-
-            for (int j = 0; j < 2 * n; j++)
-                (aug[col, j], aug[pivot, j]) = (aug[pivot, j], aug[col, j]);
-
-            double div = aug[col, col];
-            for (int j = 0; j < 2 * n; j++)
-                aug[col, j] /= div;
-
-            for (int row = 0; row < n; row++)
-            {
-                if (row == col) continue;
-                double factor = aug[row, col];
-                for (int j = 0; j < 2 * n; j++)
-                    aug[row, j] -= factor * aug[col, j];
-            }
-        }
-
-        var inv = new Matrix(n, n);
-        for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++)
-                inv[i, j] = aug[i, n + j];
-
-        return new Affine3D(inv);
-    }
+    /// <exception cref="InvalidOperationException">Матрица вырождена (в сообщении — номер столбца).</exception>
+    public Affine3D Inverse() => new(LuDecomposition.Inverse(M));
 }

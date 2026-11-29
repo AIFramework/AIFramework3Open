@@ -185,8 +185,9 @@ public static partial class GeometryDemoRunner
         int n = I(p, "n", 3);
         var rng = new Random(I(p, "seed", 42));
         var A = RndMatrix(rng, n, n, 8);
-        var (L, U, perm) = AI.ClassicMath.MatrixUtils.LU.Decompose(A);
-        double det = AI.ClassicMath.MatrixUtils.LU.Determinant(A);
+        var lu = AI.HighLevelFunctions.LuDecomposition.Decompose(A);
+        var (L, U, perm) = (lu.Lower, lu.Upper, lu.Permutation);
+        double det = lu.Determinant;
         var sb = new StringBuilder();
         sb.AppendLine("A ="); FmtMat(sb, A);
         sb.AppendLine("L ="); FmtMat(sb, L);

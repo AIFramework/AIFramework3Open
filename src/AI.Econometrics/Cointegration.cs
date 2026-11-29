@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 using AI.Insights;
-using AI.Econometrics.Numerics;
 
 namespace AI.Econometrics;
 
@@ -267,23 +267,26 @@ public static class Cointegration
         if (k > TraceCritical.Length)
             throw new ArgumentException("Поддерживается не более шести переменных.", nameof(data));
 
-        (double[,] r0, double[,] r1) = AuxiliaryResiduals(data, lags, rows);
+        (Matrix r0, Matrix r1) = AuxiliaryResiduals(data, lags, rows);
 
-        double[,] s00 = Moment(r0, r0, rows);
-        double[,] s01 = Moment(r0, r1, rows);
-        double[,] s11 = Moment(r1, r1, rows);
+        // Матрицы вторых моментов остатков: S00 и S11 — матрицы Грама, S01 = R0ᵀR1
+        Matrix s00 = r0.Gram() / rows;
+        Matrix s01 = r0.Transpose() * r1 / rows;
+        Matrix s11 = r1.Gram() / rows;
 
-        double[,] s00Inverse = EconMath.Inverse(s00)
-            ?? throw new ArgumentException("Матрица моментов вырождена.", nameof(data));
+        // S00 симметрична: Холецкий вместо обращения. Обратная нужна сама — в квадратичной
+        // форме S10·S00⁻¹·S01, — поэтому строится один раз по множителю
+        if (!CholeskyDecomposition.TryDecompose(s00, out Matrix s00Factor))
+            throw new ArgumentException("Матрица моментов вырождена.", nameof(data));
 
-        double[,] s11Root = InverseSquareRoot(s11);
-        double[,] s10 = LinearAlgebra.Transpose(s01);
+        Matrix s00Inverse = CholeskyDecomposition.InverseFromFactor(s00Factor);
 
-        double[,] core = LinearAlgebra.Multiply(
-            LinearAlgebra.Multiply(s11Root, LinearAlgebra.Multiply(s10, s00Inverse)),
-            LinearAlgebra.Multiply(s01, s11Root));
+        Matrix s11Root = InverseSquareRoot(s11);
+        Matrix s10 = s01.Transpose();
 
-        (double[] eigenvalues, double[,] eigenvectors) = LinearAlgebra.SymmetricEigen(core);
+        Matrix core = s11Root * (s10 * s00Inverse) * (s01 * s11Root);
+
+        (Vector eigenvalues, Matrix eigenvectors) = Eigen.Symmetric(core, EigenOrder.Descending, 100);
 
         var rowsTable = new List<JohansenRow>(k);
         int rank = 0;
@@ -305,7 +308,7 @@ public static class Cointegration
             if (row.TraceRejected && rank == r) rank = r + 1;
         }
 
-        double[,] beta = LinearAlgebra.Multiply(s11Root, eigenvectors);
+        Matrix beta = s11Root * eigenvectors;
         var vectors = new Matrix(k, k);
 
         for (int j = 0; j < k; j++)
@@ -364,7 +367,7 @@ public static class Cointegration
         }
 
         int columns = r + (k * lags) + 1;
-        var design = new double[rows, columns];
+        var design = new Matrix(rows, columns);
 
         for (int i = 0; i < rows; i++)
         {
@@ -393,7 +396,7 @@ public static class Cointegration
 
         for (int equation = 0; equation < k; equation++)
         {
-            var response = new double[rows];
+            var response = new Vector(rows);
             for (int i = 0; i < rows; i++)
                 response[i] = data[i + lags + 1, equation] - data[i + lags, equation];
 
@@ -435,12 +438,12 @@ public static class Cointegration
     }
 
     /// <summary>Остатки вспомогательных регрессий на лаги разностей и константу.</summary>
-    private static (double[,] R0, double[,] R1) AuxiliaryResiduals(Matrix data, int lags, int rows)
+    private static (Matrix R0, Matrix R1) AuxiliaryResiduals(Matrix data, int lags, int rows)
     {
         int k = data.Width;
         int columns = (k * lags) + 1;
 
-        var controls = new double[rows, columns];
+        var controls = new Matrix(rows, columns);
 
         for (int i = 0; i < rows; i++)
         {
@@ -455,14 +458,14 @@ public static class Cointegration
         var names = new List<string>();
         for (int j = 0; j < columns; j++) names.Add($"c{j}");
 
-        var r0 = new double[rows, k];
-        var r1 = new double[rows, k];
-        var options = new RegressionOptions { AddIntercept = false, Ridge = 1e-9 };
+        var r0 = new Matrix(rows, k);
+        var r1 = new Matrix(rows, k);
+        var options = new RegressionOptions { AddIntercept = false };
 
         for (int j = 0; j < k; j++)
         {
-            var differences = new double[rows];
-            var levels = new double[rows];
+            var differences = new Vector(rows);
+            var levels = new Vector(rows);
 
             for (int i = 0; i < rows; i++)
             {
@@ -485,45 +488,11 @@ public static class Cointegration
         return (r0, r1);
     }
 
-    /// <summary>Матрица вторых моментов двух наборов остатков.</summary>
-    private static double[,] Moment(double[,] left, double[,] right, int rows)
-    {
-        int a = left.GetLength(1), b = right.GetLength(1);
-        var moment = new double[a, b];
-
-        for (int i = 0; i < a; i++)
-            for (int j = 0; j < b; j++)
-            {
-                double sum = 0;
-                for (int t = 0; t < rows; t++) sum += left[t, i] * right[t, j];
-                moment[i, j] = sum / rows;
-            }
-
-        return moment;
-    }
-
     /// <summary>Обратный квадратный корень симметричной положительно определённой матрицы.</summary>
-    private static double[,] InverseSquareRoot(double[,] matrix)
-    {
+    private static Matrix InverseSquareRoot(Matrix matrix) =>
         // Спектральная функция матрицы берётся из ядра: та же ортогонализация по Лёвдину,
         // что и в квантовой химии. Малые собственные числа здесь не отвергаются, а
         // подрезаются: матрица моментов бывает почти вырожденной, и тест должен доводиться
         // до конца, а не падать.
-        int n = matrix.GetLength(0);
-        var source = new Matrix(n, n);
-
-        for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++)
-                source[i, j] = matrix[i, j];
-
-        Matrix root = Eigen.SymmetricFunction(source, value => 1.0 / Math.Sqrt(Math.Max(value, 1e-12)));
-
-        var result = new double[n, n];
-
-        for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++)
-                result[i, j] = root[i, j];
-
-        return result;
-    }
+        Eigen.SymmetricFunction(matrix, value => 1.0 / Math.Sqrt(Math.Max(value, 1e-12)));
 }

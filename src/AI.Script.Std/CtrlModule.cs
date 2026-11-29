@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using AI.ClassicMath.MatrixUtils;
 using AI.ControlSystems.Linear;
 using AI.ControlSystems.Observers;
@@ -530,7 +531,7 @@ public static class CtrlModule
 
         try
         {
-            return LU.Solve(normal, right);
+            return LuDecomposition.Solve(normal, right);
         }
         catch (Exception exception) when (exception is not ScriptError)
         {

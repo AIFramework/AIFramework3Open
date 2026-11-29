@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
-using AI.Econometrics.Numerics;
 
 namespace AI.Economics.Portfolio;
 
@@ -188,22 +187,19 @@ public static class RiskParity
         for (int i = 0; i < n; i++)
             names.Add(assets is not null && i < assets.Count ? assets[i] : $"актив {i + 1}");
 
-        var sigma = new double[n, n];
-        for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) sigma[i, j] = covariance[i, j];
-
+        Matrix sigma = covariance;
         var clusters = new List<RiskCluster>();
 
-        double[] weights = method switch
+        Vector weights = method switch
         {
             RiskParityMethod.InverseVolatility => InverseVolatility(sigma),
             RiskParityMethod.HierarchicalRiskParity => Hierarchical(sigma, names, clusters),
             _ => EqualRiskContribution(sigma),
         };
 
-        double variance = LinearAlgebra.QuadraticForm(weights, sigma);
+        double variance = sigma.QuadraticForm(weights);
         double risk = Math.Sqrt(Math.Max(variance, 0));
-        double[] marginal = LinearAlgebra.Multiply(sigma, weights);
+        Vector marginal = sigma.MulMatrOnVectColumn(weights);
 
         var budget = new List<(string, double, double)>(n);
         double target = 1.0 / n, maxDeviation = 0;
@@ -218,14 +214,11 @@ public static class RiskParity
         double weightedVolatility = 0;
         for (int i = 0; i < n; i++) weightedVolatility += weights[i] * Math.Sqrt(Math.Max(sigma[i, i], 0));
 
-        var vector = new Vector(n);
-        for (int i = 0; i < n; i++) vector[i] = weights[i];
-
         return new RiskParityResult
         {
             Method = method,
             Assets = names,
-            Weights = vector,
+            Weights = weights,
             RiskBudget = budget,
             Risk = risk,
             MaximumDeviation = maxDeviation,
@@ -235,10 +228,10 @@ public static class RiskParity
     }
 
     /// <summary>Веса обратно пропорционально волатильности.</summary>
-    private static double[] InverseVolatility(double[,] sigma)
+    private static Vector InverseVolatility(Matrix sigma)
     {
-        int n = sigma.GetLength(0);
-        var weights = new double[n];
+        int n = sigma.Height;
+        var weights = new Vector(n);
         double total = 0;
 
         for (int i = 0; i < n; i++)
@@ -253,22 +246,22 @@ public static class RiskParity
     }
 
     /// <summary>Итеративное выравнивание вкладов в риск.</summary>
-    private static double[] EqualRiskContribution(double[,] sigma)
+    private static Vector EqualRiskContribution(Matrix sigma)
     {
-        int n = sigma.GetLength(0);
-        double[] weights = InverseVolatility(sigma);
+        int n = sigma.Height;
+        Vector weights = InverseVolatility(sigma);
         double target = 1.0 / n;
 
         // Мультипликативное обновление: вес растёт там, где вклад в риск ниже целевого
         for (int iteration = 0; iteration < 2000; iteration++)
         {
-            double variance = LinearAlgebra.QuadraticForm(weights, sigma);
+            double variance = sigma.QuadraticForm(weights);
             if (variance <= 1e-18) break;
 
-            double[] marginal = LinearAlgebra.Multiply(sigma, weights);
+            Vector marginal = sigma.MulMatrOnVectColumn(weights);
             double shift = 0, total = 0;
 
-            var updated = new double[n];
+            var updated = new Vector(n);
 
             for (int i = 0; i < n; i++)
             {
@@ -293,10 +286,10 @@ public static class RiskParity
     }
 
     /// <summary>Иерархический паритет риска через кластеризацию корреляций.</summary>
-    private static double[] Hierarchical(double[,] sigma, IReadOnlyList<string> names, List<RiskCluster> clusters)
+    private static Vector Hierarchical(Matrix sigma, IReadOnlyList<string> names, List<RiskCluster> clusters)
     {
-        int n = sigma.GetLength(0);
-        double[,] correlation = LinearAlgebra.ToCorrelation(sigma);
+        int n = sigma.Height;
+        Matrix correlation = ToCorrelation(sigma);
 
         // Расстояние между активами: корень из половины единицы минус корреляция
         var distance = new double[n, n];
@@ -306,7 +299,7 @@ public static class RiskParity
 
         List<int> order = SeriateBySimilarity(distance, n);
 
-        var weights = new double[n];
+        var weights = new Vector(n);
         for (int i = 0; i < n; i++) weights[i] = 1;
 
         Bisect(order, sigma, weights, names, clusters);
@@ -337,7 +330,7 @@ public static class RiskParity
 
     /// <summary>Рекурсивное деление капитала между половинами кластера.</summary>
     private static void Bisect(
-        List<int> indices, double[,] sigma, double[] weights,
+        List<int> indices, Matrix sigma, Vector weights,
         IReadOnlyList<string> names, List<RiskCluster> clusters)
     {
         if (indices.Count <= 1) return;
@@ -364,7 +357,7 @@ public static class RiskParity
     }
 
     /// <summary>Дисперсия кластера при весах, обратных дисперсиям активов.</summary>
-    private static double ClusterVariance(List<int> indices, double[,] sigma)
+    private static double ClusterVariance(List<int> indices, Matrix sigma)
     {
         var weights = new double[indices.Count];
         double total = 0;
@@ -383,5 +376,21 @@ public static class RiskParity
                 variance += weights[i] * sigma[indices[i], indices[j]] * weights[j];
 
         return Math.Max(variance, 0);
+    }
+
+    /// <summary>Корреляционная матрица из ковариационной; актив с нулевой дисперсией не коррелирует ни с чем.</summary>
+    private static Matrix ToCorrelation(Matrix covariance)
+    {
+        int k = covariance.Height;
+        var correlation = new Matrix(k, k);
+
+        for (int a = 0; a < k; a++)
+            for (int b = 0; b < k; b++)
+            {
+                double denominator = Math.Sqrt(covariance[a, a] * covariance[b, b]);
+                correlation[a, b] = denominator > 1e-18 ? covariance[a, b] / denominator : a == b ? 1 : 0;
+            }
+
+        return correlation;
     }
 }

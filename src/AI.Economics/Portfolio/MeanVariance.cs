@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
-using AI.Econometrics.Numerics;
 
 namespace AI.Economics.Portfolio;
 
@@ -222,8 +221,8 @@ public static class MeanVariance
         for (int i = 0; i < n; i++)
             names.Add(assets is not null && i < assets.Count ? assets[i] : $"актив {i + 1}");
 
-        double[,] sigma = ToArray(covariance);
-        double[] mu = [.. expectedReturns];
+        Matrix sigma = covariance;
+        Vector mu = expectedReturns;
 
         double minReturn = mu.Min(), maxReturn = mu.Max();
         var frontier = new List<FrontierPoint>(frontierPoints);
@@ -231,28 +230,28 @@ public static class MeanVariance
         for (int i = 0; i < frontierPoints; i++)
         {
             double target = minReturn + (i * (maxReturn - minReturn) / Math.Max(1, frontierPoints - 1));
-            double[] weights = Solve(mu, sigma, target, constraints, targetReturn: true);
+            Vector weights = Solve(mu, sigma, target, constraints, targetReturn: true);
 
-            double portfolioReturn = LinearAlgebra.Dot(weights, mu);
-            double risk = Math.Sqrt(Math.Max(LinearAlgebra.QuadraticForm(weights, sigma), 0));
+            double portfolioReturn = weights.Dot(mu);
+            double risk = Math.Sqrt(Math.Max(sigma.QuadraticForm(weights), 0));
 
             frontier.Add(new FrontierPoint(
                 portfolioReturn, risk,
                 risk > 0 ? (portfolioReturn - riskFreeRate) / risk : 0,
-                LinearRegressionVector(weights)));
+                weights));
         }
 
-        double[] minimumVariance = Solve(mu, sigma, 0, constraints, targetReturn: false);
-        double minimumRisk = Math.Sqrt(Math.Max(LinearAlgebra.QuadraticForm(minimumVariance, sigma), 0));
-        double minimumReturn = LinearAlgebra.Dot(minimumVariance, mu);
+        Vector minimumVariance = Solve(mu, sigma, 0, constraints, targetReturn: false);
+        double minimumRisk = Math.Sqrt(Math.Max(sigma.QuadraticForm(minimumVariance), 0));
+        double minimumReturn = minimumVariance.Dot(mu);
 
         FrontierPoint minimum = new(
             minimumReturn, minimumRisk,
             minimumRisk > 0 ? (minimumReturn - riskFreeRate) / minimumRisk : 0,
-            LinearRegressionVector(minimumVariance));
+            minimumVariance);
 
         FrontierPoint best = frontier.OrderByDescending(p => p.Sharpe).First();
-        double[] chosen = [.. best.Weights];
+        Vector chosen = best.Weights;
 
         double cost = 0;
         if (constraints.TransactionCost > 0 && constraints.CurrentWeights is not null)
@@ -293,7 +292,7 @@ public static class MeanVariance
         for (int i = 0; i < weights.Count; i++)
             names.Add(assets is not null && i < assets.Count ? assets[i] : $"актив {i + 1}");
 
-        return RiskContributions([.. weights], ToArray(covariance), names);
+        return RiskContributions(weights, covariance, names);
     }
 
     /// <summary>Ковариационная матрица по историческим доходностям.</summary>
@@ -305,8 +304,8 @@ public static class MeanVariance
     {
         ArgumentNullException.ThrowIfNull(returns);
 
-        double[,] sample = LinearAlgebra.Covariance(ToArray(returns));
-        int k = sample.GetLength(0);
+        Matrix sample = Matrix.GetCovMatrixFromColumns(returns);
+        int k = sample.Height;
 
         if (shrinkage > 0)
         {
@@ -325,20 +324,16 @@ public static class MeanVariance
                 }
         }
 
-        var matrix = new Matrix(k, k);
-        for (int i = 0; i < k; i++)
-            for (int j = 0; j < k; j++) matrix[i, j] = sample[i, j];
-
-        return matrix;
+        return sample;
     }
 
     /// <summary>Решает задачу оптимизации проекционным градиентным спуском.</summary>
-    private static double[] Solve(
-        double[] mu, double[,] sigma, double target,
+    private static Vector Solve(
+        Vector mu, Matrix sigma, double target,
         PortfolioConstraints constraints, bool targetReturn)
     {
-        int n = mu.Length;
-        var weights = new double[n];
+        int n = mu.Count;
+        var weights = new Vector(n);
         for (int i = 0; i < n; i++) weights[i] = 1.0 / n;
 
         double scale = 0;
@@ -351,8 +346,8 @@ public static class MeanVariance
             double penalty = targetReturn ? 50.0 * (1 + (iteration / 500.0)) : 0;
             var gradient = new double[n];
 
-            double[] sigmaW = LinearAlgebra.Multiply(sigma, weights);
-            double currentReturn = LinearAlgebra.Dot(weights, mu);
+            Vector sigmaW = sigma.MulMatrOnVectColumn(weights);
+            double currentReturn = weights.Dot(mu);
 
             for (int i = 0; i < n; i++)
             {
@@ -379,9 +374,9 @@ public static class MeanVariance
     }
 
     /// <summary>Проекция весов на допустимое множество.</summary>
-    private static void Project(double[] weights, PortfolioConstraints constraints)
+    private static void Project(Vector weights, PortfolioConstraints constraints)
     {
-        int n = weights.Length;
+        int n = weights.Count;
 
         for (int pass = 0; pass < 50; pass++)
         {
@@ -408,9 +403,9 @@ public static class MeanVariance
     }
 
     /// <summary>Округление весов до размера лота с сохранением полноты.</summary>
-    private static void RoundToLots(double[] weights, double lot)
+    private static void RoundToLots(Vector weights, double lot)
     {
-        int n = weights.Length;
+        int n = weights.Count;
         double allocated = 0;
 
         for (int i = 0; i < n; i++)
@@ -426,9 +421,9 @@ public static class MeanVariance
     }
 
     /// <summary>Оставляет заданное число активов с наибольшими весами.</summary>
-    private static void LimitAssets(double[] weights, PortfolioConstraints constraints)
+    private static void LimitAssets(Vector weights, PortfolioConstraints constraints)
     {
-        int n = weights.Length;
+        int n = weights.Count;
         if (constraints.MaximumAssets >= n) return;
 
         var keep = Enumerable.Range(0, n)
@@ -454,37 +449,19 @@ public static class MeanVariance
 
     /// <summary>Вклады активов в общий риск.</summary>
     private static IReadOnlyList<(string, double, double)> RiskContributions(
-        double[] weights, double[,] sigma, IReadOnlyList<string> names)
+        Vector weights, Matrix sigma, IReadOnlyList<string> names)
     {
-        double variance = LinearAlgebra.QuadraticForm(weights, sigma);
-        double[] marginal = LinearAlgebra.Multiply(sigma, weights);
+        double variance = sigma.QuadraticForm(weights);
+        Vector marginal = sigma.MulMatrOnVectColumn(weights);
 
-        var contributions = new List<(string, double, double)>(weights.Length);
+        var contributions = new List<(string, double, double)>(weights.Count);
 
-        for (int i = 0; i < weights.Length; i++)
+        for (int i = 0; i < weights.Count; i++)
         {
             double contribution = variance > 1e-18 ? weights[i] * marginal[i] / variance : 0;
             contributions.Add((names[i], weights[i], contribution));
         }
 
         return contributions;
-    }
-
-    /// <summary>Преобразует матрицу фреймворка в массив.</summary>
-    private static double[,] ToArray(Matrix matrix)
-    {
-        var array = new double[matrix.Height, matrix.Width];
-        for (int i = 0; i < matrix.Height; i++)
-            for (int j = 0; j < matrix.Width; j++) array[i, j] = matrix[i, j];
-
-        return array;
-    }
-
-    /// <summary>Преобразует массив в вектор фреймворка.</summary>
-    private static Vector LinearRegressionVector(double[] values)
-    {
-        var vector = new Vector(values.Length);
-        for (int i = 0; i < values.Length; i++) vector[i] = values[i];
-        return vector;
     }
 }

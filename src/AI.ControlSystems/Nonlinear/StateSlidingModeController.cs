@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using System;
 using AI.ClassicMath.MatrixUtils;
 using AI.ControlSystems.Internal;
@@ -55,7 +56,7 @@ public sealed class StateSlidingModeController
 
         try
         {
-            determinant = LU.Determinant(sb);
+            determinant = LuDecomposition.Determinant(sb);
         }
         catch (InvalidOperationException)
         {

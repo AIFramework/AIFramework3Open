@@ -159,8 +159,7 @@ public sealed partial class MathOneHomeRatchetTests
     {
         // Дом: Cov ×3, Pearson, CorrelationCoefficient ×2, Skewness, ExcessKurtosis, [Obsolete] Asymmetry и Excess, AverageRanks
         ["src/AI/Statistics/Statistic.Descriptive.cs"] = 11,
-        // Ковариационная матрица столбцов — элементы считает Statistic.Cov; сжатие к диагонали поверх неё
-        ["src/AI.Econometrics/Numerics/LinearAlgebra.cs"] = 1,
+        // Сжатие ковариации к диагонали поверх Matrix.GetCovMatrixFromColumns
         ["src/AI.Economics/Portfolio/MeanVariance.cs"] = 1,
         // Привязка stat.corr
         ["src/AI.Script.Std/StatModule.cs"] = 1,
@@ -388,6 +387,33 @@ public sealed partial class MathOneHomeRatchetTests
         new Regex(Definition + @"TrySolveStep|DampedStep|LevenbergMarquardt\w*|\w*Tridiagonal\w*|\w*Thomas\w*|MatrixExp\w*|Expm\w*)\s*\("
             + @"|class (?:LevenbergMarquardt|Tridiagonal|MatrixExponential)\b"),
         s_solvers);
+
+    /// <summary>
+    /// Исключение Гаусса, записанное руками: из строки вычитается кратное другой строки
+    /// (<c>a[i, j] -= f * a[k, j]</c>). Разложение общего вида одно — LuDecomposition (на срезах Span).
+    /// </summary>
+    private static readonly Dictionary<string, int> s_elimination = new(StringComparer.Ordinal)
+    {
+        // приведение к форме Хессенберга внутри QR-алгоритма собственных чисел — часть алгоритма, не СЛАУ
+        ["src/AI.ClassicMath/MatrixUtils/Eigen.General.cs"] = 1,
+        // шаг симплекс-метода по таблице — операция ЛП, не СЛАУ
+        ["src/AI.Solvers.Optimization/Simplex.cs"] = 2,
+    };
+
+    [Fact]
+    public void DenseElimination_IsWrittenOnce() => AssertRatchet(
+        "исключение Гаусса и LU — AI.HighLevelFunctions.LuDecomposition",
+        new Regex(@"\w+\[(\w+), (\w+)\]\s*-=\s*[\w.]+\s*\*\s*\w+\[(\w+), \2\]|\w+\[(\w+)\]\[(\w+)\]\s*-=\s*[\w.]+\s*\*\s*\w+\[(\w+)\]\[\5\]"),
+        s_elimination);
+
+    /// <summary>
+    /// Линейная алгебра на двумерных массивах в эконометрике и экономике: после перевода на Matrix её нет.
+    /// </summary>
+    [Fact]
+    public void EconometricArrayAlgebra_IsGone() => AssertRatchet(
+        "линейная алгебра эконометрики — Matrix, CholeskyDecomposition, LuDecomposition",
+        new Regex(@"\bLinearAlgebra\.\w+\s*\(|\bEconMath\.(?:Inverse|SolveLinear)\s*\(|class LinearAlgebra\b"),
+        new Dictionary<string, int>(StringComparer.Ordinal));
 
     // --- механика храповика ---
 

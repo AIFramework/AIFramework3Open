@@ -73,13 +73,8 @@ public partial class Matrix : IAlgebraicStructure<double>, IEquatable<Matrix>, I
                 throw new InvalidOperationException("Матрица не является квадратной");
             }
 
-            if (IsZero)
-            {
-                return 0;
-            }
-
-            // LU с выбором главного элемента. Эвристики IsTriangle и IsDiagonal приближённые и
-            // для определителя не годятся: почти диагональная матрица — не диагональная
+            // Канон LU (AI.HighLevelFunctions.LuDecomposition), как numpy.linalg.det. Эвристики IsTriangle
+            // и IsDiagonal приближённые и для определителя не годятся: почти диагональная матрица — не диагональная
             return PivotedDeterminant();
         }
     }
@@ -440,23 +435,25 @@ public partial class Matrix : IAlgebraicStructure<double>, IEquatable<Matrix>, I
     /// </summary>
     public static Matrix operator *(Matrix A, Matrix B)
     {
-        Matrix C = new Matrix(A.Height, B.Width);
-
-        int n = A.Width;
-
         if (!(A.Width == B.Height))
         {
             throw new InvalidOperationException("Can't multiply given matrices");
         }
 
-        for (int i = 0; i < A.Height; i++)
+        int rows = A.Height, inner = A.Width, columns = B.Width;
+        Matrix C = new Matrix(rows, columns);
+        double[] a = A.Data, b = B.Data, c = C.Data;
+
+        // Порядок i-k-j: строка B читается подряд, строка C накапливается подряд
+        for (int i = 0; i < rows; i++)
         {
-            for (int j = 0; j < B.Width; j++)
+            Span<double> target = c.AsSpan(i * columns, columns);
+
+            for (int k = 0; k < inner; k++)
             {
-                for (int k = 0; k < n; k++)
-                {
-                    C[i, j] += A[i, k] * B[k, j];
-                }
+                double factor = a[(i * inner) + k];
+                ReadOnlySpan<double> source = b.AsSpan(k * columns, columns);
+                for (int j = 0; j < columns; j++) target[j] += factor * source[j];
             }
         }
 
@@ -505,6 +502,15 @@ public partial class Matrix : IAlgebraicStructure<double>, IEquatable<Matrix>, I
 
         return left!.Shape != right!.Shape || !left.Data.ElementWiseEqual(right.Data);
     }
+
+    /// <summary>
+    /// Двумерный массив как матрица: данные копируются один раз
+    /// </summary>
+    /// <remarks>
+    /// Позволяет передавать <c>double[,]</c> туда, где ждут <see cref="Matrix"/>. В циклах преобразование
+    /// не повторять: каждое создаёт новую матрицу.
+    /// </remarks>
+    public static implicit operator Matrix(double[,] data) => data is null ? null : new Matrix(data);
     #endregion
 
 }

@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
 
@@ -227,7 +228,7 @@ public static class QpSolver
             }
         }
 
-        double[] solution = LU.Solve(kkt, rhs).ToArray();
+        double[] solution = LuDecomposition.Solve(kkt, rhs).ToArray();
 
         return (solution[..n], solution[n..]);
     }

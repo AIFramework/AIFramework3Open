@@ -1,3 +1,5 @@
+using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 using System;
 
 namespace AI.Econometrics.Numerics;
@@ -87,28 +89,21 @@ internal static class Ols
         int k = x.GetLength(1);
         if (n <= k) return null;
 
-        var xtx = new double[k, k];
-        var xty = new double[k];
-
-        for (int i = 0; i < n; i++)
-        {
-            for (int a = 0; a < k; a++)
-            {
-                xty[a] += x[i, a] * y[i];
-                for (int b = 0; b < k; b++) xtx[a, b] += x[i, a] * x[i, b];
-            }
-        }
+        var design = new Matrix(x);
+        Matrix xtx = design.Gram();
 
         // Свободный член не штрафуется: иначе регуляризация смещает уровень ряда
         if (ridge > 0)
             for (int a = 1; a < k; a++) xtx[a, a] += ridge;
 
-        double[,]? inverse = EconMath.Inverse(xtx);
-        if (inverse is null) return null;
+        // XᵀX симметрична: решение через Холецкого; вырожденная матрица — null, как и прежде
+        if (!CholeskyDecomposition.TryDecompose(xtx, out Matrix factor)) return null;
 
-        var beta = new double[k];
+        double[] beta = CholeskyDecomposition.SolveFactored(factor, design.TransposeMultiply(y));
+        Matrix inverseMatrix = CholeskyDecomposition.InverseFromFactor(factor);
+        var inverse = new double[k, k];
         for (int a = 0; a < k; a++)
-            for (int b = 0; b < k; b++) beta[a] += inverse[a, b] * xty[b];
+            for (int b = 0; b < k; b++) inverse[a, b] = inverseMatrix[a, b];
 
         var residuals = new double[n];
         double rss = 0, tss = 0, mean = 0;

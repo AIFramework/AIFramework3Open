@@ -1,5 +1,6 @@
 using System;
 using AI.Geometry.Primitives;
+using AI.HighLevelFunctions;
 using Vector = AI.DataStructs.Algebraic.Vector;
 
 namespace AI.Geometry.Fitting;
@@ -36,7 +37,8 @@ public static class CircleFit
         };
         double[] rhs = { sxz, syz, sz };
 
-        var abc = Solve3x3(A, rhs);
+        // Система 3×3 решается каноном LU ядра; вырожденная (точки на одной прямой) — исключение
+        Vector abc = LuDecomposition.Solve(A, rhs);
         double a = abc[0], b = abc[1], c = abc[2];
         double cx = a / 2.0;
         double cy = b / 2.0;
@@ -90,38 +92,5 @@ public static class CircleFit
         }
 
         return (bestCircle, bestInliers);
-    }
-
-    private static double[] Solve3x3(double[,] A, double[] b)
-    {
-        var aug = new double[3, 4];
-        for (int i = 0; i < 3; i++)
-        {
-            for (int j = 0; j < 3; j++) aug[i, j] = A[i, j];
-            aug[i, 3] = b[i];
-        }
-
-        for (int col = 0; col < 3; col++)
-        {
-            int pivot = col;
-            for (int row = col + 1; row < 3; row++)
-                if (Math.Abs(aug[row, col]) > Math.Abs(aug[pivot, col]))
-                    pivot = row;
-
-            for (int j = 0; j < 4; j++)
-                (aug[col, j], aug[pivot, j]) = (aug[pivot, j], aug[col, j]);
-
-            double div = aug[col, col];
-            for (int j = col; j < 4; j++) aug[col, j] /= div;
-
-            for (int row = 0; row < 3; row++)
-            {
-                if (row == col) continue;
-                double f = aug[row, col];
-                for (int j = col; j < 4; j++) aug[row, j] -= f * aug[col, j];
-            }
-        }
-
-        return new[] { aug[0, 3], aug[1, 3], aug[2, 3] };
     }
 }

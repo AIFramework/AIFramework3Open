@@ -1,3 +1,5 @@
+using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 using System;
 
 namespace AI.Econometrics.Numerics;
@@ -44,8 +46,8 @@ internal sealed class LogisticRegression
 
         for (int iteration = 1; iteration <= maxIterations; iteration++)
         {
-            var xtwx = new double[k, k];
-            var xtwz = new double[k];
+            var xtwx = new Matrix(k, k);
+            var xtwz = new Vector(k);
 
             for (int i = 0; i < n; i++)
             {
@@ -65,12 +67,10 @@ internal sealed class LogisticRegression
 
             for (int a = 1; a < k; a++) xtwx[a, a] += ridge;
 
-            double[,]? inverse = EconMath.Inverse(xtwx);
-            if (inverse is null) break;
+            // XᵀWX симметрична: шаг IRLS — решение через Холецкого
+            if (!CholeskyDecomposition.TryDecompose(xtwx, out Matrix factor)) break;
 
-            var next = new double[k];
-            for (int a = 0; a < k; a++)
-                for (int b = 0; b < k; b++) next[a] += inverse[a, b] * xtwz[b];
+            double[] next = CholeskyDecomposition.SolveFactored(factor, xtwz);
 
             double shift = 0;
             for (int a = 0; a < k; a++) shift += Math.Abs(next[a] - _beta[a]);

@@ -222,7 +222,7 @@ public static class UnscentedTransform
         return new UnscentedResult(imageMean, covariance, cross, divide(cross).Transpose());
     }
 
-    // P⁻¹·B для положительно определенной P через разложение Холецкого
+    // P⁻¹·B для положительно определенной P: разложение и подстановки — канон Холецкого, по столбцам B
     private static Matrix Solve(Matrix covariance, Matrix right)
     {
         Matrix lower = AI.HighLevelFunctions.CholeskyDecomposition.Decompose(covariance);
@@ -231,27 +231,11 @@ public static class UnscentedTransform
 
         for (int column = 0; column < right.Width; column++)
         {
-            var y = new double[n];
+            var b = new Vector(n);
+            for (int i = 0; i < n; i++) b[i] = right[i, column];
 
-            for (int i = 0; i < n; i++)
-            {
-                double sum = right[i, column];
-
-                for (int k = 0; k < i; k++)
-                    sum -= lower[i, k] * y[k];
-
-                y[i] = sum / lower[i, i];
-            }
-
-            for (int i = n - 1; i >= 0; i--)
-            {
-                double sum = y[i];
-
-                for (int k = i + 1; k < n; k++)
-                    sum -= lower[k, i] * result[k, column];
-
-                result[i, column] = sum / lower[i, i];
-            }
+            Vector x = AI.HighLevelFunctions.CholeskyDecomposition.SolveFactored(lower, b);
+            for (int i = 0; i < n; i++) result[i, column] = x[i];
         }
 
         return result;

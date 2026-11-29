@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using System.Globalization;
 using System.Text;
 using AI.ClassicMath.AlgorithmAnalysis;
@@ -49,7 +50,7 @@ public static class MathDemoRunner
 
         var a = a0.Copy();
         var b = b0.Clone();
-        var x = Gauss.SolvingEquations(a, b);
+        var x = LuDecomposition.Solve(a, b);
         var sb = new StringBuilder();
         sb.AppendLine(MathParseHelper.FormatVector(x, "Решение x:"));
         return sb.ToString().Trim();
@@ -62,8 +63,8 @@ public static class MathDemoRunner
         if (b.Count != a.Height || a.Height != a.Width)
             throw new InvalidOperationException("Крамер: нужна квадратная A и b размера n.");
 
-        var k = new Kramer();
-        var x = k.SolvingEquations(a.Copy(), b.Clone());
+        // Правило Крамера свелось к канону LU (Kramer — переходник [Obsolete])
+        var x = LuDecomposition.Solve(a, b);
         return MathParseHelper.FormatVector(x, "Решение x:");
     }
 

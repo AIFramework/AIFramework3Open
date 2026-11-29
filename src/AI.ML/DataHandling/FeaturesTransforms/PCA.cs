@@ -12,7 +12,7 @@ namespace AI.ML.DataHandling.FeaturesTransforms;
 public class PCA
 {
     /// <summary>
-    /// Число итераций
+    /// Наибольшее число проходов сингулярного разложения
     /// </summary>
     public int Iterations { get; set; } = 50;
 
@@ -22,13 +22,13 @@ public class PCA
     public PCAInfo Info { get; protected set; }
 
     /// <summary>
-    /// Собственные числа ков матрицы
+    /// Дисперсии вдоль главных компонент (собственные числа выборочной ковариационной матрицы, делитель n − 1),
+    /// по убыванию; как explained_variance_ в sklearn
     /// </summary>
     public Vector Eigenvalues { get; protected set; }
 
-
     /// <summary>
-    /// Значение сходимости (если разница в RQ алгоритме выше, срабатывает исключение)
+    /// Допуск невязки собственной пары, ниже которого разложение считается сошедшимся (<see cref="PCAInfo.IsConvergence"/>)
     /// </summary>
     public double Eps { get; set; } = 0.5;
 
@@ -37,17 +37,22 @@ public class PCA
     /// </summary>
     public Matrix Components => _pca;
 
+    /// <summary>
+    /// Средние признаков обучающей выборки; <see cref="Transform(Matrix, bool)"/> вычитает их перед проекцией
+    /// </summary>
+    public Vector Mean => _mean?.Clone();
+
     // Число компонент
     private readonly int? _k;
     // Матрица преобразования
     private Matrix _pca;
+    // Центр обучающей выборки
+    private Vector _mean;
 
     /// <summary>
     /// Корень из собственных чисел ков матрицы
     /// </summary>
     private Vector _sqrtEigenvalues;
-
-
 
     /// <summary>
     /// Метод главных компонент
@@ -61,76 +66,107 @@ public class PCA
     /// <summary>
     /// Обучение PCA
     /// </summary>
-    /// <param name="matrix">Матрица данных</param>
+    /// <remarks>
+    /// Как <c>sklearn.decomposition.PCA</c>: признаки центрируются, главные компоненты — правые сингулярные
+    /// векторы центрированной матрицы данных, дисперсии — σ²/(n − 1). Ковариационная матрица не строится:
+    /// её обусловленность — квадрат обусловленности данных, и малые компоненты теряли бы точность. Знак
+    /// компоненты выбран, как в sklearn: наибольший по модулю элемент положителен.
+    /// </remarks>
+    /// <param name="matrix">Матрица данных: строка — объект, столбец — признак</param>
+    /// <exception cref="ArgumentException">Объектов меньше двух</exception>
     public PCAInfo Train(Matrix matrix)
     {
+        ArgumentNullException.ThrowIfNull(matrix);
 
-        Matrix var_matrix = Matrix.GetCovMatrixFromColumns(matrix); // Получение кор. матрицы
+        int samples = matrix.Height, features = matrix.Width;
 
-        // Ковариационная матрица симметрична, поэтому используется симметричный решатель
-        // ядра (метод вращений). Прежний путь - неявная QR-итерация с восстановлением
-        // векторов через систему с регуляризацией - давал неортогональные компоненты:
-        // скалярное произведение соседних доходило до 3e-4 вместо нуля.
-        (Vector spectrum, Matrix components) =
-            Eigen.Symmetric(var_matrix, EigenOrder.Descending, Iterations * 4);
+        if (samples < 2)
+            throw new ArgumentException("Для метода главных компонент нужны хотя бы два объекта.", nameof(matrix));
+
+        _mean = new Vector(features);
+        for (int j = 0; j < features; j++)
+        {
+            double sum = 0;
+            for (int i = 0; i < samples; i++) sum += matrix[i, j];
+            _mean[j] = sum / samples;
+        }
+
+        Matrix centred = Center(matrix);
+        (_, double[] sigma, Matrix v) = Svd.Decompose(centred, Math.Max(Iterations, 1) * 4);
+
+        var spectrum = new Vector(features);
+        for (int j = 0; j < features; j++) spectrum[j] = sigma[j] * sigma[j] / (samples - 1);
+
+        FlipSigns(v);
 
         Info = new PCAInfo();
 
         // Определение числа компонент
-        int k = _k == null ? var_matrix.Height : _k.Value;
-        k = k > var_matrix.Height ? var_matrix.Height : k;
+        int k = _k == null ? features : Math.Min(_k.Value, features);
 
-        var eigenvalues = spectrum;
+        Info.SaveVar = 0;
+        Info.LastVar = 0;
+        for (int i = 0; i < k; i++) Info.SaveVar += spectrum[i]; // Объясненная дисперсия
+        for (int i = k; i < features; i++) Info.LastVar += spectrum[i]; // Остаточная дисперсия
 
-        // Оценка качества
-        if (k == var_matrix.Height)
-        {
-            Info.SaveVar = eigenvalues.Sum();
-            Info.LastVar = 0;
-        }
-        else
-        {
-            Info.SaveVar = 0;
-            Info.LastVar = 0;
-            int i = 0;
-            for (; i < k; i++) Info.SaveVar += eigenvalues[i]; // Объясненная дисперсия
-            for (; i < eigenvalues.Count; i++) Info.LastVar += eigenvalues[i]; // Остаточная дисперсия
-        }
-
-        // Мера сходимости: наибольшая невязка ||A·v - λ·v|| по всем найденным парам
-        Info.EpsEigenvalues = Residual(var_matrix, spectrum, components);
+        // Мера сходимости: наибольшая невязка ||C·v - λ·v|| по всем найденным парам, C = XᵀX/(n − 1)
+        Info.EpsEigenvalues = Residual(centred, spectrum, v);
         Info.IsConvergence = Info.EpsEigenvalues <= Eps;
 
-        Eigenvalues = eigenvalues.CutAndZero(k); // Топ k собственных чисел
-        _sqrtEigenvalues = Eigenvalues.Transform(Math.Sqrt); // Корнм из собственных чисел (для нормализации)
+        Eigenvalues = spectrum.CutAndZero(k); // Топ k собственных чисел
+        _sqrtEigenvalues = Eigenvalues.Transform(Math.Sqrt); // Корни из собственных чисел (для нормализации)
 
-        _pca = new Matrix(var_matrix.Height, k); // Матрица преобразования: столбцы - компоненты
+        _pca = new Matrix(features, k); // Матрица преобразования: столбцы - компоненты
 
         for (int component = 0; component < k; component++)
-            for (int row = 0; row < var_matrix.Height; row++)
-                _pca[row, component] = components[row, component];
+            for (int row = 0; row < features; row++)
+                _pca[row, component] = v[row, component];
 
         return Info;
     }
 
-
-    // Наибольшая невязка собственной пары: max_k ||A·v_k - λ_k·v_k||_inf
-    private static double Residual(Matrix a, Vector values, Matrix vectors)
+    // Знак компоненты: наибольший по модулю элемент положителен (sklearn, svd_flip по строкам Vᵀ)
+    private static void FlipSigns(Matrix v)
     {
-        int n = a.Height;
+        for (int column = 0; column < v.Width; column++)
+        {
+            int largest = 0;
+            for (int row = 1; row < v.Height; row++)
+                if (Math.Abs(v[row, column]) > Math.Abs(v[largest, column])) largest = row;
+
+            if (v[largest, column] < 0)
+                for (int row = 0; row < v.Height; row++) v[row, column] = -v[row, column];
+        }
+    }
+
+    // Данные минус средние обучения
+    private Matrix Center(Matrix data)
+    {
+        if (data.Width != _mean.Count)
+            throw new ArgumentException($"Признаков {data.Width}, а модель обучена на {_mean.Count}.", nameof(data));
+
+        var centred = new Matrix(data.Height, data.Width);
+        for (int i = 0; i < data.Height; i++)
+            for (int j = 0; j < data.Width; j++) centred[i, j] = data[i, j] - _mean[j];
+
+        return centred;
+    }
+
+    // Наибольшая невязка собственной пары ковариационной матрицы: max_k ||Xᵀ(X·v_k)/(n − 1) − λ_k·v_k||_inf
+    private static double Residual(Matrix centred, Vector values, Matrix vectors)
+    {
+        int n = centred.Width;
         double worst = 0;
 
         for (int k = 0; k < n; k++)
         {
+            var column = new Vector(n);
+            for (int i = 0; i < n; i++) column[i] = vectors[i, k];
+            Vector projected = centred.MulMatrOnVectColumn(column);
+            Vector back = centred.TransposeMultiply(projected);
+
             for (int i = 0; i < n; i++)
-            {
-                double sum = 0;
-
-                for (int j = 0; j < n; j++)
-                    sum += a[i, j] * vectors[j, k];
-
-                worst = Math.Max(worst, Math.Abs(sum - (values[k] * vectors[i, k])));
-            }
+                worst = Math.Max(worst, Math.Abs((back[i] / (centred.Height - 1)) - (values[k] * column[i])));
         }
 
         return worst;
@@ -168,17 +204,18 @@ public class PCA
     }
 
     /// <summary>
-    /// Прямое преобразование
+    /// Прямое преобразование: проекция центрированных данных на главные компоненты
     /// </summary>
     /// <param name="data">Данные</param>
-    /// <param name="isNormal">Нормализовывать ли</param>
+    /// <param name="isNormal">Нормализовывать ли (делить на корень из дисперсии компоненты, как whiten в sklearn)</param>
     public Matrix Transform(Matrix data, bool isNormal = false)
     {
 
         if (_pca == null)
             throw new Exception("Обучите алгоритм PCA!");
 
-        Matrix res = data * _pca;
+        // Как sklearn: проекция центрированных данных (средние — с обучения)
+        Matrix res = Center(data) * _pca;
 
         // Нужна ли нормализация 
         if (isNormal)

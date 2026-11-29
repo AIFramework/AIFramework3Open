@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 using AI.Insights;
 using AI.Econometrics.Numerics;
 using AI.Statistics;
@@ -236,40 +237,36 @@ public static class QuantileRegression
             throw new ArgumentException("Число строк матрицы должно совпадать с длиной отклика.", nameof(y));
 
         int n = x.Height, k = x.Width + 1;
-        var design = new double[n, k];
-        var response = new double[n];
+        var design = new Matrix(n, k);
 
         for (int i = 0; i < n; i++)
         {
             design[i, 0] = 1;
             for (int j = 0; j < x.Width; j++) design[i, j + 1] = x[i, j];
-            response[i] = y[i];
         }
 
         var labels = new List<string> { "const" };
         for (int j = 0; j < x.Width; j++)
             labels.Add(names is not null && j < names.Count ? names[j] : $"x{j + 1}");
 
-        double[] beta = Solve(design, response, quantile);
+        Vector beta = Solve(design, y, quantile);
+        Vector fitted = design.MulMatrOnVectColumn(beta);
 
         var residuals = new Vector(n);
         double objective = 0;
 
         for (int i = 0; i < n; i++)
         {
-            double prediction = 0;
-            for (int j = 0; j < k; j++) prediction += design[i, j] * beta[j];
-
-            residuals[i] = response[i] - prediction;
+            residuals[i] = y[i] - fitted[i];
             objective += Loss(residuals[i], quantile);
         }
 
         double baseline = 0;
-        double[] sorted = [.. response.OrderBy(v => v)];
+        double[] sorted = [.. y.OrderBy(v => v)];
         double reference = AI.Statistics.Quantile.OfSorted(sorted, quantile);
-        foreach (double value in response) baseline += Loss(value - reference, quantile);
+        foreach (double value in y) baseline += Loss(value - reference, quantile);
 
-        double[] errors = Bootstrap(design, response, quantile, bootstrapSamples, seed, k);
+        double[] errors = Bootstrap(design, y, quantile, bootstrapSamples, seed, k);
 
         var coefficients = new List<Coefficient>(k);
         for (int j = 0; j < k; j++)
@@ -332,42 +329,36 @@ public static class QuantileRegression
     }
 
     /// <summary>Итеративно взвешенный МНК для асимметричной функции потерь.</summary>
-    private static double[] Solve(double[,] design, double[] y, double quantile)
+    private static Vector Solve(Matrix design, Vector y, double quantile)
     {
-        int n = design.GetLength(0), k = design.GetLength(1);
+        int n = design.Height, k = design.Width;
         var names = new List<string>();
         for (int j = 0; j < k; j++) names.Add($"b{j}");
 
         var options = new RegressionOptions { AddIntercept = false };
         RegressionResult start = LinearRegression.FitDesign(design, y, names, options, "старт");
 
-        var beta = new double[k];
+        var beta = new Vector(k);
         for (int j = 0; j < k; j++) beta[j] = start.Coefficients[j].Estimate;
 
         const double floor = 1e-6;
+        var weights = new Vector(n);
 
         for (int iteration = 0; iteration < 200; iteration++)
         {
-            var weights = new double[n];
+            Vector fitted = design.MulMatrOnVectColumn(beta);
 
             for (int i = 0; i < n; i++)
             {
-                double prediction = 0;
-                for (int j = 0; j < k; j++) prediction += design[i, j] * beta[j];
-
-                double residual = y[i] - prediction;
+                double residual = y[i] - fitted[i];
                 double asymmetric = residual >= 0 ? quantile : 1 - quantile;
                 weights[i] = asymmetric / Math.Max(Math.Abs(residual), floor);
             }
 
-            double[,] gram = LinearAlgebra.WeightedGram(design, weights);
-            for (int j = 0; j < k; j++) gram[j, j] += 1e-10;
+            // XᵀWX симметрична: Холецкий. Не положительно определена — шаг невозможен, итерации обрываются
+            if (!CholeskyDecomposition.TryDecompose(design.Gram(weights), out Matrix factor)) break;
 
-            double[,]? inverse = EconMath.Inverse(gram);
-            if (inverse is null) break;
-
-            double[] updated = LinearAlgebra.Multiply(
-                inverse, LinearAlgebra.WeightedCross(design, weights, y));
+            Vector updated = CholeskyDecomposition.SolveFactored(factor, design.TransposeMultiply(y, weights));
 
             double shift = 0;
             for (int j = 0; j < k; j++) shift += Math.Abs(updated[j] - beta[j]);
@@ -381,18 +372,18 @@ public static class QuantileRegression
 
     /// <summary>Стандартные ошибки бутстрапом по парам наблюдений.</summary>
     private static double[] Bootstrap(
-        double[,] design, double[] y, double quantile, int samples, int seed, int k)
+        Matrix design, Vector y, double quantile, int samples, int seed, int k)
     {
         if (samples <= 1) return new double[k];
 
         Random rng = RandomEngine.Create(seed);
-        int n = design.GetLength(0);
-        var draws = new List<double[]>(samples);
+        int n = design.Height;
+        var draws = new List<Vector>(samples);
 
         for (int b = 0; b < samples; b++)
         {
-            var resampledX = new double[n, k];
-            var resampledY = new double[n];
+            var resampledX = new Matrix(n, k);
+            var resampledY = new Vector(n);
 
             for (int i = 0; i < n; i++)
             {

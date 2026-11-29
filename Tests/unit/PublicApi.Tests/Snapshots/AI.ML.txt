@@ -461,6 +461,7 @@ namespace AI.ML.DataHandling.FeaturesTransforms
         public double Eps { get; set; }
         public AI.ML.DataHandling.FeaturesTransforms.PCAInfo Info { get; protected set; }
         public int Iterations { get; set; }
+        public AI.DataStructs.Algebraic.Vector Mean { get; }
         public AI.ML.DataHandling.FeaturesTransforms.PCAInfo Train(AI.DataStructs.Algebraic.Matrix matrix) { }
         public AI.ML.DataHandling.FeaturesTransforms.PCAInfo Train(AI.DataStructs.Algebraic.Vector[] vectors) { }
         public AI.DataStructs.Algebraic.Matrix Transform(AI.DataStructs.Algebraic.Matrix data, bool isNormal = false) { }

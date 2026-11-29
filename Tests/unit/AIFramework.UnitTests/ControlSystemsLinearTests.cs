@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using AI.ClassicMath.MatrixUtils;
 using AI.ControlSystems.Identification;
 using AI.ControlSystems.Linear;
@@ -334,7 +335,7 @@ public class ControlSystemsLinearTests
                     normal[i, j] += rows[k][i] * rows[k][j];
             }
 
-        Vector batch = LU.Solve(normal, right);
+        Vector batch = LuDecomposition.Solve(normal, right);
         for (int i = 0; i < 3; i++)
             Assert.Equal(batch[i], rls.Theta[i], 5);
 

@@ -315,6 +315,8 @@ namespace AI.ClassicMath.MatrixUtils
                 "eigenvectors"})]
         public static System.ValueTuple<AI.DataStructs.Algebraic.Vector, AI.DataStructs.Algebraic.Matrix> ComputeVector(AI.DataStructs.Algebraic.Matrix A, int maxIter = 200, double eps = 1E-12) { }
     }
+    [System.Obsolete("Используйте AI.HighLevelFunctions.LuDecomposition — единственную реализацию LU-ра" +
+        "зложения.")]
     [System.Serializable]
     public static class LU
     {
@@ -419,11 +421,15 @@ namespace AI.ClassicMath.MatrixUtils.FindFraction
 }
 namespace AI.MathUtils.Algebra
 {
+    [System.Obsolete("Используйте AI.HighLevelFunctions.LuDecomposition.Solve — единственную реализацию" +
+        " решения СЛАУ общего вида.")]
     [System.Serializable]
     public static class Gauss
     {
         public static AI.DataStructs.Algebraic.Vector SolvingEquations(AI.DataStructs.Algebraic.Matrix A, AI.DataStructs.Algebraic.Vector B) { }
     }
+    [System.Obsolete("Используйте AI.HighLevelFunctions.LuDecomposition.Solve — единственную реализацию" +
+        " решения СЛАУ общего вида.")]
     [System.Serializable]
     public class Kramer
     {

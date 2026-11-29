@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
 using Xunit;
@@ -82,7 +83,7 @@ public class MatrixInverseDeterminantTests
                 for (int j = 0; j < n; j++)
                     a[i, j] = ((rng.NextDouble() * 2) - 1) * scale;
 
-            double expected = LU.Determinant(a);
+            double expected = LuDecomposition.Determinant(a);
             double actual = a.Determinant;
 
             Assert.True(Math.Abs(actual - expected) <= 1e-10 * Math.Abs(expected), $"попытка {trial}: {actual} против {expected}");

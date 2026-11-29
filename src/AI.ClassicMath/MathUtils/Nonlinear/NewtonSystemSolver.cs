@@ -1,5 +1,6 @@
 #nullable enable
 
+using AI.HighLevelFunctions;
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
 using System;
@@ -161,7 +162,7 @@ public static class NewtonSystemSolver
 
         try
         {
-            double[] direction = LU.Solve(matrix, right).ToArray();
+            double[] direction = LuDecomposition.Solve(matrix, right).ToArray();
 
             if (Array.TrueForAll(direction, double.IsFinite))
                 return direction;

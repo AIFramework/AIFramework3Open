@@ -4,6 +4,7 @@ using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
 using AI.Econometrics.Numerics;
+using AI.HighLevelFunctions;
 
 namespace AI.Economics.Pricing;
 
@@ -66,6 +67,9 @@ public sealed record ConjointResult : IInterpretable
     /// <summary>Разброс индивидуальных полезностей по популяции; пуст для агрегатной модели.</summary>
     public IReadOnlyList<double> HeterogeneityStdDev { get; init; } = [];
 
+    /// <summary>Метод Ньютона остановлен из-за потери положительной определённости информационной матрицы.</summary>
+    internal bool InformationLost { get; init; }
+
     /// <inheritdoc />
     public Interpretation Interpret()
     {
@@ -121,6 +125,9 @@ public sealed record ConjointResult : IInterpretable
                 "атрибутами. Проверьте, не был ли дизайн слишком сложным для восприятия.")
             .WarningIf(insignificant > 0,
                 $"{insignificant} уровней незначимы: их полезность неотличима от базового уровня.")
+            .WarningIf(InformationLost,
+                "Информационная матрица по ходу метода Ньютона перестала быть положительно определённой: " +
+                "оценки остановлены на последнем шаге, стандартные ошибки и p-значения не определены.")
             .WarningIf(!IsHierarchical,
                 "Агрегатная модель приписывает всем респондентам одинаковые предпочтения. " +
                 "На неоднородной аудитории она смещает симуляцию долей — сравните с байесовской версией.")
@@ -173,6 +180,9 @@ public sealed class MultinomialLogit
     /// <returns>Оценки, важности атрибутов и качество модели.</returns>
     /// <exception cref="ArgumentNullException">Аргументы не заданы.</exception>
     /// <exception cref="ArgumentException">Заданий нет.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Информационная матрица в начальной точке не положительно определена: столбцы плана линейно зависимы.
+    /// </exception>
     public ConjointResult Fit(IReadOnlyList<ChoiceTask> tasks, ConjointDesign design, int maxIterations = 50)
     {
         ArgumentNullException.ThrowIfNull(tasks);
@@ -185,12 +195,13 @@ public sealed class MultinomialLogit
 
         double[][][] encoded = Encode(tasks, design);
 
-        double[,]? lastInverse = null;
+        Matrix? lastFactor = null;
+        bool informationLost = false;
 
         for (int iteration = 0; iteration < maxIterations; iteration++)
         {
-            var gradient = new double[k];
-            var information = new double[k, k];
+            var gradient = new Vector(k);
+            var information = new Matrix(k, k);
 
             for (int t = 0; t < tasks.Count; t++)
             {
@@ -213,19 +224,26 @@ public sealed class MultinomialLogit
                     for (int b = 0; b < k; b++) information[a, b] -= mean[a] * mean[b];
             }
 
-            // Небольшая регуляризация: в дробном плане часть столбцов почти коллинеарна
-            for (int a = 0; a < k; a++) information[a, a] += 1e-6;
+            if (!CholeskyDecomposition.TryDecompose(information, out Matrix factor))
+            {
+                if (iteration == 0)
+                    throw new InvalidOperationException(
+                        "Информационная матрица не является положительно определённой в начальной точке: " +
+                        "столбцы плана линейно зависимы, полезности не идентифицируются.");
 
-            double[,]? inverse = EconMath.Inverse(information);
-            if (inverse is null) break;
-            lastInverse = inverse;
+                // Оценки остаются с предыдущего шага, но стандартные ошибки по матрице из другой точки не подставляются
+                informationLost = true;
+                lastFactor = null;
+                break;
+            }
+
+            lastFactor = factor;
+            Vector newtonStep = CholeskyDecomposition.SolveFactored(factor, gradient);
 
             double shift = 0;
             for (int a = 0; a < k; a++)
             {
-                double step = 0;
-                for (int b = 0; b < k; b++) step += inverse[a, b] * gradient[b];
-                step = EconMath.Clamp(step, -2, 2);
+                double step = Math.Clamp(newtonStep[a], -2, 2);
                 _beta[a] += step;
                 shift += Math.Abs(step);
             }
@@ -233,11 +251,16 @@ public sealed class MultinomialLogit
             if (shift < 1e-9) break;
         }
 
+        Matrix? estimateCovariance = lastFactor is null ? null : CholeskyDecomposition.InverseFromFactor(lastFactor);
+
         _standardErrors = new double[k];
         for (int a = 0; a < k; a++)
-            _standardErrors[a] = lastInverse is null ? double.NaN : Math.Sqrt(Math.Max(lastInverse[a, a], 0));
+            _standardErrors[a] = estimateCovariance is null ? double.NaN : Math.Sqrt(Math.Max(estimateCovariance[a, a], 0));
 
-        return BuildResult(tasks, design, encoded, _beta, _standardErrors, isHierarchical: false, []);
+        return BuildResult(tasks, design, encoded, _beta, _standardErrors, isHierarchical: false, []) with
+        {
+            InformationLost = informationLost,
+        };
     }
 
     /// <summary>

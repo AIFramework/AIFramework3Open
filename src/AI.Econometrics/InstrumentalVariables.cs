@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 using AI.Insights;
 using AI.Econometrics.Numerics;
 
@@ -204,28 +205,8 @@ public static class InstrumentalVariables
 
         int exogenousCount = exogenous?.Width ?? 0;
         int k = 1 + exogenousCount + endogenous.Width;
-        int instrumentCount = 1 + exogenousCount + instruments.Width;
 
-        var x = new double[n, k];
-        var z = new double[n, instrumentCount];
-        var response = new double[n];
-
-        for (int i = 0; i < n; i++)
-        {
-            x[i, 0] = 1;
-            z[i, 0] = 1;
-
-            for (int j = 0; j < exogenousCount; j++)
-            {
-                x[i, 1 + j] = exogenous![i, j];
-                z[i, 1 + j] = exogenous[i, j];
-            }
-
-            for (int j = 0; j < endogenous.Width; j++) x[i, 1 + exogenousCount + j] = endogenous[i, j];
-            for (int j = 0; j < instruments.Width; j++) z[i, 1 + exogenousCount + j] = instruments[i, j];
-
-            response[i] = y[i];
-        }
+        (Matrix x, Matrix z) = BuildBlocks(endogenous, exogenous, instruments);
 
         var names = new List<string> { "const" };
         for (int j = 0; j < exogenousCount; j++)
@@ -233,7 +214,7 @@ public static class InstrumentalVariables
         for (int j = 0; j < endogenous.Width; j++)
             names.Add(endogenousNames is not null && j < endogenousNames.Count ? endogenousNames[j] : $"d{j + 1}");
 
-        (double[] beta, double[,] covariance, double[] residuals) = Solve(x, z, response, robust);
+        (Vector beta, Matrix covariance, Vector residuals) = Solve(x, z, y, robust);
 
         var coefficients = BuildCoefficients(names, beta, covariance, n - k);
 
@@ -244,7 +225,7 @@ public static class InstrumentalVariables
             AddIntercept = false,
         };
 
-        RegressionResult ols = LinearRegression.FitDesign(x, response, names, options, "МНК");
+        RegressionResult ols = LinearRegression.FitDesign(x, y, names, options, "МНК");
 
         int restrictions = Math.Max(0, instruments.Width - endogenous.Width);
         double sargan = restrictions > 0 ? Sargan(z, residuals) : 0;
@@ -262,7 +243,7 @@ public static class InstrumentalVariables
             OveridentifyingRestrictions = restrictions,
             HausmanStatistic = hausman,
             HausmanPValue = hausmanP,
-            Residuals = LinearRegression.ToVector(residuals),
+            Residuals = residuals,
             Observations = n,
         };
     }
@@ -288,67 +269,37 @@ public static class InstrumentalVariables
         int k = 1 + exogenousCount + endogenous.Width;
         int instrumentCount = 1 + exogenousCount + instruments.Width;
 
-        var x = new double[n, k];
-        var z = new double[n, instrumentCount];
-        var response = new double[n];
+        (Matrix x, Matrix z) = BuildBlocks(endogenous, exogenous, instruments);
 
-        for (int i = 0; i < n; i++)
-        {
-            x[i, 0] = 1;
-            z[i, 0] = 1;
+        // Вторая ступень: весовая матрица из моментных условий первой, Σ u²·z·zᵀ
+        var squared = new Vector(n);
+        for (int i = 0; i < n; i++) squared[i] = first.Residuals[i] * first.Residuals[i];
 
-            for (int j = 0; j < exogenousCount; j++)
-            {
-                x[i, 1 + j] = exogenous![i, j];
-                z[i, 1 + j] = exogenous[i, j];
-            }
+        // Весовая матрица симметрична: Холецкий вместо обращения. Обратная нужна сама —
+        // в «хлебе» и в квадратичной форме Хансена, — поэтому строится один раз по множителю
+        if (!CholeskyDecomposition.TryDecompose(z.Gram(squared), out Matrix weightFactor))
+            throw new ArgumentException("Моментные условия вырождены.", nameof(instruments));
 
-            for (int j = 0; j < endogenous.Width; j++) x[i, 1 + exogenousCount + j] = endogenous[i, j];
-            for (int j = 0; j < instruments.Width; j++) z[i, 1 + exogenousCount + j] = instruments[i, j];
+        Matrix weightInverse = CholeskyDecomposition.InverseFromFactor(weightFactor);
 
-            response[i] = y[i];
-        }
+        Matrix ztx = z.Transpose() * x;
+        Vector zty = z.TransposeMultiply(y);
 
-        // Вторая ступень: весовая матрица из моментных условий первой
-        var weight = new double[instrumentCount, instrumentCount];
-        for (int i = 0; i < n; i++)
-        {
-            double u = first.Residuals[i];
-            for (int a = 0; a < instrumentCount; a++)
-                for (int b = 0; b < instrumentCount; b++) weight[a, b] += u * u * z[i, a] * z[i, b];
-        }
+        Matrix left = ztx.Transpose() * weightInverse;
+        Matrix bread = left * ztx;
 
-        double[,] weightInverse = EconMath.Inverse(weight)
-            ?? throw new ArgumentException("Моментные условия вырождены.", nameof(instruments));
+        if (!CholeskyDecomposition.TryDecompose(bread, out Matrix breadFactor))
+            throw new ArgumentException("Матрица моментов вырождена.", nameof(instruments));
 
-        double[,] zt = LinearAlgebra.Transpose(z);
-        double[,] ztx = LinearAlgebra.Multiply(zt, x);
-        double[] zty = LinearAlgebra.Multiply(zt, response);
+        Vector beta = CholeskyDecomposition.SolveFactored(breadFactor, left.MulMatrOnVectColumn(zty));
+        Matrix breadInverse = CholeskyDecomposition.InverseFromFactor(breadFactor);
 
-        double[,] xtz = LinearAlgebra.Transpose(ztx);
-        double[,] left = LinearAlgebra.Multiply(xtz, weightInverse);
-        double[,] bread = LinearAlgebra.Multiply(left, ztx);
-
-        double[,] breadInverse = EconMath.Inverse(bread)
-            ?? throw new ArgumentException("Матрица моментов вырождена.", nameof(instruments));
-
-        double[] rhs = LinearAlgebra.Multiply(left, zty);
-        double[] beta = LinearAlgebra.Multiply(breadInverse, rhs);
-
-        var residuals = new double[n];
-        for (int i = 0; i < n; i++)
-        {
-            double prediction = 0;
-            for (int j = 0; j < k; j++) prediction += x[i, j] * beta[j];
-            residuals[i] = response[i] - prediction;
-        }
+        Vector fitted = x.MulMatrOnVectColumn(beta);
+        var residuals = new Vector(n);
+        for (int i = 0; i < n; i++) residuals[i] = y[i] - fitted[i];
 
         // Статистика Хансена: n умножить на минимизированную квадратичную форму
-        var moments = new double[instrumentCount];
-        for (int a = 0; a < instrumentCount; a++)
-            for (int i = 0; i < n; i++) moments[a] += z[i, a] * residuals[i];
-
-        double hansen = LinearAlgebra.QuadraticForm(moments, weightInverse);
+        double hansen = weightInverse.QuadraticForm(z.TransposeMultiply(residuals));
         int restrictions = instrumentCount - k;
 
         var names = new List<string> { "const" };
@@ -366,77 +317,92 @@ public static class InstrumentalVariables
                 ? Distributions.ChiSquarePValue(hansen, restrictions)
                 : 1,
             OveridentifyingRestrictions = Math.Max(0, restrictions),
-            Residuals = LinearRegression.ToVector(residuals),
+            Residuals = residuals,
         };
     }
 
-    /// <summary>Решает систему двухшагового МНК и возвращает ковариацию коэффициентов.</summary>
-    private static (double[] Beta, double[,] Covariance, double[] Residuals) Solve(
-        double[,] x, double[,] z, double[] y, bool robust)
+    /// <summary>
+    /// Матрица плана <c>[1, W, D]</c> и матрица инструментов <c>[1, W, Z]</c>: экзогенные регрессоры
+    /// инструментируют сами себя.
+    /// </summary>
+    private static (Matrix X, Matrix Z) BuildBlocks(Matrix endogenous, Matrix? exogenous, Matrix instruments)
     {
-        int n = x.GetLength(0), k = x.GetLength(1);
+        int n = endogenous.Height;
+        int exogenousCount = exogenous?.Width ?? 0;
+        int k = 1 + exogenousCount + endogenous.Width;
+        int m = 1 + exogenousCount + instruments.Width;
 
-        double[,] zt = LinearAlgebra.Transpose(z);
-        double[,] ztz = LinearAlgebra.Multiply(zt, z);
-        double[,] ztzInverse = EconMath.Inverse(ztz)
-            ?? throw new ArgumentException("Матрица инструментов вырождена.", nameof(z));
+        var x = new Matrix(n, k);
+        var z = new Matrix(n, m);
 
-        double[,] ztx = LinearAlgebra.Multiply(zt, x);
-        double[] zty = LinearAlgebra.Multiply(zt, y);
-
-        double[,] xtz = LinearAlgebra.Transpose(ztx);
-        double[,] left = LinearAlgebra.Multiply(xtz, ztzInverse);
-        double[,] bread = LinearAlgebra.Multiply(left, ztx);
-
-        double[,] breadInverse = EconMath.Inverse(bread)
-            ?? throw new ArgumentException(
-                "Структурное уравнение не идентифицировано: проверьте инструменты.", nameof(z));
-
-        double[] rhs = LinearAlgebra.Multiply(left, zty);
-        double[] beta = LinearAlgebra.Multiply(breadInverse, rhs);
-
-        // Остатки считаются по фактическим регрессорам, а не по спроецированным
-        var residuals = new double[n];
         for (int i = 0; i < n; i++)
         {
-            double prediction = 0;
-            for (int j = 0; j < k; j++) prediction += x[i, j] * beta[j];
-            residuals[i] = y[i] - prediction;
+            x[i, 0] = 1;
+            z[i, 0] = 1;
+
+            for (int j = 0; j < exogenousCount; j++)
+            {
+                x[i, 1 + j] = exogenous![i, j];
+                z[i, 1 + j] = exogenous[i, j];
+            }
+
+            for (int j = 0; j < endogenous.Width; j++) x[i, 1 + exogenousCount + j] = endogenous[i, j];
+            for (int j = 0; j < instruments.Width; j++) z[i, 1 + exogenousCount + j] = instruments[i, j];
         }
 
-        double[,] covariance;
+        return (x, z);
+    }
+
+    /// <summary>Решает систему двухшагового МНК и возвращает ковариацию коэффициентов.</summary>
+    private static (Vector Beta, Matrix Covariance, Vector Residuals) Solve(
+        Matrix x, Matrix z, Vector y, bool robust)
+    {
+        int n = x.Height, k = x.Width;
+
+        // ZᵀZ симметрична: Холецкий. Обратная нужна сама — она даёт коэффициенты проекции
+        // Π = (ZᵀZ)⁻¹ZᵀX, — поэтому строится один раз по множителю
+        if (!CholeskyDecomposition.TryDecompose(z.Gram(), out Matrix instrumentFactor))
+            throw new ArgumentException("Матрица инструментов вырождена.", nameof(z));
+
+        Matrix ztzInverse = CholeskyDecomposition.InverseFromFactor(instrumentFactor);
+
+        Matrix ztx = z.Transpose() * x;
+        Vector zty = z.TransposeMultiply(y);
+
+        // left = XᵀZ(ZᵀZ)⁻¹ = Πᵀ, хлеб XᵀP_ZX = Πᵀ·ZᵀX симметричен и положительно определён
+        Matrix left = ztx.Transpose() * ztzInverse;
+        Matrix bread = left * ztx;
+
+        if (!CholeskyDecomposition.TryDecompose(bread, out Matrix breadFactor))
+            throw new ArgumentException(
+                "Структурное уравнение не идентифицировано: проверьте инструменты.", nameof(z));
+
+        Vector beta = CholeskyDecomposition.SolveFactored(breadFactor, left.MulMatrOnVectColumn(zty));
+        Matrix breadInverse = CholeskyDecomposition.InverseFromFactor(breadFactor);
+
+        // Остатки считаются по фактическим регрессорам, а не по спроецированным
+        Vector fitted = x.MulMatrOnVectColumn(beta);
+        var residuals = new Vector(n);
+        for (int i = 0; i < n; i++) residuals[i] = y[i] - fitted[i];
+
+        Matrix covariance;
 
         if (robust)
         {
-            double[,] projection = LinearAlgebra.Multiply(LinearAlgebra.Multiply(z, ztzInverse), zt);
-            var xHat = new double[n, k];
+            // Спроецированные регрессоры P_Z·X = Z·Π без проектора n×n
+            Matrix xHat = z * left.Transpose();
 
-            for (int i = 0; i < n; i++)
-                for (int j = 0; j < k; j++)
-                {
-                    double sum = 0;
-                    for (int t = 0; t < n; t++) sum += projection[i, t] * x[t, j];
-                    xHat[i, j] = sum;
-                }
+            var squared = new Vector(n);
+            for (int i = 0; i < n; i++) squared[i] = residuals[i] * residuals[i];
 
-            var meat = new double[k, k];
-            for (int i = 0; i < n; i++)
-            {
-                double e2 = residuals[i] * residuals[i];
-                for (int a = 0; a < k; a++)
-                    for (int b = 0; b < k; b++) meat[a, b] += e2 * xHat[i, a] * xHat[i, b];
-            }
-
-            covariance = LinearAlgebra.Multiply(LinearAlgebra.Multiply(breadInverse, meat), breadInverse);
+            covariance = breadInverse * xHat.Gram(squared) * breadInverse;
         }
         else
         {
             double rss = residuals.Sum(e => e * e);
             double sigmaSquared = rss / Math.Max(1, n - k);
 
-            covariance = new double[k, k];
-            for (int a = 0; a < k; a++)
-                for (int b = 0; b < k; b++) covariance[a, b] = sigmaSquared * breadInverse[a, b];
+            covariance = breadInverse * sigmaSquared;
         }
 
         return (beta, covariance, residuals);
@@ -444,12 +410,12 @@ public static class InstrumentalVariables
 
     /// <summary>Собирает записи о коэффициентах из оценок и ковариационной матрицы.</summary>
     private static IReadOnlyList<Coefficient> BuildCoefficients(
-        IReadOnlyList<string> names, double[] beta, double[,] covariance, int df)
+        IReadOnlyList<string> names, Vector beta, Matrix covariance, int df)
     {
-        var coefficients = new List<Coefficient>(beta.Length);
+        var coefficients = new List<Coefficient>(beta.Count);
         int degrees = Math.Max(1, df);
 
-        for (int j = 0; j < beta.Length; j++)
+        for (int j = 0; j < beta.Count; j++)
         {
             double error = Math.Sqrt(Math.Max(covariance[j, j], 0));
             double t = error > 0 ? beta[j] / error : double.NaN;
@@ -465,30 +431,30 @@ public static class InstrumentalVariables
 
     /// <summary>F-статистики исключённых инструментов по каждому эндогенному регрессору.</summary>
     private static IReadOnlyList<FirstStage> FirstStageDiagnostics(
-        double[,] z, Matrix endogenous, int exogenousCount, IReadOnlyList<string>? names)
+        Matrix z, Matrix endogenous, int exogenousCount, IReadOnlyList<string>? names)
     {
-        int n = z.GetLength(0);
-        int total = z.GetLength(1);
+        int n = z.Height;
+        int total = z.Width;
         int excluded = total - 1 - exogenousCount;
         var stages = new List<FirstStage>(endogenous.Width);
 
+        var full = new List<string>();
+        for (int j = 0; j < total; j++) full.Add($"z{j}");
+
+        // Ограниченная модель — только свободный член и экзогенные регрессоры, одна на все ступени
+        var restricted = new Matrix(n, 1 + exogenousCount);
+        var restrictedNames = new List<string> { "const" };
+        for (int j = 0; j < exogenousCount; j++) restrictedNames.Add($"w{j + 1}");
+
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < 1 + exogenousCount; j++) restricted[i, j] = z[i, j];
+
         for (int e = 0; e < endogenous.Width; e++)
         {
-            var response = new double[n];
-            for (int i = 0; i < n; i++) response[i] = endogenous[i, e];
-
-            var full = new List<string>();
-            for (int j = 0; j < total; j++) full.Add($"z{j}");
+            Vector response = endogenous.GetVector(e, 0);
 
             RegressionResult unrestricted = LinearRegression.FitDesign(
                 z, response, full, new RegressionOptions { AddIntercept = false }, "первая ступень");
-
-            var restricted = new double[n, 1 + exogenousCount];
-            var restrictedNames = new List<string> { "const" };
-            for (int j = 0; j < exogenousCount; j++) restrictedNames.Add($"w{j + 1}");
-
-            for (int i = 0; i < n; i++)
-                for (int j = 0; j < 1 + exogenousCount; j++) restricted[i, j] = z[i, j];
 
             RegressionResult baseline = LinearRegression.FitDesign(
                 restricted, response, restrictedNames,
@@ -517,9 +483,9 @@ public static class InstrumentalVariables
     }
 
     /// <summary>Статистика Саргана на сверхидентифицирующие ограничения.</summary>
-    private static double Sargan(double[,] z, double[] residuals)
+    private static double Sargan(Matrix z, Vector residuals)
     {
-        int n = z.GetLength(0), m = z.GetLength(1);
+        int n = z.Height, m = z.Width;
         var names = new List<string>();
         for (int j = 0; j < m; j++) names.Add($"z{j}");
 

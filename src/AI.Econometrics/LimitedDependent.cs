@@ -247,8 +247,8 @@ public static class LimitedDependent
         int n = x.Height, k = x.Width + 1;
         if (n <= k) throw new ArgumentException("Наблюдений должно быть больше числа параметров.", nameof(x));
 
-        var design = new double[n, k];
-        var response = new double[n];
+        var design = new Matrix(n, k);
+        var response = new Vector(n);
 
         for (int i = 0; i < n; i++)
         {
@@ -273,9 +273,9 @@ public static class LimitedDependent
 
     /// <summary>Логит или пробит методом Ньютона.</summary>
     private static LimitedDependentResult FitBinary(
-        double[,] design, double[] y, IReadOnlyList<string> names, LimitedDependentModel model)
+        Matrix design, Vector y, IReadOnlyList<string> names, LimitedDependentModel model)
     {
-        int n = design.GetLength(0), k = design.GetLength(1);
+        int n = design.Height, k = design.Width;
 
         foreach (double value in y)
             if (value is not (0 or 1))
@@ -288,12 +288,12 @@ public static class LimitedDependent
             : EconMath.NormalInv(Math.Clamp(mean, 1e-6, 1 - 1e-6));
 
         bool converged = false;
-        double[,] hessianInverse = LinearAlgebra.Identity(k);
+        Matrix? information = null;
 
         for (int iteration = 0; iteration < MaxIterations; iteration++)
         {
             var gradient = new double[k];
-            var hessian = new double[k, k];
+            var hessian = new Matrix(k, k);
 
             for (int i = 0; i < n; i++)
             {
@@ -325,13 +325,11 @@ public static class LimitedDependent
                 }
             }
 
-            for (int a = 0; a < k; a++) hessian[a, a] += 1e-8;
+            // Информационная матрица XᵀWX симметрична: шаг Ньютона — решение через Холецкого, без гребня
+            if (!CholeskyDecomposition.TryDecompose(hessian, out Matrix factor)) break;
 
-            double[,]? inverse = EconMath.Inverse(hessian);
-            if (inverse is null) break;
-
-            hessianInverse = inverse;
-            double[] step = LinearAlgebra.Multiply(inverse, gradient);
+            information = factor;
+            Vector step = CholeskyDecomposition.SolveFactored(factor, gradient);
 
             double magnitude = 0;
             for (int j = 0; j < k; j++)
@@ -389,7 +387,7 @@ public static class LimitedDependent
         return new LimitedDependentResult
         {
             Model = model,
-            Coefficients = BuildCoefficients(names, beta, hessianInverse, n - k),
+            Coefficients = BuildCoefficients(names, beta, InverseOrIdentity(information, k), n - k),
             MarginalEffects = effects,
             LogLikelihood = logLikelihood,
             NullLogLikelihood = nullLogLikelihood,
@@ -404,9 +402,9 @@ public static class LimitedDependent
 
     /// <summary>Тобит методом максимального правдоподобия.</summary>
     private static LimitedDependentResult FitTobit(
-        double[,] design, double[] y, IReadOnlyList<string> names, double censorPoint)
+        Matrix design, Vector y, IReadOnlyList<string> names, double censorPoint)
     {
-        int n = design.GetLength(0), k = design.GetLength(1);
+        int n = design.Height, k = design.Width;
 
         RegressionResult start = LinearRegression.FitDesign(
             design, y, names, new RegressionOptions { AddIntercept = false }, "начальное приближение");
@@ -446,7 +444,7 @@ public static class LimitedDependent
         var beta = new double[k];
         for (int j = 0; j < k; j++) beta[j] = estimate[j];
 
-        double[,] covariance = NumericalCovariance(Negative, estimate, k);
+        Matrix covariance = NumericalCovariance(Negative, estimate, k);
 
         var fitted = new Vector(n);
         int censored = 0;
@@ -496,9 +494,9 @@ public static class LimitedDependent
 
     /// <summary>Пуассоновская или отрицательная биномиальная регрессия при заданной сверхдисперсии.</summary>
     private static LimitedDependentResult FitCount(
-        double[,] design, double[] y, IReadOnlyList<string> names, double alpha)
+        Matrix design, Vector y, IReadOnlyList<string> names, double alpha)
     {
-        int n = design.GetLength(0), k = design.GetLength(1);
+        int n = design.Height, k = design.Width;
 
         foreach (double value in y)
             if (value < 0) throw new ArgumentException("Счётный отклик не может быть отрицательным.", nameof(y));
@@ -507,12 +505,12 @@ public static class LimitedDependent
         beta[0] = Math.Log(Math.Max(y.Average(), 1e-6));
 
         bool converged = false;
-        double[,] hessianInverse = LinearAlgebra.Identity(k);
+        Matrix? information = null;
 
         for (int iteration = 0; iteration < MaxIterations; iteration++)
         {
             var gradient = new double[k];
-            var hessian = new double[k, k];
+            var hessian = new Matrix(k, k);
 
             for (int i = 0; i < n; i++)
             {
@@ -530,13 +528,11 @@ public static class LimitedDependent
                 }
             }
 
-            for (int a = 0; a < k; a++) hessian[a, a] += 1e-8;
+            // Информационная матрица XᵀWX симметрична: шаг Ньютона — решение через Холецкого, без гребня
+            if (!CholeskyDecomposition.TryDecompose(hessian, out Matrix factor)) break;
 
-            double[,]? inverse = EconMath.Inverse(hessian);
-            if (inverse is null) break;
-
-            hessianInverse = inverse;
-            double[] step = LinearAlgebra.Multiply(inverse, gradient);
+            information = factor;
+            Vector step = CholeskyDecomposition.SolveFactored(factor, gradient);
 
             double magnitude = 0;
             for (int j = 0; j < k; j++)
@@ -572,7 +568,7 @@ public static class LimitedDependent
         return new LimitedDependentResult
         {
             Model = alpha > 0 ? LimitedDependentModel.NegativeBinomial : LimitedDependentModel.Poisson,
-            Coefficients = BuildCoefficients(names, beta, hessianInverse, n - k),
+            Coefficients = BuildCoefficients(names, beta, InverseOrIdentity(information, k), n - k),
             MarginalEffects = effects,
             LogLikelihood = logLikelihood,
             NullLogLikelihood = nullLogLikelihood,
@@ -587,7 +583,7 @@ public static class LimitedDependent
 
     /// <summary>Отрицательная биномиальная регрессия с оценкой сверхдисперсии по профилю правдоподобия.</summary>
     private static LimitedDependentResult FitNegativeBinomial(
-        double[,] design, double[] y, IReadOnlyList<string> names)
+        Matrix design, Vector y, IReadOnlyList<string> names)
     {
         double Profile(double[] parameters)
         {
@@ -615,25 +611,29 @@ public static class LimitedDependent
     }
 
     /// <summary>Ковариационная матрица из численного гессиана.</summary>
-    private static double[,] NumericalCovariance(Func<double[], double> negativeLogLikelihood, double[] point, int k)
+    private static Matrix NumericalCovariance(Func<double[], double> negativeLogLikelihood, double[] point, int k)
     {
-        double[,] hessian = AI.HighLevelFunctions.NumericalDifferentiation.Hessian(negativeLogLikelihood, point);
+        var hessian = new Matrix(NumericalDifferentiation.Hessian(negativeLogLikelihood, point));
 
-        for (int a = 0; a < k; a++) hessian[a, a] += 1e-10;
-
-        return EconMath.Inverse(hessian) ?? LinearAlgebra.Identity(k);
+        return CholeskyDecomposition.TryDecompose(hessian, out Matrix factor)
+            ? CholeskyDecomposition.InverseFromFactor(factor)
+            : Matrix.Identity(k);
     }
+
+    /// <summary>Обратная информационная матрица по множителю Холецкого последнего шага.</summary>
+    private static Matrix InverseOrIdentity(Matrix? factor, int k) =>
+        factor is null ? Matrix.Identity(k) : CholeskyDecomposition.InverseFromFactor(factor);
 
     /// <summary>Собирает записи коэффициентов из оценок и ковариационной матрицы.</summary>
     private static IReadOnlyList<Coefficient> BuildCoefficients(
-        IReadOnlyList<string> names, double[] beta, double[,] covariance, int df)
+        IReadOnlyList<string> names, double[] beta, Matrix covariance, int df)
     {
         var coefficients = new List<Coefficient>(beta.Length);
         int degrees = Math.Max(1, df);
 
         for (int j = 0; j < beta.Length; j++)
         {
-            double error = j < covariance.GetLength(0) ? Math.Sqrt(Math.Max(covariance[j, j], 0)) : 0;
+            double error = j < covariance.Height ? Math.Sqrt(Math.Max(covariance[j, j], 0)) : 0;
             double t = error > 0 ? beta[j] / error : 0;
             double p = error > 0 ? Distributions.TPValue(t, degrees) : 1;
 

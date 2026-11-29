@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
-using AI.Econometrics.Numerics;
+using AI.HighLevelFunctions;
 
 namespace AI.Economics.Forecasting;
 
@@ -154,6 +154,10 @@ public static class HierarchicalReconciliation
     /// <returns>Согласованные прогнозы и диагностика сдвигов.</returns>
     /// <exception cref="ArgumentNullException">Аргументы не заданы.</exception>
     /// <exception cref="ArgumentException">Размерности не согласованы.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Для МНК и MinT: матрица <c>S'W^-1 S</c> не положительно определена — столбцы матрицы суммирования
+    /// линейно зависимы.
+    /// </exception>
     public static ReconciliationResult Reconcile(
         IReadOnlyList<HierarchyNode> nodes,
         Matrix summing,
@@ -175,9 +179,9 @@ public static class HierarchicalReconciliation
         if (nodes.Count != total)
             throw new ArgumentException("Число узлов должно совпадать с числом строк матрицы.", nameof(nodes));
 
-        double[,] g = BuildG(summing, method, errorVariances, total, bottom, baseForecasts);
+        Matrix g = BuildG(summing, method, errorVariances, total, bottom, baseForecasts);
+        Matrix reconciled = summing * (g * baseForecasts);
 
-        var reconciled = new Matrix(total, horizon);
         double sumAdjustment = 0;
         int counted = 0;
         double largest = 0;
@@ -185,20 +189,9 @@ public static class HierarchicalReconciliation
 
         for (int h = 0; h < horizon; h++)
         {
-            var bottomValues = new double[bottom];
-            for (int b = 0; b < bottom; b++)
-            {
-                double sum = 0;
-                for (int i = 0; i < total; i++) sum += g[b, i] * baseForecasts[i, h];
-                bottomValues[b] = sum;
-            }
-
             for (int i = 0; i < total; i++)
             {
-                double sum = 0;
-                for (int b = 0; b < bottom; b++) sum += summing[i, b] * bottomValues[b];
-                reconciled[i, h] = sum;
-
+                double sum = reconciled[i, h];
                 double original = baseForecasts[i, h];
                 if (Math.Abs(original) > 1e-9)
                 {
@@ -273,11 +266,11 @@ public static class HierarchicalReconciliation
         return (summing, nodes);
     }
 
-    private static double[,] BuildG(
+    private static Matrix BuildG(
         Matrix summing, ReconciliationMethod method, Vector? errorVariances,
         int total, int bottom, Matrix baseForecasts)
     {
-        var g = new double[bottom, total];
+        var g = new Matrix(bottom, total);
 
         if (method == ReconciliationMethod.BottomUp)
         {
@@ -323,31 +316,30 @@ public static class HierarchicalReconciliation
             return g;
         }
 
-        var weights = new double[total];
+        var inverseWeights = new Vector(total);
         for (int i = 0; i < total; i++)
         {
-            weights[i] = method == ReconciliationMethod.MinTraceDiagonal && errorVariances is not null
+            double weight = method == ReconciliationMethod.MinTraceDiagonal && errorVariances is not null
                 ? Math.Max(errorVariances[i], 1e-9)
                 : 1.0;
+            inverseWeights[i] = 1 / weight;
         }
 
-        // G = (S' W^-1 S)^-1 S' W^-1
-        var sws = new double[bottom, bottom];
-        for (int a = 0; a < bottom; a++)
-            for (int b = 0; b < bottom; b++)
-                for (int i = 0; i < total; i++)
-                    sws[a, b] += summing[i, a] * summing[i, b] / weights[i];
+        // G = (S' W^-1 S)^-1 S' W^-1: столбец G узла i — решение системы с правой частью S_i' / w_i
+        if (!CholeskyDecomposition.TryDecompose(summing.Gram(inverseWeights), out Matrix factor))
+            throw new InvalidOperationException(
+                "Матрица S'W^-1 S не является положительно определённой: столбцы матрицы суммирования " +
+                "линейно зависимы, и согласование методом наименьших квадратов не определено. " +
+                "Проверьте матрицу суммирования или выберите согласование снизу вверх.");
 
-        double[,]? inverse = EconMath.Inverse(sws);
-        if (inverse is null) return BuildG(summing, ReconciliationMethod.BottomUp, null, total, bottom, baseForecasts);
+        var rightHandSide = new Vector(bottom);
+        for (int i = 0; i < total; i++)
+        {
+            for (int a = 0; a < bottom; a++) rightHandSide[a] = summing[i, a] * inverseWeights[i];
 
-        for (int b = 0; b < bottom; b++)
-            for (int i = 0; i < total; i++)
-            {
-                double value = 0;
-                for (int a = 0; a < bottom; a++) value += inverse[b, a] * summing[i, a] / weights[i];
-                g[b, i] = value;
-            }
+            Vector column = CholeskyDecomposition.SolveFactored(factor, rightHandSide);
+            for (int b = 0; b < bottom; b++) g[b, i] = column[b];
+        }
 
         return g;
     }

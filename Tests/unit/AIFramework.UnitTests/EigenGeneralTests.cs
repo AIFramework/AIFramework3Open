@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
 using Xunit;
@@ -76,7 +77,7 @@ public class EigenGeneralTests
             Assert.Equal(trace, sum.Real, 9);
             Assert.Equal(0, sum.Imaginary, 9);
             Assert.Equal(traceSquare, squares.Real, 8);
-            Assert.Equal(LU.Determinant(a), product.Real, 8);
+            Assert.Equal(LuDecomposition.Determinant(a), product.Real, 8);
             Assert.Equal(0, product.Imaginary, 8);
         }
     }

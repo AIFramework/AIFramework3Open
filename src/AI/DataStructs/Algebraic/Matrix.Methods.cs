@@ -81,12 +81,8 @@ public partial class Matrix
             throw new InvalidOperationException("Matrix is not squared");
         }
 
-        if (IsZero)
-        {
-            throw new InvalidOperationException("Matrix is zero");
-        }
-
-        // LU с выбором главного элемента и относительным порогом вырожденности. Прежде «почти
+        // Канон LU (AI.HighLevelFunctions.LuDecomposition) с относительным порогом вырожденности: нулевая
+        // и вырожденная матрица — отказ с номером зависимого столбца. Прежде «почти
         // диагональная» матрица обращалась по одной диагонали, а остальные — через миноры, O(n⁵),
         // с абсолютным порогом |det| < 1e-10, который отвергал хорошо обусловленные матрицы малого масштаба
         return PivotedInverse();
@@ -240,17 +236,103 @@ public partial class Matrix
     /// <returns></returns>
     public Vector MulMatrOnVectColumn(Vector vectCol)
     {
-        Vector outp = new Vector(Height);
+        if (vectCol.Count != Width)
+            throw new ArgumentException($"Длина вектора {vectCol.Count} не равна числу столбцов матрицы {Width}.", nameof(vectCol));
 
-        for (int i = 0; i < Height; i++)
+        int width = Width;
+        var result = new double[Height];
+
+        for (int i = 0; i < result.Length; i++)
         {
-            for (int j = 0; j < Width; j++)
+            ReadOnlySpan<double> row = Data.AsSpan(i * width, width);
+            double sum = 0;
+            for (int j = 0; j < width; j++) sum += row[j] * vectCol[j];
+            result[i] = sum;
+        }
+
+        return new Vector(result);
+    }
+
+    /// <summary>
+    /// Матрица Грама <c>Aᵀ·W·A</c> с диагональными весами без построения <c>Aᵀ</c>
+    /// </summary>
+    /// <param name="weights">Веса строк (диагональ W); <c>null</c> — единичные</param>
+    /// <returns>Симметричная матрица порядка <see cref="Width"/></returns>
+    public Matrix Gram(Vector weights = null)
+    {
+        if (weights != null && weights.Count != Height)
+            throw new ArgumentException($"Весов {weights.Count}, а строк {Height}.", nameof(weights));
+
+        int n = Height, k = Width;
+        var gram = new Matrix(k, k);
+        double[] g = gram.Data;
+
+        for (int i = 0; i < n; i++)
+        {
+            ReadOnlySpan<double> row = Data.AsSpan(i * k, k);
+            double w = weights == null ? 1 : weights[i];
+
+            for (int a = 0; a < k; a++)
             {
-                outp[i] += this[i, j] * vectCol[j];
+                double factor = w * row[a];
+                Span<double> target = g.AsSpan(a * k, k);
+                for (int b = a; b < k; b++) target[b] += factor * row[b];
             }
         }
 
-        return outp;
+        for (int a = 0; a < k; a++)
+            for (int b = 0; b < a; b++) g[(a * k) + b] = g[(b * k) + a];
+
+        return gram;
+    }
+
+    /// <summary>
+    /// Произведение <c>Aᵀ·W·y</c> с диагональными весами без построения <c>Aᵀ</c>
+    /// </summary>
+    /// <param name="y">Вектор длины <see cref="Height"/></param>
+    /// <param name="weights">Веса строк (диагональ W); <c>null</c> — единичные</param>
+    public Vector TransposeMultiply(Vector y, Vector weights = null)
+    {
+        if (y.Count != Height)
+            throw new ArgumentException($"Длина вектора {y.Count} не равна числу строк матрицы {Height}.", nameof(y));
+
+        if (weights != null && weights.Count != Height)
+            throw new ArgumentException($"Весов {weights.Count}, а строк {Height}.", nameof(weights));
+
+        int n = Height, k = Width;
+        var result = new double[k];
+
+        for (int i = 0; i < n; i++)
+        {
+            ReadOnlySpan<double> row = Data.AsSpan(i * k, k);
+            double factor = (weights == null ? 1 : weights[i]) * y[i];
+            for (int a = 0; a < k; a++) result[a] += factor * row[a];
+        }
+
+        return new Vector(result);
+    }
+
+    /// <summary>
+    /// Квадратичная форма <c>xᵀ·A·x</c>
+    /// </summary>
+    /// <param name="x">Вектор длины порядка матрицы</param>
+    public double QuadraticForm(Vector x)
+    {
+        if (!IsSquared || x.Count != Width)
+            throw new ArgumentException($"Квадратичная форма: матрица {Height}×{Width}, вектор длины {x.Count}.", nameof(x));
+
+        int n = Width;
+        double total = 0;
+
+        for (int i = 0; i < n; i++)
+        {
+            ReadOnlySpan<double> row = Data.AsSpan(i * n, n);
+            double sum = 0;
+            for (int j = 0; j < n; j++) sum += row[j] * x[j];
+            total += x[i] * sum;
+        }
+
+        return total;
     }
 
     /// <summary>
@@ -341,17 +423,18 @@ public partial class Matrix
     /// <returns>Р’РѕР·РІСЂР°С‰Р°РµС‚ С‚СЂР°РЅСЃРїРѕРЅРёСЂРѕРІР°РЅРЅСѓСЋ РјР°С‚СЂРёС†Сѓ</returns>
     public Matrix Transpose()
     {
-        double[,] T = new double[Width, Height];
+        int height = Height, width = Width;
+        var transposed = new Matrix(width, height);
 
-        for (int i = 0; i < Height; i++)
+        for (int i = 0; i < height; i++)
         {
-            for (int j = 0; j < Width; j++)
+            for (int j = 0; j < width; j++)
             {
-                T[j, i] = this[i, j];
+                transposed.Data[(j * height) + i] = Data[(i * width) + j];
             }
         }
 
-        return new Matrix(T);
+        return transposed;
     }
     /// <summary>
     /// РўСЂР°РЅСЃС„РѕСЂРјРёСЂРѕРІР°РЅРёРµ РјР°С‚СЂРёС†С‹
@@ -412,19 +495,7 @@ public partial class Matrix
             throw new InvalidOperationException("Матрица не является квадратной");
         }
 
-        int n = Height;
-        double[] lu = FactorLu(out _, out _);
-        var upper = new Matrix(n, n);
-
-        for (int i = 0; i < n; i++)
-        {
-            for (int j = i; j < n; j++)
-            {
-                upper[i, j] = lu[(i * n) + j];
-            }
-        }
-
-        return upper;
+        return AI.HighLevelFunctions.LuDecomposition.Decompose(this).Upper;
     }
     /// <summary>
     /// Р’РѕР·РІСЂР°С‰Р°РµС‚ РІРµРєС‚РѕСЂ СЃ РЅСѓР¶РЅРѕРіРѕ СЃСЂРµР·Р°, РЅСѓР¶РЅС‹Р№ РёРЅРґРµРєСЃ
