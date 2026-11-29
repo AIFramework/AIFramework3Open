@@ -1516,7 +1516,9 @@ namespace AI.Economics.Marketing
         public double MediaShare { get; init; }
         public double RSquared { get; init; }
         public AI.DataStructs.Algebraic.Vector Residuals { get; init; }
+        public double Ridge { get; init; }
         public double TotalSales { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> Warnings { get; init; }
         public AI.Insights.Interpretation Interpret() { }
     }
     public sealed record UpliftDecile : System.IEquatable<AI.Economics.Marketing.UpliftDecile>

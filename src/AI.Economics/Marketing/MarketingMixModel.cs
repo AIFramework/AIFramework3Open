@@ -40,10 +40,13 @@ public sealed record MmmInput
     public bool IncludeTrend { get; init; } = true;
 
     /// <summary>
-    /// Коэффициент гребневой регуляризации. Штрафуются все коэффициенты, кроме свободного члена:
-    /// медийные каналы, тренд, сезонность и контроли.
+    /// Сила гребневой регуляризации. Штрафуются все коэффициенты, кроме свободного члена (медийные каналы, тренд,
+    /// сезонность, контроли), в стандартизованных единицах: штраф λ·Σ(s_j·b_j)², s_j — СКО регрессора, поэтому сила
+    /// не зависит от масштаба данных. По умолчанию <c>NaN</c> — сила выбирается обобщённой перекрёстной проверкой
+    /// (<see cref="OrdinaryLeastSquares.SelectRidge"/>); число ≥ 0 — заданная сила. Выбранная — в
+    /// <see cref="MmmResult.Ridge"/>.
     /// </summary>
-    public double Ridge { get; init; } = 1.0;
+    public double Ridge { get; init; } = double.NaN;
 
     /// <summary>Доля маржи в продажах — для пересчёта вклада в прибыль.</summary>
     public double MarginRate { get; init; } = 1.0;
@@ -133,6 +136,12 @@ public sealed record MmmResult : IInterpretable
 
     /// <summary>Доля маржи, использованная при расчёте ROI.</summary>
     public double MarginRate { get; init; } = 1.0;
+
+    /// <summary>Сила гребня, с которой оценены коэффициенты (заданная или выбранная перекрёстной проверкой).</summary>
+    public double Ridge { get; init; }
+
+    /// <summary>Предупреждения оценивания: сила гребня на краю сетки перекрёстной проверки.</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
 
     /// <inheritdoc />
     public Interpretation Interpret()
@@ -263,6 +272,9 @@ public static class MarketingMixModel
             start[(c * 3) + 2] = 0.0;
         }
 
+        if (!double.IsNaN(input.Ridge) && input.Ridge < 0)
+            throw new ArgumentException($"Сила гребня {input.Ridge}: должна быть неотрицательной (NaN — выбор перекрёстной проверкой).", nameof(input));
+
         double[] tuned = NelderMead.Minimize(
             p => Objective(p, spend, medians, baseColumns, y, input.Ridge),
             start, 0.4, input.TuningIterations);
@@ -271,7 +283,22 @@ public static class MarketingMixModel
         double[][] transformed = Transform(spend, decay, shape, point);
 
         double[,] design = Combine(transformed, baseColumns);
-        LeastSquaresFit fit = Regress(design, y, input.Ridge);
+        var warnings = new List<string>();
+        double ridge = input.Ridge;
+
+        if (double.IsNaN(ridge))
+        {
+            RidgeSelection selection = OrdinaryLeastSquares.SelectRidge(new Matrix(design), new Vector(y), RidgeOptions(0));
+            ridge = selection.Ridge;
+
+            if (selection.OnBoundary)
+            {
+                warnings.Add($"Сила гребня, выбранная перекрёстной проверкой ({ridge:G3}), лежит на краю сетки: минимум " +
+                    "ошибки может быть за её пределами. Задайте Ridge явно и сравните результаты.");
+            }
+        }
+
+        LeastSquaresFit fit = Regress(design, y, ridge);
 
         // Канон при линейно зависимых регрессорах (возможно лишь без гребня) даёт решение наименьшей
         // нормы; вклады каналов по нему не идентифицированы, поэтому отказ сохраняется явно
@@ -280,7 +307,11 @@ public static class MarketingMixModel
                 $"Матрица регрессоров вырождена: ранг {fit.Rank} из {fit.Parameters}. Задайте гребень Ridge > 0 " +
                 "или уберите повторяющиеся контрольные переменные.", nameof(input));
 
-        return BuildResult(input, fit, transformed, spend, decay, shape, point, baseColumns, y);
+        return BuildResult(input, fit, transformed, spend, decay, shape, point, baseColumns, y) with
+        {
+            Ridge = ridge,
+            Warnings = warnings,
+        };
     }
 
     /// <summary>
@@ -326,14 +357,23 @@ public static class MarketingMixModel
         double[][] transformed = Transform(spend, decay, shape, point);
         double[,] design = Combine(transformed, baseColumns);
 
+        // Сила не задана — преобразования подбираются по той же GCV, по которой затем выбирается сила
+        if (double.IsNaN(ridge))
+            return OrdinaryLeastSquares.SelectRidge(new Matrix(design), new Vector(y), RidgeOptions(0)).Score;
+
         // Точка с вырожденной матрицей недопустима: на ней итоговая оценка откажет
         LeastSquaresFit fit = Regress(design, y, ridge);
         return fit.Rank < fit.Parameters ? double.PositiveInfinity : fit.ResidualSumOfSquares;
     }
 
-    /// <summary>Гребневой МНК без штрафа свободного члена (столбца констант базовой линии).</summary>
+    /// <summary>
+    /// Гребневой МНК без штрафа свободного члена, штраф — в стандартизованных единицах. Прежде штраф был на
+    /// коэффициенты в исходных единицах, и сила 1 значила разное при разном масштабе регрессоров.
+    /// </summary>
     private static LeastSquaresFit Regress(double[,] design, double[] y, double ridge) =>
-        OrdinaryLeastSquares.Fit(new Matrix(design), new Vector(y), new LeastSquaresOptions { Ridge = ridge });
+        OrdinaryLeastSquares.Fit(new Matrix(design), new Vector(y), RidgeOptions(ridge));
+
+    private static LeastSquaresOptions RidgeOptions(double ridge) => new() { Ridge = ridge, StandardizedRidge = true };
 
     /// <summary>Переводит неограниченные параметры в допустимые диапазоны.</summary>
     private static (double[] Decay, double[] Shape, double[] Point) Decode(double[] parameters, double[] medians)

@@ -197,19 +197,17 @@ public static class VectorAutoregression
         var coefficients = new Matrix(k, regressors);
         var residuals = new Matrix(rows, k);
 
-        var regressorNames = new List<string> { "const" };
-        for (int lag = 1; lag <= order; lag++)
-            for (int j = 0; j < k; j++) regressorNames.Add($"{labels[j]}(-{lag})");
+        // Регрессоры у всех уравнений одни: одно разложение матрицы плана на все отклики
+        var responses = new Vector[k];
+        for (int equation = 0; equation < k; equation++) responses[equation] = ColumnTail(data, equation, order);
+
+        // Уравнениям нужны только оценки и остатки: канон напрямую, без таблиц p-значений
+        IReadOnlyList<LeastSquaresFit> fits = OrdinaryLeastSquares.FitMany(design, responses);
 
         for (int equation = 0; equation < k; equation++)
         {
-            Vector response = ColumnTail(data, equation, order);
-
-            RegressionResult fit = LinearRegression.FitDesign(
-                design, response, regressorNames,
-                new RegressionOptions { AddIntercept = false }, $"уравнение {labels[equation]}");
-
-            for (int j = 0; j < regressors; j++) coefficients[equation, j] = fit.Coefficients[j].Estimate;
+            LeastSquaresFit fit = fits[equation];
+            for (int j = 0; j < regressors; j++) coefficients[equation, j] = fit.Coefficients[j];
             for (int i = 0; i < rows; i++) residuals[i, equation] = fit.Residuals[i];
         }
 
@@ -444,30 +442,28 @@ public static class VectorAutoregression
             }
         }
 
-        var fullNames = new List<string>();
-        for (int j = 0; j < fullColumns; j++) fullNames.Add($"c{j}");
+        // Одно разложение полной матрицы на все цели и по одному — каждой ограниченной; нужны только суммы квадратов
+        var responses = new Vector[k];
+        for (int target = 0; target < k; target++) responses[target] = ColumnTail(data, target, order);
 
-        var restrictedNames = new List<string>();
-        for (int j = 0; j < restrictedColumns; j++) restrictedNames.Add($"c{j}");
+        IReadOnlyList<LeastSquaresFit> unrestrictedFits = OrdinaryLeastSquares.FitMany(full, responses);
+        var restrictedRss = new double[k, k];
+
+        for (int source = 0; source < k; source++)
+        {
+            IReadOnlyList<LeastSquaresFit> limited = OrdinaryLeastSquares.FitMany(restricted[source], responses);
+            for (int target = 0; target < k; target++) restrictedRss[source, target] = limited[target].ResidualSumOfSquares;
+        }
 
         for (int target = 0; target < k; target++)
         {
-            Vector response = ColumnTail(data, target, order);
-
-            RegressionResult unrestricted = LinearRegression.FitDesign(
-                full, response, fullNames, new RegressionOptions { AddIntercept = false }, "полная");
-
-            double rssFull = Diagnostics.Rss(unrestricted.Residuals);
+            double rssFull = unrestrictedFits[target].ResidualSumOfSquares;
 
             for (int source = 0; source < k; source++)
             {
                 if (source == target) continue;
 
-                RegressionResult limited = LinearRegression.FitDesign(
-                    restricted[source], response, restrictedNames,
-                    new RegressionOptions { AddIntercept = false }, "ограниченная");
-
-                double rssRestricted = Diagnostics.Rss(limited.Residuals);
+                double rssRestricted = restrictedRss[source, target];
                 int df = rows - fullColumns;
 
                 // Исключение лагов источника — вложенная модель: F по суммам квадратов ядра

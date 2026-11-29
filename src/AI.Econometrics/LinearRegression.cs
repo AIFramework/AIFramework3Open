@@ -384,11 +384,29 @@ public static class LinearRegression
     /// <exception cref="ArgumentException">Наблюдений не больше ранга матрицы плана или нет номеров кластеров.</exception>
     internal static RegressionResult FitDesign(
         Matrix design, Vector response, IReadOnlyList<string> names,
+        RegressionOptions options, string model) =>
+        FitDesignMany(design, [response], names, options, model)[0];
+
+    /// <summary>
+    /// Оценивает регрессии нескольких откликов на одну матрицу плана — одно разложение на все уравнения
+    /// (<see cref="OrdinaryLeastSquares.FitMany"/>).
+    /// </summary>
+    internal static IReadOnlyList<RegressionResult> FitDesignMany(
+        Matrix design, IReadOnlyList<Vector> responses, IReadOnlyList<string> names,
         RegressionOptions options, string model)
     {
-        int n = design.Height, k = design.Width;
+        IReadOnlyList<LeastSquaresFit> fits = OrdinaryLeastSquares.FitMany(design, responses, CanonOptions(options, design.Height));
 
-        LeastSquaresFit fit = OrdinaryLeastSquares.Fit(design, response, CanonOptions(options, n));
+        var results = new RegressionResult[fits.Count];
+        for (int r = 0; r < fits.Count; r++) results[r] = FromCanon(fits[r], design, names, options, model);
+        return results;
+    }
+
+    /// <summary>Перевод результата канона в эконометрическую запись.</summary>
+    private static RegressionResult FromCanon(
+        LeastSquaresFit fit, Matrix design, IReadOnlyList<string> names, RegressionOptions options, string model)
+    {
+        int n = design.Height, k = design.Width;
 
         return new RegressionResult
         {

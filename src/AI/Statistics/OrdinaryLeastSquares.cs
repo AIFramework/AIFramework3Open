@@ -3,6 +3,7 @@ using AI.DataStructs.Algebraic;
 using AI.HighLevelFunctions;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AI.Statistics;
 
@@ -50,6 +51,13 @@ public sealed record LeastSquaresOptions
     public double Ridge { get; init; }
 
     /// <summary>
+    /// Штрафовать коэффициенты гребня в стандартизованных единицах: штраф λ·Σ(s_j·b_j)², s_j — (взвешенное) СКО
+    /// столбца. Тогда сила гребня не зависит от масштаба регрессоров (как гребень после StandardScaler в sklearn).
+    /// По умолчанию <c>false</c> — штраф λ·Σb_j².
+    /// </summary>
+    public bool StandardizedRidge { get; init; }
+
+    /// <summary>
     /// Число параметров, поглощённых преобразованием данных до регрессии: фиктивные переменные объектов и периодов,
     /// вычтенные внутригрупповым преобразованием. Уменьшает остаточные степени свободы n − r − m, как если бы
     /// регрессия оценивалась с этими фиктивными переменными (LSDV). На кластерную поправку не влияет: эффекты,
@@ -68,7 +76,20 @@ public sealed class LeastSquaresFit
     public Vector StandardErrors { get; init; } = new(0);
 
     /// <summary>Таблица коэффициентов: t по Стьюденту с <see cref="DegreesOfFreedom"/> степенями свободы.</summary>
-    public IReadOnlyList<CoefficientEstimate> Table { get; init; } = [];
+    /// <remarks>
+    /// Считается при первом обращении: p-значения и квантили Стьюдента — самая дорогая часть результата, а системам
+    /// уравнений (VAR, Гренджер, вспомогательные регрессии Йохансена) нужны только оценки и остатки.
+    /// </remarks>
+    public IReadOnlyList<CoefficientEstimate> Table
+    {
+        get => _table ??= _tableFactory?.Invoke() ?? [];
+        init => _table = value;
+    }
+
+    private IReadOnlyList<CoefficientEstimate>? _table;
+
+    // Отложенное построение таблицы (чистая функция оценок и ошибок: повторный расчёт при гонке безвреден)
+    internal Func<IReadOnlyList<CoefficientEstimate>>? _tableFactory;
 
     /// <summary>Ковариационная матрица коэффициентов выбранного вида.</summary>
     public Matrix Covariance { get; init; } = new(0, 0);
@@ -143,6 +164,13 @@ public sealed class LeastSquaresFit
     public IReadOnlyList<string> Warnings { get; init; } = [];
 }
 
+/// <summary>Сила гребня, выбранная обобщённой перекрёстной проверкой.</summary>
+/// <param name="Ridge">Выбранная сила λ (в единицах <see cref="LeastSquaresOptions.Ridge"/>).</param>
+/// <param name="Score">Значение GCV при выбранной силе: n·RSS/(n − df)².</param>
+/// <param name="EffectiveParameters">Эффективное число параметров df = tr(H) при выбранной силе.</param>
+/// <param name="OnBoundary">Выбрана крайняя точка сетки: минимум может лежать за её пределами.</param>
+public sealed record RidgeSelection(double Ridge, double Score, double EffectiveParameters, bool OnBoundary);
+
 /// <summary>
 /// Метод наименьших квадратов: обычный, взвешенный, с гребнем; классическая и робастные ковариации.
 /// </summary>
@@ -179,18 +207,238 @@ public static class OrdinaryLeastSquares
     /// <exception cref="ArgumentException">Размерности не согласованы, веса отрицательны, наблюдений не больше ранга.</exception>
     public static LeastSquaresFit Fit(Matrix design, Vector response, LeastSquaresOptions? options = null)
     {
+        ArgumentNullException.ThrowIfNull(response);
+        return FitMany(design, [response], options)[0];
+    }
+
+    /// <summary>
+    /// Оценивает регрессии нескольких откликов на одну и ту же матрицу плана: одно разложение на все уравнения.
+    /// </summary>
+    /// <remarks>
+    /// Матрица плана раскладывается (QR и SVD множителя R) один раз, отражения применяются ко всем откликам сразу.
+    /// Так оцениваются системы с общими регрессорами — уравнения VAR, полные и ограниченные регрессии теста
+    /// Гренджера, вспомогательные регрессии Йохансена. Результат по каждому отклику тот же, что у
+    /// <see cref="Fit"/> по отдельности, до последнего бита: арифметика по каждому отклику та же.
+    /// </remarks>
+    /// <param name="design">Матрица плана n×k.</param>
+    /// <param name="responses">Отклики длины n.</param>
+    /// <param name="options">Настройки, общие для всех уравнений.</param>
+    /// <returns>Результаты в порядке откликов.</returns>
+    /// <exception cref="ArgumentException">Размерности не согласованы, веса отрицательны, наблюдений не больше ранга.</exception>
+    public static IReadOnlyList<LeastSquaresFit> FitMany(
+        Matrix design, IReadOnlyList<Vector> responses, LeastSquaresOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(design);
+        ArgumentNullException.ThrowIfNull(responses);
+        options ??= new LeastSquaresOptions();
+
+        int n = design.Height, k = design.Width;
+
+        foreach (Vector response in responses)
+        {
+            ArgumentNullException.ThrowIfNull(response, nameof(responses));
+            if (response.Count != n)
+                throw new ArgumentException($"Строк матрицы плана {n}, а длина отклика {response.Count}.", nameof(responses));
+        }
+
+        if (k == 0 || n < k)
+            throw new ArgumentException($"Наблюдений ({n}) должно быть не меньше числа параметров ({k}).", nameof(design));
+        if (options.AbsorbedParameters < 0)
+            throw new ArgumentException($"Поглощённых параметров {options.AbsorbedParameters}: число не может быть отрицательным.", nameof(options));
+
+        Prepared prepared = Prepare(design, options);
+        int m = prepared.Rows;
+
+        // Отклики во взвешенном виде (строки гребня — нули); отражения превратят их в Qᵀy
+        var transformed = new double[responses.Count][];
+        for (int r = 0; r < responses.Count; r++)
+        {
+            var zy = new double[m];
+            for (int i = 0; i < n; i++) zy[i] = prepared.RootWeights[i] * responses[r][i];
+            transformed[r] = zy;
+        }
+
+        // Отражения портят массив на месте, а строки Z ещё нужны робастной ковариации
+        Matrix factor = HouseholderTriangularize((double[])prepared.Z.Clone(), transformed, m, k);
+        (Matrix u, double[] sigma, Matrix v) = SingularValueDecomposition.Decompose(factor);
+
+        double tolerance = sigma[0] * Math.Max(n, k) * Epsilon;
+        int rank = 0;
+        while (rank < k && sigma[rank] > tolerance) rank++;
+
+        // (ZᵀZ)⁺ = V·Σ⁺²·Vᵀ — общая для всех уравнений
+        var pseudo = new Matrix(k, k);
+        for (int s = 0; s < rank; s++)
+        {
+            double inverseSquare = 1 / (sigma[s] * sigma[s]);
+            for (int a = 0; a < k; a++)
+                for (int b = 0; b < k; b++) pseudo.Data[(a * k) + b] += v[a, s] * v[b, s] * inverseSquare;
+        }
+
+        // Переход к исходной параметризации: β₀ = α − Σ b_j·x̄_j / c, где c — значение константы
+        var transform = Matrix.Identity(k);
+        if (prepared.Intercept >= 0)
+        {
+            double constant = design.Data[prepared.Intercept];
+            for (int j = 0; j < k; j++)
+                if (j != prepared.Intercept) transform.Data[(prepared.Intercept * k) + j] = -prepared.Means[j] / constant;
+        }
+
+        Matrix normalized = transform * pseudo * transform.Transpose();
+        IReadOnlyList<string> warnings = DesignWarnings(n, k, rank, options.AbsorbedParameters, factor, prepared.ColumnNorms);
+        double[] rootWeights = prepared.RootWeights;
+        var condition = prepared.Intercept >= 0
+            ? new Lazy<double>(() => RawCondition(design, rootWeights))
+            : new Lazy<double>(sigma[0] / sigma[k - 1]);
+
+        var fits = new LeastSquaresFit[responses.Count];
+        for (int r = 0; r < responses.Count; r++)
+        {
+            fits[r] = Solve(
+                design, responses[r], transformed[r], prepared, options, u, sigma, v, rank, pseudo, transform, normalized,
+                warnings, condition);
+        }
+
+        return fits;
+    }
+
+    /// <summary>
+    /// Выбирает силу гребня обобщённой перекрёстной проверкой (GCV) в закрытой форме, как <c>RidgeCV</c> в sklearn.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// GCV(λ) = n·RSS(λ)/(n − df(λ))², df(λ) = tr H(λ) — приближение ошибки перекрёстной проверки с исключением по
+    /// одному. Матрица плана раскладывается один раз (QR и SVD), после чего для каждой λ и RSS, и df считаются через
+    /// сингулярные числа: f_i = s_i²/(s_i² + λ), df = [свободный член] + Σf_i, RSS = ‖y_c‖² − Σ(uᵢᵀy)²(2f_i − f_i²).
+    /// </para>
+    /// <para>
+    /// Свободный член не штрафуется. Штраф — по <see cref="LeastSquaresOptions.StandardizedRidge"/>: в стандартизованных
+    /// единицах сетка по умолчанию λ = W·10^e, e = −6 … 2 с шагом ¼ (W — сумма весов, то есть n), то есть относительно
+    /// дисперсии регрессоров; без стандартизации — та же сетка, умноженная на средний квадрат СКО столбцов.
+    /// </para>
+    /// </remarks>
+    /// <param name="design">Матрица плана n×k.</param>
+    /// <param name="response">Отклик.</param>
+    /// <param name="options">Веса и вид штрафа; собственное значение <see cref="LeastSquaresOptions.Ridge"/> не используется.</param>
+    /// <param name="candidates">Сетка значений λ; <c>null</c> — сетка по умолчанию.</param>
+    /// <returns>Выбранная сила, значение GCV, эффективное число параметров, признак края сетки.</returns>
+    /// <exception cref="ArgumentException">Размерности не согласованы или сетка пуста.</exception>
+    public static RidgeSelection SelectRidge(
+        Matrix design, Vector response, LeastSquaresOptions? options = null, IReadOnlyList<double>? candidates = null)
+    {
         ArgumentNullException.ThrowIfNull(design);
         ArgumentNullException.ThrowIfNull(response);
         options ??= new LeastSquaresOptions();
 
         int n = design.Height, k = design.Width;
-
         if (response.Count != n)
             throw new ArgumentException($"Строк матрицы плана {n}, а длина отклика {response.Count}.", nameof(response));
         if (k == 0 || n < k)
             throw new ArgumentException($"Наблюдений ({n}) должно быть не меньше числа параметров ({k}).", nameof(design));
-        if (options.AbsorbedParameters < 0)
-            throw new ArgumentException($"Поглощённых параметров {options.AbsorbedParameters}: число не может быть отрицательным.", nameof(options));
+
+        Prepared prepared = Prepare(design, options with { Ridge = 0 });
+        int intercept = prepared.Intercept;
+
+        // Штрафуемые столбцы — все, кроме свободного члена; в стандартизованных единицах — делённые на СКО
+        var penalized = new List<int>();
+        var scales = new List<double>();
+        double meanSquare = 0;
+        for (int j = 0; j < k; j++)
+        {
+            if (j == intercept) continue;
+
+            double std = prepared.WeightSum > 0 ? prepared.ColumnNorms[j] / Math.Sqrt(prepared.WeightSum) : 0;
+            if (!(std > 0)) continue;
+
+            penalized.Add(j);
+            scales.Add(options.StandardizedRidge ? std : 1);
+            meanSquare += std * std;
+        }
+
+        int q = penalized.Count, hasIntercept = intercept >= 0 ? 1 : 0;
+        if (q > 0) meanSquare /= q;
+
+        double baseline = prepared.WeightSum * (options.StandardizedRidge ? 1 : Math.Max(meanSquare, Epsilon));
+        IReadOnlyList<double> grid = candidates ?? [.. Enumerable.Range(0, 33).Select(e => baseline * Math.Pow(10, -6 + (e * 0.25)))];
+        if (grid.Count == 0) throw new ArgumentException("Сетка значений гребня пуста.", nameof(candidates));
+
+        // Центрированный (при свободном члене) взвешенный отклик и его квадрат нормы
+        double mean = 0;
+        if (intercept >= 0 && prepared.WeightSum > 0)
+        {
+            for (int i = 0; i < n; i++) mean += prepared.Weights[i] * response[i];
+            mean /= prepared.WeightSum;
+        }
+
+        var yc = new double[n];
+        double total = 0;
+        for (int i = 0; i < n; i++)
+        {
+            yc[i] = prepared.RootWeights[i] * (response[i] - mean);
+            total += yc[i] * yc[i];
+        }
+
+        var singular = new double[0];
+        var projections = new double[0];
+        if (q > 0)
+        {
+            var zs = new double[n * q];
+            for (int i = 0; i < n; i++)
+                for (int c = 0; c < q; c++) zs[(i * q) + c] = prepared.Z[(i * k) + penalized[c]] / scales[c];
+
+            var qty = (double[])yc.Clone();
+            Matrix factor = HouseholderTriangularize(zs, [qty], n, q);
+            (Matrix u, double[] sigma, _) = SingularValueDecomposition.Decompose(factor);
+
+            singular = sigma;
+            projections = new double[q];
+            for (int s = 0; s < q; s++)
+            {
+                double p = 0;
+                for (int l = 0; l < q; l++) p += u[l, s] * qty[l];
+                projections[s] = p;
+            }
+        }
+
+        double bestRidge = double.NaN, bestScore = double.PositiveInfinity, bestDf = double.NaN;
+        int bestIndex = -1;
+
+        for (int index = 0; index < grid.Count; index++)
+        {
+            double lambda = grid[index];
+            if (!(lambda >= 0)) throw new ArgumentException($"Сила гребня {lambda}: значения сетки должны быть неотрицательными.", nameof(candidates));
+
+            double df = hasIntercept, rss = total;
+            for (int s = 0; s < singular.Length; s++)
+            {
+                double s2 = singular[s] * singular[s];
+                double f = s2 + lambda > 0 ? s2 / (s2 + lambda) : 0;
+                df += f;
+                rss -= projections[s] * projections[s] * ((2 * f) - (f * f));
+            }
+
+            double score = n - df > 0 ? n * Math.Max(rss, 0) / ((n - df) * (n - df)) : double.PositiveInfinity;
+            if (score < bestScore)
+            {
+                bestScore = score;
+                bestRidge = lambda;
+                bestDf = df;
+                bestIndex = index;
+            }
+        }
+
+        return new RidgeSelection(bestRidge, bestScore, bestDf, candidates is null && (bestIndex == 0 || bestIndex == grid.Count - 1));
+    }
+
+    /// <summary>Общая часть оценивания: веса, центрирование, взвешенная матрица плана со строками гребня.</summary>
+    private sealed record Prepared(
+        double[] Weights, double[] RootWeights, double WeightSum, int Intercept, double[] Means, double[] Z,
+        double[] ColumnNorms, int Rows);
+
+    /// <summary>Веса, свободный член, центрирование и взвешенная матрица Z (плюс строки гребня).</summary>
+    private static Prepared Prepare(Matrix design, LeastSquaresOptions options)
+    {
+        int n = design.Height, k = design.Width;
 
         var weights = new double[n];
         for (int i = 0; i < n; i++)
@@ -225,9 +473,7 @@ public static class OrdinaryLeastSquares
         int ridgeRows = ridge ? k - (intercept >= 0 ? 1 : 0) : 0;
         int m = n + ridgeRows;
 
-        // Z — взвешенная центрированная матрица плана (плюс строки гребня), zy — взвешенный отклик
         var z = new double[m * k];
-        var zy = new double[m];
         var rootWeights = new double[n];
 
         for (int i = 0; i < n; i++)
@@ -235,19 +481,6 @@ public static class OrdinaryLeastSquares
             double sw = Math.Sqrt(weights[i]);
             rootWeights[i] = sw;
             for (int j = 0; j < k; j++) z[(i * k) + j] = sw * (design.Data[(i * k) + j] - means[j]);
-            zy[i] = sw * response[i];
-        }
-
-        if (ridge)
-        {
-            double root = Math.Sqrt(options.Ridge);
-            int row = n;
-            for (int j = 0; j < k; j++)
-            {
-                if (j == intercept) continue;
-                z[(row * k) + j] = root;
-                row++;
-            }
         }
 
         var columnNorms = new double[k];
@@ -258,31 +491,76 @@ public static class OrdinaryLeastSquares
             columnNorms[j] = Math.Sqrt(sum);
         }
 
-        // Отражения портят массив на месте, а строки Z ещё нужны робастной ковариации
-        Matrix r = HouseholderTriangularize((double[])z.Clone(), zy, m, k);
-        (Matrix u, double[] sigma, Matrix v) = SingularValueDecomposition.Decompose(r);
+        if (ridge)
+        {
+            double root = Math.Sqrt(options.Ridge);
+            int row = n;
+            for (int j = 0; j < k; j++)
+            {
+                if (j == intercept) continue;
 
-        double tolerance = sigma[0] * Math.Max(n, k) * Epsilon;
-        int rank = 0;
-        while (rank < k && sigma[rank] > tolerance) rank++;
+                // В стандартизованных единицах штраф λ·(s_j·b_j)²: строка гребня умножается на СКО столбца
+                double scale = options.StandardizedRidge
+                    ? (weightSum > 0 ? columnNorms[j] / Math.Sqrt(weightSum) : 0)
+                    : 1;
+                z[(row * k) + j] = root * scale;
+                row++;
+            }
+        }
+
+        return new Prepared(weights, rootWeights, weightSum, intercept, means, z, columnNorms, m);
+    }
+
+    /// <summary>Предупреждения о матрице плана — общие для всех уравнений с ней.</summary>
+    private static IReadOnlyList<string> DesignWarnings(
+        int n, int k, int rank, int absorbed, Matrix factor, double[] columnNorms)
+    {
+        var warnings = new List<string>();
+        if (n - rank - absorbed == 0)
+        {
+            warnings.Add($"Наблюдений ({n}) столько же, сколько оцениваемых параметров: подгонка точная, остатков нет, " +
+                "стандартные ошибки, p-значения и F не определены.");
+        }
+
+        if (rank < k)
+        {
+            warnings.Add($"Регрессоры линейно зависимы: ранг матрицы плана {rank} из {k}. Коэффициенты по отдельности не " +
+                "идентифицированы; показано решение наименьшей нормы (как псевдообратная в statsmodels).");
+        }
+        else
+        {
+            double equilibrated = EquilibratedCondition(factor, columnNorms);
+            if (equilibrated > MulticollinearityThreshold)
+            {
+                warnings.Add($"Сильная мультиколлинеарность: число обусловленности регрессоров {equilibrated:G3} " +
+                    $"(после приведения столбцов к единичной длине); оценки неустойчивы, теряется до {Math.Log10(equilibrated):F0} значащих цифр.");
+            }
+        }
+
+        return warnings;
+    }
+
+    /// <summary>Поуравненная часть: оценки, остатки, ковариация, критерии одного отклика.</summary>
+    private static LeastSquaresFit Solve(
+        Matrix design, Vector response, double[] zy, Prepared prepared, LeastSquaresOptions options,
+        Matrix u, double[] sigma, Matrix v, int rank, Matrix pseudo, Matrix transform, Matrix normalized,
+        IReadOnlyList<string> warnings, Lazy<double> condition)
+    {
+        int n = design.Height, k = design.Width;
+        int intercept = prepared.Intercept;
+        double[] weights = prepared.Weights, means = prepared.Means;
 
         // n = r — точная подгонка (как statsmodels: оценки есть, σ² и ошибки не определены — NaN и предупреждение)
 
-        // β_z = V·Σ⁺·Uᵀ·(Qᵀy), (ZᵀZ)⁺ = V·Σ⁺²·Vᵀ
+        // β_z = V·Σ⁺·Uᵀ·(Qᵀy)
         var betaZ = new double[k];
-        var pseudo = new Matrix(k, k);
         for (int s = 0; s < rank; s++)
         {
             double projection = 0;
             for (int i = 0; i < k; i++) projection += u[i, s] * zy[i];
             projection /= sigma[s];
 
-            double inverseSquare = 1 / (sigma[s] * sigma[s]);
-            for (int a = 0; a < k; a++)
-            {
-                betaZ[a] += v[a, s] * projection;
-                for (int b = 0; b < k; b++) pseudo.Data[(a * k) + b] += v[a, s] * v[b, s] * inverseSquare;
-            }
+            for (int a = 0; a < k; a++) betaZ[a] += v[a, s] * projection;
         }
 
         var fitted = new Vector(n);
@@ -306,29 +584,19 @@ public static class OrdinaryLeastSquares
         }
 
         double scale = df > 0 ? rss / df : double.NaN;
-        Matrix covarianceZ = CovarianceOf(z, residuals, rootWeights, pseudo, scale, n, k, df, n - rank, options);
-
-        // Переход к исходной параметризации: β₀ = α − Σ b_j·x̄_j / c, где c — значение константы
-        var transform = Matrix.Identity(k);
-        if (intercept >= 0)
-        {
-            double constant = design.Data[intercept];
-            for (int j = 0; j < k; j++)
-                if (j != intercept) transform.Data[(intercept * k) + j] = -means[j] / constant;
-        }
+        Matrix covarianceZ = CovarianceOf(prepared.Z, residuals, prepared.RootWeights, pseudo, scale, n, k, df, n - rank, options);
 
         Vector beta = transform.MulMatrOnVectColumn(new Vector(betaZ));
         Matrix covariance = transform * covarianceZ * transform.Transpose();
-        Matrix normalized = transform * pseudo * transform.Transpose();
         var errors = new Vector(k);
         for (int j = 0; j < k; j++) errors[j] = Math.Sqrt(covariance[j, j]);
 
         double tss = 0;
         double weightedMean = 0;
-        if (intercept >= 0 && weightSum > 0)
+        if (intercept >= 0 && prepared.WeightSum > 0)
         {
             for (int i = 0; i < n; i++) weightedMean += weights[i] * response[i];
-            weightedMean /= weightSum;
+            weightedMean /= prepared.WeightSum;
         }
 
         for (int i = 0; i < n; i++)
@@ -348,33 +616,11 @@ public static class OrdinaryLeastSquares
         if (options.Weights is not null)
             for (int i = 0; i < n; i++) logLikelihood += 0.5 * Math.Log(weights[i]);
 
-        var warnings = new List<string>();
-        if (df == 0)
-        {
-            warnings.Add($"Наблюдений ({n}) столько же, сколько оцениваемых параметров: подгонка точная, остатков нет, " +
-                "стандартные ошибки, p-значения и F не определены.");
-        }
-
-        if (rank < k)
-        {
-            warnings.Add($"Регрессоры линейно зависимы: ранг матрицы плана {rank} из {k}. Коэффициенты по отдельности не " +
-                "идентифицированы; показано решение наименьшей нормы (как псевдообратная в statsmodels).");
-        }
-        else
-        {
-            double equilibrated = EquilibratedCondition(r, columnNorms);
-            if (equilibrated > MulticollinearityThreshold)
-            {
-                warnings.Add($"Сильная мультиколлинеарность: число обусловленности регрессоров {equilibrated:G3} " +
-                    $"(после приведения столбцов к единичной длине); оценки неустойчивы, теряется до {Math.Log10(equilibrated):F0} значащих цифр.");
-            }
-        }
-
         return new LeastSquaresFit
         {
             Coefficients = beta,
             StandardErrors = errors,
-            Table = CoefficientEstimate.Table(beta.ToArray(), errors.ToArray(), df),
+            _tableFactory = () => CoefficientEstimate.Table(beta.ToArray(), errors.ToArray(), df),
             Covariance = covariance,
             NormalizedCovariance = normalized,
             CovarianceKind = options.Covariance,
@@ -395,9 +641,7 @@ public static class OrdinaryLeastSquares
             LogLikelihood = logLikelihood,
             Aic = (-2 * logLikelihood) + (2 * (rank + absorbed)),
             Bic = (-2 * logLikelihood) + ((rank + absorbed) * Math.Log(n)),
-            _condition = intercept >= 0
-                ? new Lazy<double>(() => RawCondition(design, rootWeights))
-                : new Lazy<double>(sigma[0] / sigma[k - 1]),
+            _condition = condition,
             Warnings = warnings,
         };
     }
@@ -421,9 +665,9 @@ public static class OrdinaryLeastSquares
     }
 
     /// <summary>
-    /// Отражения Хаусхолдера на месте: возвращает R (k×k), правая часть <paramref name="rhs"/> заменяется на Qᵀ·rhs.
+    /// Отражения Хаусхолдера на месте: возвращает R (k×k), каждая правая часть из <paramref name="rhs"/> заменяется на Qᵀ·rhs.
     /// </summary>
-    private static Matrix HouseholderTriangularize(double[] a, double[] rhs, int m, int k)
+    private static Matrix HouseholderTriangularize(double[] a, IReadOnlyList<double[]> rhs, int m, int k)
     {
         var column = new double[m];
 
@@ -450,10 +694,13 @@ public static class OrdinaryLeastSquares
                 for (int i = j; i < m; i++) a[(i * k) + c] -= factor * column[i];
             }
 
-            double dotRhs = 0;
-            for (int i = j; i < m; i++) dotRhs += column[i] * rhs[i];
-            double factorRhs = dotRhs / beta;
-            for (int i = j; i < m; i++) rhs[i] -= factorRhs * column[i];
+            foreach (double[] side in rhs)
+            {
+                double dotRhs = 0;
+                for (int i = j; i < m; i++) dotRhs += column[i] * side[i];
+                double factorRhs = dotRhs / beta;
+                for (int i = j; i < m; i++) side[i] -= factorRhs * column[i];
+            }
         }
 
         var r = new Matrix(k, k);
@@ -635,7 +882,7 @@ public static class OrdinaryLeastSquares
         for (int i = 0; i < n; i++)
             for (int j = 0; j < k; j++) a[(i * k) + j] = rootWeights[i] * design.Data[(i * k) + j];
 
-        Matrix r = HouseholderTriangularize(a, new double[n], n, k);
+        Matrix r = HouseholderTriangularize(a, [], n, k);
         double[] sigma = SingularValueDecomposition.Decompose(r).sigma;
         return sigma[0] / sigma[k - 1];
     }

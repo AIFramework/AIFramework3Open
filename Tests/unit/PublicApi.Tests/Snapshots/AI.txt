@@ -1396,6 +1396,7 @@ namespace AI.Statistics
         public AI.Statistics.CovarianceKind Covariance { get; init; }
         public int Lags { get; init; }
         public double Ridge { get; init; }
+        public bool StandardizedRidge { get; init; }
         public AI.DataStructs.Algebraic.Vector? Weights { get; init; }
     }
     public sealed class LogitFit
@@ -1424,6 +1425,8 @@ namespace AI.Statistics
     {
         public const double MulticollinearityThreshold = 100000D;
         public static AI.Statistics.LeastSquaresFit Fit(AI.DataStructs.Algebraic.Matrix design, AI.DataStructs.Algebraic.Vector response, AI.Statistics.LeastSquaresOptions? options = null) { }
+        public static System.Collections.Generic.IReadOnlyList<AI.Statistics.LeastSquaresFit> FitMany(AI.DataStructs.Algebraic.Matrix design, System.Collections.Generic.IReadOnlyList<AI.DataStructs.Algebraic.Vector> responses, AI.Statistics.LeastSquaresOptions? options = null) { }
+        public static AI.Statistics.RidgeSelection SelectRidge(AI.DataStructs.Algebraic.Matrix design, AI.DataStructs.Algebraic.Vector response, AI.Statistics.LeastSquaresOptions? options = null, System.Collections.Generic.IReadOnlyList<double>? candidates = null) { }
     }
     [System.Serializable]
     public class Quantile
@@ -1487,6 +1490,14 @@ namespace AI.Statistics
         public static T GetElement<T>(AI.DataStructs.Algebraic.Vector distributionFunction, T[] arrayStates, System.Random random) { }
         public static int GetIndex(AI.DataStructs.Algebraic.Vector distributionFunction, double t = 1) { }
         public static int GetIndex(AI.DataStructs.Algebraic.Vector distributionFunction, System.Random random, double t = 1) { }
+    }
+    public sealed record RidgeSelection : System.IEquatable<AI.Statistics.RidgeSelection>
+    {
+        public RidgeSelection(double Ridge, double Score, double EffectiveParameters, bool OnBoundary) { }
+        public double EffectiveParameters { get; init; }
+        public bool OnBoundary { get; init; }
+        public double Ridge { get; init; }
+        public double Score { get; init; }
     }
     public sealed class SobolSequence
     {

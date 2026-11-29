@@ -402,16 +402,22 @@ public static class Cointegration
 
         double fastest = 0;
 
+        // Регрессоры у уравнений общие: одно разложение на все отклики
+        var responses = new Vector[k];
         for (int equation = 0; equation < k; equation++)
         {
-            var response = new Vector(rows);
+            responses[equation] = new Vector(rows);
             for (int i = 0; i < rows; i++)
-                response[i] = data[i + lags + 1, equation] - data[i + lags, equation];
+                responses[equation][i] = data[i + lags + 1, equation] - data[i + lags, equation];
+        }
 
-            RegressionResult fit = LinearRegression.FitDesign(
-                design, response, designNames,
-                new RegressionOptions { AddIntercept = false, Variance = RobustVariance.Hc1 },
-                "VECM");
+        IReadOnlyList<RegressionResult> fits = LinearRegression.FitDesignMany(
+            design, responses, designNames,
+            new RegressionOptions { AddIntercept = false, Variance = RobustVariance.Hc1 }, "VECM");
+
+        for (int equation = 0; equation < k; equation++)
+        {
+            RegressionResult fit = fits[equation];
 
             for (int c = 0; c < r; c++) adjustment[equation, c] = fit.Coefficients[c].Estimate;
 
@@ -463,33 +469,32 @@ public static class Cointegration
             controls[i, columns - 1] = 1;
         }
 
-        var names = new List<string>();
-        for (int j = 0; j < columns; j++) names.Add($"c{j}");
-
         var r0 = new Matrix(rows, k);
         var r1 = new Matrix(rows, k);
-        var options = new RegressionOptions { AddIntercept = false };
+
+        // 2k откликов (разности и уровни) на одни и те же регрессоры: одно разложение
+        var responses = new Vector[2 * k];
+        for (int j = 0; j < k; j++)
+        {
+            responses[j] = new Vector(rows);
+            responses[k + j] = new Vector(rows);
+
+            for (int i = 0; i < rows; i++)
+            {
+                responses[j][i] = data[i + lags + 1, j] - data[i + lags, j];
+                responses[k + j][i] = data[i + lags, j];
+            }
+        }
+
+        // Нужны только остатки: канон напрямую
+        IReadOnlyList<LeastSquaresFit> fits = OrdinaryLeastSquares.FitMany(controls, responses);
 
         for (int j = 0; j < k; j++)
         {
-            var differences = new Vector(rows);
-            var levels = new Vector(rows);
-
             for (int i = 0; i < rows; i++)
             {
-                differences[i] = data[i + lags + 1, j] - data[i + lags, j];
-                levels[i] = data[i + lags, j];
-            }
-
-            RegressionResult fitDifference = LinearRegression.FitDesign(
-                controls, differences, names, options, "вспомогательная");
-            RegressionResult fitLevel = LinearRegression.FitDesign(
-                controls, levels, names, options, "вспомогательная");
-
-            for (int i = 0; i < rows; i++)
-            {
-                r0[i, j] = fitDifference.Residuals[i];
-                r1[i, j] = fitLevel.Residuals[i];
+                r0[i, j] = fits[j].Residuals[i];
+                r1[i, j] = fits[k + j].Residuals[i];
             }
         }
 
