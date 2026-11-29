@@ -111,7 +111,7 @@ curl https://api.nuget.org/v3-flatcontainer/ai.ml/index.json
 | Проекты из `Demo/` и `Tools/` | Для них действует `IsPackable=false` из корневого файла. |
 | `AI.Faiss` | Содержит библиотеки Intel MKL и Faiss, условия их лицензий требуют приложить тексты лицензий. |
 
-Чтобы публиковать `AI.Faiss`, добавьте тексты этих лицензий в [Docs/INFO.md](INFO.md) и уберите `IsPackable=false` из его файла проекта. От него не зависит ни одна библиотека из `src`.
+Чтобы публиковать `AI.Faiss`, добавьте тексты этих лицензий в [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) и уберите `IsPackable=false` из его файла проекта. От него не зависит ни одна библиотека из `src`.
 
 Нативные библиотеки приходят вместе с зависимостями: OpenBLAS с `OpenBlasSharp.Windows`, Skia с `SkiaSharp`, ONNX Runtime с `Microsoft.ML.OnnxRuntime`. Отдельно класть их рядом с программой не нужно. Если OpenBLAS не загрузился, нейросети считают собственным управляемым умножением: результат тот же, но крупные матрицы обрабатываются медленнее.
 

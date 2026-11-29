@@ -27,7 +27,7 @@
          они есть. Пропущенные комментарии (CS1591) не шумят: .editorconfig понижает их до suggestion. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
-  <!-- Описания, иконка и README пакетов -->
+  <!-- Описания, иконка, README пакетов и правило, по которому THIRD-PARTY-NOTICES.md попадает в каждый пакет -->
   <Import Project="$(MSBuildThisFileDirectory)build/NuGet.props" />
   <!-- Лёгкая сборка: правила в отдельном файле, их подключает и Tests/Directory.Build.props -->
   <Import Project="$(MSBuildThisFileDirectory)build/Light.props" />

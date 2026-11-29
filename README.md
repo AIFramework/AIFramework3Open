@@ -533,11 +533,12 @@ dotnet test Tests/unit/AI.LLM.UnitTests/AI.LLM.UnitTests.csproj -c Release
 | [Docs/Tutorials/STRUCTURE.md](Docs/Tutorials/STRUCTURE.md) | Канон оформления теоретической документации. |
 | [Docs/Tutorials/LLM/](Docs/Tutorials/LLM/) | AI-агенты, LLM, MCP, Semantic Kernel. |
 | [Docs/Tutorials/Algorithms/](Docs/Tutorials/Algorithms/) | Графовые алгоритмы, потоки, MAPF, VRP/TSP. |
-| [Docs/INFO.md](Docs/INFO.md) | Контрибьюторы, атрибуция, лицензии. |
+| [Docs/INFO.md](Docs/INFO.md) | Контрибьюторы и лицензия. |
+| [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Сторонний код и пакеты NuGet: авторы, лицензии, где лежит и в какой пакет входит. |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md) | Правила сообщества и сообщение об уязвимостях. |
 
 ---
 
 ## Лицензия и атрибуция
 
-Проект распространяется под **Apache 2.0**. Список контрибьюторов, сторонний код и тексты лицензий MIT для отдельных заимствований — в [Docs/INFO.md](Docs/INFO.md).
+Проект распространяется под **Apache 2.0**. Список контрибьюторов — в [Docs/INFO.md](Docs/INFO.md); сторонний код, тексты его лицензий и лицензии пакетов NuGet — в [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

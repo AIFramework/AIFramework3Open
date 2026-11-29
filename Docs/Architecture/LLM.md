@@ -192,4 +192,4 @@ dotnet build src/AI.LLM/AI.LLM.csproj -c Release
 
 ## Лицензия
 
-Лицензия репозитория: **Apache 2.0**. Сторонние пакеты (Semantic Kernel, ModelContextProtocol, Serilog) — под собственными лицензиями; см. [../INFO.md](../INFO.md).
+Лицензия репозитория: **Apache 2.0**. Сторонние пакеты (Semantic Kernel, ModelContextProtocol, Serilog) — под собственными лицензиями; см. [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md).

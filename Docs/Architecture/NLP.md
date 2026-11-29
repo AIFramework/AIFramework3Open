@@ -312,4 +312,4 @@ dotnet build src/AI.NLP/AI.NLP.csproj -c Release
 
 ## Лицензия
 
-Лицензия репозитория: **Apache 2.0**. Стеммер русского языка основан на сторонней реализации с лицензией MIT; см. [../INFO.md](../INFO.md).
+Лицензия репозитория: **Apache 2.0**. Стеммер русского языка основан на сторонней реализации с лицензией MIT; см. [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md).
