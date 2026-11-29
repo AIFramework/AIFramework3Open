@@ -62,17 +62,31 @@ public class FLV
     {
         return new FLV(1.0 - a._flv);
     }
-    ///И
+    /// <summary>
+    /// И по Заде (минимум). Прежде — произведение; другая пара — <see cref="And(FLV, FLV, FuzzyNorm, double)"/>.
+    /// </summary>
     public static FLV operator &(FLV a, FLV b)
     {
-        return new FLV(a._flv * b._flv);
+        return And(a, b);
     }
     /// <summary>
-    /// Или
+    /// ИЛИ по Заде (максимум). Прежде — вероятностная сумма; другая пара — <see cref="Or(FLV, FLV, FuzzyNorm, double)"/>.
     /// </summary>
     public static FLV operator |(FLV a, FLV b)
     {
-        return new FLV(a._flv + b._flv - (a._flv * b._flv));
+        return Or(a, b);
+    }
+
+    /// <summary>И с явной парой операций.</summary>
+    public static FLV And(FLV a, FLV b, FuzzyNorm norm = FuzzyNorm.Zadeh, double w = 2)
+    {
+        return new FLV(FuzzyNorms.And(a._flv, b._flv, norm, w));
+    }
+
+    /// <summary>ИЛИ с явной парой операций.</summary>
+    public static FLV Or(FLV a, FLV b, FuzzyNorm norm = FuzzyNorm.Zadeh, double w = 2)
+    {
+        return new FLV(FuzzyNorms.Or(a._flv, b._flv, norm, w));
     }
 
     /// <summary>
@@ -96,7 +110,7 @@ public class FLV
     /// </summary>
     public static FLV MamdaniImplication(FLV @if, FLV then)
     {
-        return Math.Min(@if, then);
+        return FuzzyNorms.And(@if, then);
     }
 
     /// <summary>
@@ -104,7 +118,7 @@ public class FLV
     /// </summary>
     public static double LarsenImplication(double @if, double then)
     {
-        return @if * then;
+        return FuzzyNorms.And(@if, then, FuzzyNorm.Product);
     }
 
 

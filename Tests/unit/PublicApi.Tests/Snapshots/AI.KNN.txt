@@ -1,5 +1,17 @@
 [assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/AIFramework/AIFramework3Open")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v9.0", FrameworkDisplayName=".NET 9.0")]
+namespace AI.Fuzzy.Fuzzification
+{
+    [System.Serializable]
+    public class LingVarGaussian
+    {
+        public LingVarGaussian(int k = 3) { }
+        public void AddVar(AI.DataStructs.Algebraic.Vector features, string nameVar) { }
+        public System.Collections.Generic.Dictionary<string, double> FeaturesToFuzzySet(AI.DataStructs.Algebraic.Vector features) { }
+        public System.Collections.Generic.Dictionary<string, double> FeaturesToFuzzySet(AI.DataStructs.Algebraic.Vector features, System.Func<AI.DataStructs.Algebraic.Vector, AI.DataStructs.Algebraic.Vector> probTransformer, double pow = 1) { }
+        public string Recognition(AI.DataStructs.Algebraic.Vector features) { }
+    }
+}
 namespace AI.KNN.Json
 {
     public static class AiKnnJsonOptions

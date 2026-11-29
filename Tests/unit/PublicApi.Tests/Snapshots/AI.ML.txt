@@ -79,6 +79,17 @@ namespace AI.ML.Classification
         public static AI.ML.Classification.CorrelationClassifier Load(System.IO.Stream stream) { }
         public static AI.ML.Classification.CorrelationClassifier Load(string path) { }
     }
+    [System.Serializable]
+    public class FuzzyClassifier : AI.ML.Classification.BaseClassifier<AI.ML.Classification.FuzzyClassifier>
+    {
+        public FuzzyClassifier() { }
+        public AI.Fuzzy.Fuzzification.IFuzzyficatorVector FuzzyficatorVectorInp { get; set; }
+        public AI.Fuzzy.Fuzzification.IFuzzyficatorVector FuzzyficatorVectorOutp { get; set; }
+        public AI.DataStructs.Algebraic.Matrix ImplMatrix { get; protected set; }
+        public override int Classify(AI.DataStructs.Algebraic.Vector inp) { }
+        public override AI.DataStructs.Algebraic.Vector ClassifyProbVector(AI.DataStructs.Algebraic.Vector inp) { }
+        public override void Train(AI.DataStructs.Algebraic.Vector[] features, int[] classes) { }
+    }
     public interface IClassifier : AI.DataStructs.IAlgorithm, AI.DataStructs.IEstimator<AI.DataStructs.Algebraic.Vector, int>, AI.DataStructs.ISavable
     {
         int Classify(AI.DataStructs.Algebraic.Vector inp);

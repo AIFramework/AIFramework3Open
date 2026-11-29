@@ -146,6 +146,23 @@ public sealed class DomainUrgentFinanceTests
 
     /// <summary>П3: MA(2) с θ = (1,0; 0,5) — оценка как у statsmodels (0,9896; 0,5193), было (0,7495; 0,2505).</summary>
     [Fact]
+    public void ArimaAutoFit_ChoosesDifferenceByKpss_LikePmdarimaNdiffs()
+    {
+        // pmdarima ndiffs(test="kpss") — стационарный MA(2) θ = (1; 0,5): d = 0 (прежде по ρ₁ > 0,525 выбиралось d = 1,
+        // модель ARIMA(2,1,2)); случайное блуждание — d = 1
+        using JsonDocument golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Golden", "arima_ma2_pos.json")));
+        var ma2 = new Vector([.. golden.RootElement.GetProperty("series").EnumerateArray().Select(v => v.GetDouble())]);
+
+        ForecastResult fit = Arima.AutoFit(ma2, horizon: 4);
+        Assert.Matches(@"ARIMA\(\d+,0,\d+\)", fit.Model);
+
+        var random = new Random(3);
+        var walk = new Vector(300);
+        for (int t = 1; t < 300; t++) walk[t] = walk[t - 1] + random.NextDouble() - 0.5;
+        Assert.Matches(@"ARIMA\(\d+,1,\d+\)", Arima.AutoFit(walk, horizon: 4).Model);
+    }
+
+    [Fact]
     public void Arima_Ma2_IsEstimatedInsideInvertibilityRegion()
     {
         using JsonDocument golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Golden", "arima_ma2_pos.json")));

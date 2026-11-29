@@ -9,9 +9,24 @@ namespace AI.Algorithms.TaskAllocation;
 /// для распределённого распределения задач.
 /// Строит дерево агентов и выполняет фазы UTIL и VALUE.
 /// </summary>
+/// <remarks>
+/// <para>
+/// Ограничение «одна задача — одному месту» связывает все места попарно, поэтому псевдодерево — цепочка, а
+/// UTIL-сообщение места зависит от множества задач, занятых предками. Сообщения считаются точно: решение оптимально
+/// (совпадает с <see cref="OptimalAllocation"/>). Цепочка строится по меньшей стороне (места или задачи), контекст —
+/// множество занятых элементов большей стороны; число контекстов — сумма C(большая, k) по k до меньшей.
+/// Если оно больше 2²², решатель отказывает с <see cref="ArgumentException"/>: точный DPOP экспоненциален по ширине.
+/// </para>
+/// <para>
+/// Прежде контекстом был только выбор родителя, а вариант «без задачи» стоил 0 и перебирался первым: при
+/// неотрицательных стоимостях не назначалось ничего (2 агента и 2 задачи — 0 назначений вместо 2).
+/// </para>
+/// </remarks>
 [Serializable]
 public class DPOP
 {
+    private const double MaxContexts = 1 << 22;
+
     private readonly List<AgentDef> _agents;
     private readonly List<TaskDef> _tasks;
 
@@ -31,153 +46,79 @@ public class DPOP
     /// </summary>
     public AllocationResult Solve()
     {
-        int nA = _agents.Count;
-        int nT = _tasks.Count;
+        double[,] cost = AllocationCore.SlotCosts(_agents, _tasks, out int[] slotAgent);
+        int slots = slotAgent.Length, tasks = _tasks.Count;
 
-        if (nA == 0 || nT == 0)
-            return new AllocationResult { UnassignedTasks = nT };
+        if (slots == 0 || tasks == 0)
+            return new AllocationResult { UnassignedTasks = tasks };
 
-        int[] parent = new int[nA];
-        var children = new List<int>[nA];
-        for (int a = 0; a < nA; a++) children[a] = new List<int>();
-        parent[0] = -1;
-        for (int a = 1; a < nA; a++)
+        bool bySlots = slots <= tasks;
+        int chain = Math.Min(slots, tasks), wide = Math.Max(slots, tasks);
+        double C(int i, int j) => bySlots ? cost[i, j] : cost[j, i];
+
+        if (wide > 62 || Contexts(wide, chain) > MaxContexts)
+            throw new ArgumentException(
+                $"DPOP точен и экспоненциален: {Contexts(wide, chain):G3} контекстов при пределе {MaxContexts}. " +
+                "Для больших задач — OptimalAllocation (тот же ответ за O(n³)).");
+
+        // UTIL: util[k][занятые] — наименьшая стоимость элементов цепочки k.. при занятых предками элементах
+        var util = new Dictionary<ulong, double>[chain + 1];
+        for (int k = 0; k <= chain; k++) util[k] = new Dictionary<ulong, double>();
+
+        double Util(int k, ulong used)
         {
-            parent[a] = a - 1;
-            children[a - 1].Add(a);
-        }
+            if (k == chain) return 0;
+            if (util[k].TryGetValue(used, out double known)) return known;
 
-        var leafOrder = new List<int>();
-        BuildLeafOrder(0, children, leafOrder);
-
-        // UTIL фаза: снизу вверх
-        // utilMsg[a][parentChoice] = минимальная стоимость поддерева a при заданном выборе родителя
-        var utilMsg = new double[nA][];
-        var bestChoice = new int[nA][];
-
-        foreach (int a in leafOrder)
-        {
-            utilMsg[a] = new double[nT + 1];
-            bestChoice[a] = new int[nT + 1];
-
-            for (int pt = 0; pt <= nT; pt++)
+            double best = double.PositiveInfinity;
+            for (int j = 0; j < wide; j++)
             {
-                double bestCost = double.MaxValue;
-                int bestT = -1;
-
-                for (int t = -1; t < nT; t++)
-                {
-                    if (t >= 0 && t == pt - 1) continue;
-
-                    double cost = (t >= 0) ? GetCost(a, t) : 0;
-
-                    foreach (int child in children[a])
-                    {
-                        int childParentChoice = t + 1;
-                        if (childParentChoice < utilMsg[child].Length)
-                            cost += utilMsg[child][childParentChoice];
-                    }
-
-                    if (cost < bestCost)
-                    {
-                        bestCost = cost;
-                        bestT = t;
-                    }
-                }
-
-                utilMsg[a][pt] = bestCost;
-                bestChoice[a][pt] = bestT;
+                ulong bit = 1UL << j;
+                if ((used & bit) != 0) continue;
+                best = Math.Min(best, C(k, j) + Util(k + 1, used | bit));
             }
+
+            util[k][used] = best;
+            return best;
         }
 
-        // VALUE фаза: сверху вниз
-        int[] assignment = new int[nA];
-        assignment[0] = bestChoice[0][0];
+        Util(0, 0);
 
-        var bfsOrder = new List<int>();
-        var queue = new Queue<int>();
-        queue.Enqueue(0);
-        while (queue.Count > 0)
+        // VALUE: сверху вниз — выбор, на котором достигается минимум сообщения
+        var slotTask = new int[slots];
+        Array.Fill(slotTask, -1);
+        ulong taken = 0;
+
+        for (int k = 0; k < chain; k++)
         {
-            int a = queue.Dequeue();
-            bfsOrder.Add(a);
-            foreach (int c in children[a]) queue.Enqueue(c);
-        }
+            double target = Util(k, taken);
+            int choice = -1;
+            double bestGap = double.PositiveInfinity;
 
-        foreach (int a in bfsOrder)
-        {
-            if (a == 0) continue;
-            int parentChoice = assignment[parent[a]] + 1;
-            if (parentChoice < bestChoice[a].Length)
-                assignment[a] = bestChoice[a][parentChoice];
-            else
-                assignment[a] = -1;
-        }
-
-        ResolveConflicts(assignment, nA, nT);
-
-        var result = new AllocationResult();
-        var assignedTasks = new HashSet<int>();
-
-        for (int a = 0; a < nA; a++)
-        {
-            int t = assignment[a];
-            if (t >= 0 && t < nT && !assignedTasks.Contains(t))
+            for (int j = 0; j < wide; j++)
             {
-                result.Assignments.Add((_agents[a].Id, _tasks[t].Id));
-                result.TotalCost += GetCost(a, t);
-                result.TotalValue += _tasks[t].Value;
-                assignedTasks.Add(t);
+                ulong bit = 1UL << j;
+                if ((taken & bit) != 0) continue;
+                double gap = Math.Abs(C(k, j) + Util(k + 1, taken | bit) - target);
+                if (gap < bestGap) { bestGap = gap; choice = j; }
             }
+
+            taken |= 1UL << choice;
+            if (bySlots) slotTask[k] = choice;
+            else slotTask[choice] = k;
         }
 
-        result.UnassignedTasks = nT - assignedTasks.Count;
-        return result;
+        return AllocationCore.Result(slotTask, slotAgent, cost, _agents, _tasks);
     }
 
-    private void BuildLeafOrder(int node, List<int>[] children, List<int> order)
+    private static double Contexts(int wide, int chain)
     {
-        foreach (int c in children[node])
-            BuildLeafOrder(c, children, order);
-        order.Add(node);
-    }
-
-    private void ResolveConflicts(int[] assignment, int nA, int nT)
-    {
-        bool[] taken = new bool[nT];
-        for (int a = 0; a < nA; a++)
+        double sum = 0, binom = 1;
+        for (int k = 0; k <= chain; k++)
         {
-            int t = assignment[a];
-            if (t < 0 || t >= nT) { assignment[a] = -1; continue; }
-            if (taken[t])
-            {
-                assignment[a] = -1;
-                for (int t2 = 0; t2 < nT; t2++)
-                {
-                    if (!taken[t2])
-                    {
-                        assignment[a] = t2;
-                        taken[t2] = true;
-                        break;
-                    }
-                }
-            }
-            else
-            {
-                taken[t] = true;
-            }
+            sum += binom;
+            binom = binom * (wide - k) / (k + 1);
         }
-    }
-
-    private double GetCost(int agentIdx, int taskIdx)
-    {
-        var task = _tasks[taskIdx];
-        if (task.CostVector != null && agentIdx < task.CostVector.Length)
-            return task.CostVector[agentIdx];
-
-        var agent = _agents[agentIdx];
-        double dx = agent.X - task.X;
-        double dy = agent.Y - task.Y;
-        return Math.Sqrt(dx * dx + dy * dy);
+        return sum;
     }
 }

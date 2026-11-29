@@ -39,7 +39,9 @@ public class HCA
     /// <summary>
     /// Запускает поиск решения.
     /// </summary>
-    public MAPFSolution Solve()
+    public MAPFSolution Solve() => MAPFSolution.Checked(SolveCore(), _map, _agents);
+
+    private MAPFSolution SolveCore()
     {
         int n = _agents.Count;
 

@@ -27,7 +27,9 @@ public class PushAndRotate
     /// <summary>
     /// Запускает поиск решения.
     /// </summary>
-    public MAPFSolution Solve()
+    public MAPFSolution Solve() => MAPFSolution.Checked(SolveCore(), _map, _agents);
+
+    private MAPFSolution SolveCore()
     {
         int n = _agents.Count;
         var pos = new (int X, int Y)[n];
@@ -88,66 +90,53 @@ public class PushAndRotate
         return new MAPFSolution { Paths = paths };
     }
 
+    /// <summary>
+    /// Сдвигает цепочку агентов на шаг вперёд одним ходом: каждый встаёт в клетку следующего по своему маршруту.
+    /// Цепочка либо упирается в свободную клетку (поезд), либо замыкается на инициатора (вращение не короче трёх).
+    /// Прежде агенты вставали на место предыдущего, а последний уходил в клетку рядом с первым — прыжок через клетки.
+    /// </summary>
     private bool TryRotate(int initiator, (int X, int Y)[] pos,
         List<List<(int X, int Y)>> paths, int n)
     {
-        var cycle = FindCycle(initiator, pos, n);
-        if (cycle == null || cycle.Count < 2) return false;
+        var chain = FindChain(initiator, pos, n);
+        if (chain == null) return false;
 
-        var emptyNb = FindFreeNb(pos[cycle[0]], pos);
-        if (emptyNb == null) return false;
+        foreach (var (agent, target) in chain)
+            pos[agent] = target;
 
-        int last = cycle[^1];
-        var savedPos = pos[last];
-        pos[last] = emptyNb.Value;
         Step(paths, pos, n);
-
-        for (int k = cycle.Count - 1; k > 0; k--)
-        {
-            pos[cycle[k]] = pos[cycle[k - 1]];
-            Step(paths, pos, n);
-        }
-
-        var goal = (_agents[initiator].GoalX, _agents[initiator].GoalY);
-        var route = FindRoute(pos[initiator], goal);
-        if (route != null && route.Count >= 2)
-        {
-            pos[initiator] = route[1];
-            Step(paths, pos, n);
-        }
-
         return true;
     }
 
-    private List<int> FindCycle(int start, (int X, int Y)[] pos, int n)
+    /// <summary>
+    /// Цепочка «агент → клетка, куда он идёт»: следующий агент стоит в клетке предыдущего. <c>null</c>, если цепочка
+    /// не кончается свободной клеткой и не замыкается в цикл длиннее двух (обмен двух агентов местами недопустим).
+    /// </summary>
+    private List<(int Agent, (int X, int Y) Target)> FindChain(int start, (int X, int Y)[] pos, int n)
     {
-        var goal = (_agents[start].GoalX, _agents[start].GoalY);
-        var route = FindRoute(pos[start], goal);
-        if (route == null || route.Count < 2) return null;
+        var chain = new List<(int Agent, (int X, int Y) Target)>();
+        var visited = new HashSet<int>();
+        int agent = start;
 
-        var cycle = new List<int> { start };
-        var visited = new HashSet<int> { start };
-
-        var current = route[1];
-        for (int step = 0; step < n + 2; step++)
+        for (int step = 0; step <= n; step++)
         {
-            int occ = Occupant(pos, current, -1);
-            if (occ < 0) break;
-            if (visited.Contains(occ))
-            {
-                if (occ == start && cycle.Count >= 2)
-                    return cycle;
-                break;
-            }
-            visited.Add(occ);
-            cycle.Add(occ);
+            var goal = (_agents[agent].GoalX, _agents[agent].GoalY);
+            var route = FindRoute(pos[agent], goal);
+            if (route == null || route.Count < 2) return null;
 
-            var nextGoal = (_agents[occ].GoalX, _agents[occ].GoalY);
-            var nextRoute = FindRoute(pos[occ], nextGoal);
-            if (nextRoute == null || nextRoute.Count < 2) break;
-            current = nextRoute[1];
+            var target = route[1];
+            chain.Add((agent, target));
+            visited.Add(agent);
+
+            int occ = Occupant(pos, target, -1);
+            if (occ < 0) return chain.Count >= 2 ? chain : null;
+            if (occ == start) return chain.Count >= 3 ? chain : null;
+            if (visited.Contains(occ)) return null;
+
+            agent = occ;
         }
-        return cycle.Count >= 2 ? cycle : null;
+
+        return null;
     }
 
     private bool TryPush(int agent, (int X, int Y)[] pos,

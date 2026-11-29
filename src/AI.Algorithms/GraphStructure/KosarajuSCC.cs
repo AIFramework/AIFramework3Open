@@ -60,24 +60,54 @@ public class KosarajuSCC
         }
     }
 
-    private void DfsFirst(Graph graph, int u, bool[] visited, Stack<int> finishOrder)
+    /// <summary>
+    /// Порядок завершения обхода в глубину — с явным стеком кадров (прежняя рекурсия роняла процесс на цепочке
+    /// из 20 000 вершин).
+    /// </summary>
+    private static void DfsFirst(Graph graph, int root, bool[] visited, Stack<int> finishOrder)
     {
-        visited[u] = true;
-        foreach (int w in graph.Adj(u))
+        var frames = new Stack<(int U, IEnumerator<int> Next)>();
+        visited[root] = true;
+        frames.Push((root, ((IEnumerable<int>)graph.Adj(root)).GetEnumerator()));
+
+        while (frames.Count > 0)
         {
-            if (!visited[w])
-                DfsFirst(graph, w, visited, finishOrder);
+            var (u, next) = frames.Peek();
+
+            if (next.MoveNext())
+            {
+                int w = next.Current;
+                if (!visited[w])
+                {
+                    visited[w] = true;
+                    frames.Push((w, ((IEnumerable<int>)graph.Adj(w)).GetEnumerator()));
+                }
+                continue;
+            }
+
+            frames.Pop();
+            finishOrder.Push(u);
         }
-        finishOrder.Push(u);
     }
 
-    private void DfsSecond(Graph reversed, int u)
+    /// <summary>Метит компоненту обходом с явным стеком: порядок посещения внутри компоненты не важен.</summary>
+    private void DfsSecond(Graph reversed, int root)
     {
-        ComponentId[u] = Count;
-        foreach (int w in reversed.Adj(u))
+        var pending = new Stack<int>();
+        ComponentId[root] = Count;
+        pending.Push(root);
+
+        while (pending.Count > 0)
         {
-            if (ComponentId[w] == -1)
-                DfsSecond(reversed, w);
+            int u = pending.Pop();
+            foreach (int w in reversed.Adj(u))
+            {
+                if (ComponentId[w] == -1)
+                {
+                    ComponentId[w] = Count;
+                    pending.Push(w);
+                }
+            }
         }
     }
 

@@ -42,7 +42,7 @@ public static class FuzzyMamdaniInference
             double mx = 0;
             for (int r = 0; r < ruleWeights.Count; r++)
             {
-                double v = Math.Min(ruleWeights[r], outputTermSamples[r][k]);
+                double v = FuzzyNorms.And(ruleWeights[r], outputTermSamples[r][k]);
                 if (v > mx) mx = v;
             }
             agg[k] = mx;

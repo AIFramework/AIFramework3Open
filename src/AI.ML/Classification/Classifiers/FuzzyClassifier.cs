@@ -9,6 +9,16 @@ namespace AI.ML.Classification;
 /// <summary>
 /// Нечеткий классификатор
 /// </summary>
+/// <remarks>
+/// <para>
+/// Вероятности классов — выходные степени принадлежности нечёткого вывода, делённые на их сумму: значения в [0; 1],
+/// сумма 1. Прежде выход проходил через обратную сигмоиду (logit), отрицательную при степени меньше 0,5, и делился на
+/// сумму значений разных знаков: обучение на 6 точках двух классов давало «вероятности» 4,072 и −3,072.
+/// </para>
+/// <para>
+/// Класс перенесён из сборки AI.Fuzzy в AI.ML с тем же полным именем: AI.Fuzzy больше не зависит от AI.ML и AI.KNN.
+/// </para>
+/// </remarks>
 [Serializable]
 public class FuzzyClassifier : BaseClassifier<FuzzyClassifier>
 {
@@ -44,8 +54,13 @@ public class FuzzyClassifier : BaseClassifier<FuzzyClassifier>
     {
         Vector fV = FuzzyficatorVectorInp.Fuzzyfication(inp);
         Vector outF = FuzzyAnalogyInference.Inference(ImplMatrix, fV);
-        Vector outp = FuzzyficatorVectorOutp.DeFuzzyfication(outF);
-        return outp / outp.Sum();
+        double total = outF.Sum();
+
+        if (!(total > 0))
+            throw new InvalidOperationException(
+                $"Нечёткий вывод не дал ни одной ненулевой степени принадлежности классам (сумма {total})");
+
+        return outF / total;
     }
 
 

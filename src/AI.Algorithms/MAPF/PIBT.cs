@@ -48,7 +48,9 @@ public class PIBT
     /// <summary>
     /// Запускает поиск решения.
     /// </summary>
-    public MAPFSolution Solve()
+    public MAPFSolution Solve() => MAPFSolution.Checked(SolveCore(), _map, _agents);
+
+    private MAPFSolution SolveCore()
     {
         int n = _agents.Count;
         var pos = new (int X, int Y)[n];

@@ -45,7 +45,9 @@ public class CBS
     /// <summary>
     /// Запускает поиск решения.
     /// </summary>
-    public MAPFSolution Solve()
+    public MAPFSolution Solve() => MAPFSolution.Checked(SolveCore(), _map, _agents);
+
+    private MAPFSolution SolveCore()
     {
         var sw = Stopwatch.StartNew();
         int n = _agents.Count;

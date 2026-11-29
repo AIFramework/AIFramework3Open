@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AI.Algorithms.EWG;
+using AI.Algorithms.MST;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
 
@@ -163,6 +165,11 @@ public sealed record RiskParityResult : IInterpretable
 /// кластеризуются по корреляциям, кластеры рекурсивно делят капитал обратно
 /// пропорционально своей дисперсии.
 /// </para>
+/// <para>
+/// Кластеризация — одиночная связь по расстоянию sqrt((1 − ρ) / 2), дерево строится остовом Крускала
+/// (AI.Algorithms), порядок листьев — как у scipy <c>to_tree(...).pre_order()</c>; веса совпадают с PyPortfolioOpt
+/// <c>HRPOpt</c>. Прежде порядок строился жадно «ближайший к последнему».
+/// </para>
 /// </remarks>
 public static class RiskParity
 {
@@ -297,7 +304,7 @@ public static class RiskParity
             for (int j = 0; j < n; j++)
                 distance[i, j] = Math.Sqrt(Math.Max(0.5 * (1 - correlation[i, j]), 0));
 
-        List<int> order = SeriateBySimilarity(distance, n);
+        List<int> order = SingleLinkageOrder(distance, n);
 
         var weights = new Vector(n);
         for (int i = 0; i < n; i++) weights[i] = 1;
@@ -310,19 +317,49 @@ public static class RiskParity
         return weights;
     }
 
-    /// <summary>Упорядочивает активы так, чтобы похожие оказались рядом.</summary>
-    private static List<int> SeriateBySimilarity(double[,] distance, int n)
+    /// <summary>
+    /// Порядок листьев дендрограммы одиночной связи (квазидиагонализация Лопеса де Прадо). Дерево одиночной связи —
+    /// это остов наименьшего веса: рёбра Крускала по возрастанию длины сливают кластеры. Как в scipy, слияние
+    /// записывается парой (меньший номер, больший номер), новый кластер получает номер n + k, обход — левый, затем правый.
+    /// Прежде порядок строился жадно «ближайший к последнему», и половины деления не были кластерами.
+    /// </summary>
+    private static List<int> SingleLinkageOrder(double[,] distance, int n)
     {
-        var order = new List<int> { 0 };
-        var remaining = Enumerable.Range(1, n - 1).ToList();
+        var graph = new GraphW<Edge>(n);
+        for (int i = 0; i < n; i++)
+            for (int j = i + 1; j < n; j++)
+                graph.AddEdge(i, j, distance[i, j]);
 
-        while (remaining.Count > 0)
+        var leafCluster = Enumerable.Range(0, n).ToArray();
+        var children = new Dictionary<int, (int Left, int Right)>();
+        int next = n;
+
+        foreach (Edge edge in new Kruskal<Edge>(graph).MSTEdges)
         {
-            int last = order[^1];
-            int nearest = remaining.OrderBy(i => distance[last, i]).First();
+            int u = edge.Either(), v = edge.Other(u);
+            int a = leafCluster[u], b = leafCluster[v];
 
-            order.Add(nearest);
-            remaining.Remove(nearest);
+            children[next] = (Math.Min(a, b), Math.Max(a, b));
+            for (int leaf = 0; leaf < n; leaf++)
+                if (leafCluster[leaf] == a || leafCluster[leaf] == b) leafCluster[leaf] = next;
+            next++;
+        }
+
+        var order = new List<int>(n);
+        var pending = new Stack<int>();
+        pending.Push(next - 1);
+
+        while (pending.Count > 0)
+        {
+            int node = pending.Pop();
+            if (node < n)
+            {
+                order.Add(node);
+                continue;
+            }
+
+            pending.Push(children[node].Right);
+            pending.Push(children[node].Left);
         }
 
         return order;

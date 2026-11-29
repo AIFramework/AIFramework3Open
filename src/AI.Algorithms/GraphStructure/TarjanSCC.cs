@@ -57,36 +57,56 @@ public class TarjanSCC
         }
     }
 
-    private void Dfs(int u)
+    /// <summary>
+    /// Обход в глубину с явным стеком кадров: глубина графа не ограничена стеком вызовов
+    /// (прежняя рекурсия роняла процесс на цепочке из 20 000 вершин).
+    /// </summary>
+    private void Dfs(int root)
+    {
+        var frames = new Stack<(int U, IEnumerator<int> Next)>();
+        Enter(root, frames);
+
+        while (frames.Count > 0)
+        {
+            var (u, next) = frames.Peek();
+
+            if (next.MoveNext())
+            {
+                int w = next.Current;
+                if (_disc[w] == -1)
+                    Enter(w, frames);
+                else if (_onStack[w])
+                    _low[u] = Math.Min(_low[u], _disc[w]);
+                continue;
+            }
+
+            frames.Pop();
+            if (frames.Count > 0)
+            {
+                int parent = frames.Peek().U;
+                _low[parent] = Math.Min(_low[parent], _low[u]);
+            }
+
+            if (_low[u] == _disc[u])
+            {
+                int w;
+                do
+                {
+                    w = _stack.Pop();
+                    _onStack[w] = false;
+                    ComponentId[w] = Count;
+                } while (w != u);
+                Count++;
+            }
+        }
+    }
+
+    private void Enter(int u, Stack<(int U, IEnumerator<int> Next)> frames)
     {
         _disc[u] = _low[u] = _index++;
         _stack.Push(u);
         _onStack[u] = true;
-
-        foreach (int w in _graph.Adj(u))
-        {
-            if (_disc[w] == -1)
-            {
-                Dfs(w);
-                _low[u] = Math.Min(_low[u], _low[w]);
-            }
-            else if (_onStack[w])
-            {
-                _low[u] = Math.Min(_low[u], _disc[w]);
-            }
-        }
-
-        if (_low[u] == _disc[u])
-        {
-            int w;
-            do
-            {
-                w = _stack.Pop();
-                _onStack[w] = false;
-                ComponentId[w] = Count;
-            } while (w != u);
-            Count++;
-        }
+        frames.Push((u, ((IEnumerable<int>)_graph.Adj(u)).GetEnumerator()));
     }
 
     /// <summary>

@@ -75,26 +75,66 @@ public class Dinic
         return _level[_t] >= 0;
     }
 
-    private double SendFlow(int v, double pushed)
+    /// <summary>
+    /// Один увеличивающий путь в слоистой сети: спуск по указателям <c>_iter</c> с явным путём вместо рекурсии
+    /// (прежняя рекурсия роняла процесс на пути из 20 000 вершин). Тупиковая вершина отбрасывается сдвигом указателя
+    /// родителя, как при возврате нуля из рекурсивного вызова.
+    /// </summary>
+    private double SendFlow(int source, double pushed)
     {
-        if (v == _t) return pushed;
+        var path = new List<FlowEdge>();
+        int v = source;
 
-        List<FlowEdge> adj = _network.Adj(v);
-        for (; _iter[v] < adj.Count; _iter[v]++)
+        while (true)
         {
-            FlowEdge e = adj[_iter[v]];
-            int w = e.Other(v);
-            if (_level[w] == _level[v] + 1 && e.ResidualCapacityTo(w) > 0)
+            if (v == _t)
+                return Augment(source, path, pushed);
+
+            List<FlowEdge> adj = _network.Adj(v);
+            bool advanced = false;
+
+            for (; _iter[v] < adj.Count; _iter[v]++)
             {
-                double d = SendFlow(w, Math.Min(pushed, e.ResidualCapacityTo(w)));
-                if (d > 0)
+                FlowEdge e = adj[_iter[v]];
+                int w = e.Other(v);
+                if (_level[w] == _level[v] + 1 && e.ResidualCapacityTo(w) > 0)
                 {
-                    e.AddFlowTo(w, d);
-                    return d;
+                    path.Add(e);
+                    v = w;
+                    advanced = true;
+                    break;
                 }
             }
+
+            if (advanced) continue;
+            if (path.Count == 0) return 0;
+
+            FlowEdge back = path[^1];
+            path.RemoveAt(path.Count - 1);
+            v = back.Other(v);
+            _iter[v]++;
+        }
+    }
+
+    private static double Augment(int source, List<FlowEdge> path, double pushed)
+    {
+        double d = pushed;
+        int x = source;
+        foreach (FlowEdge e in path)
+        {
+            int w = e.Other(x);
+            d = Math.Min(d, e.ResidualCapacityTo(w));
+            x = w;
         }
 
-        return 0;
+        x = source;
+        foreach (FlowEdge e in path)
+        {
+            int w = e.Other(x);
+            e.AddFlowTo(w, d);
+            x = w;
+        }
+
+        return d;
     }
 }

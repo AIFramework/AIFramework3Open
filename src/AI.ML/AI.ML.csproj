@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AI.ClassicMath\AI.ClassicMath.csproj" />
+    <ProjectReference Include="..\AI.Fuzzy\AI.Fuzzy.csproj" />
   </ItemGroup>
 
 

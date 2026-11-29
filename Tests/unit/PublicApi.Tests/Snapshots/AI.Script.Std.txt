@@ -402,8 +402,9 @@ namespace AI.Script.Std
     {
         [AI.Script.Binding.ScriptFn("aggregate", "Объединяет обрезанные выходные термы правил в один", Example="fuzzy.aggregate(weights: <0.3, 0.8>, terms: [slow, fast])")]
         public static AI.DataStructs.Algebraic.Vector Aggregate([AI.Script.Binding.ScriptParam("веса правил")] AI.DataStructs.Algebraic.Vector weights, [AI.Script.Binding.ScriptParam("выходные термы правил")] AI.Script.Runtime.ScriptList terms) { }
-        [AI.Script.Binding.ScriptFn("and", "Пересечение термов (минимум)", Example="fuzzy.and(a, b)")]
-        public static AI.DataStructs.Algebraic.Vector And([AI.Script.Binding.ScriptParam("первый терм")] AI.DataStructs.Algebraic.Vector a, [AI.Script.Binding.ScriptParam("второй терм")] AI.DataStructs.Algebraic.Vector b) { }
+        [AI.Script.Binding.ScriptFn("and", "Пересечение термов: по умолчанию минимум (Заде), norm: \"product\" — произведение, " +
+            "\"yager\" — Ягер с параметром w", Example="fuzzy.and(a, b)")]
+        public static AI.DataStructs.Algebraic.Vector And([AI.Script.Binding.ScriptParam("первый терм")] AI.DataStructs.Algebraic.Vector a, [AI.Script.Binding.ScriptParam("второй терм")] AI.DataStructs.Algebraic.Vector b, [AI.Script.Binding.ScriptParam("пара операций: zadeh, product или yager")] string norm = "zadeh", [AI.Script.Binding.ScriptParam("параметр Ягера, больше нуля")] double w = 2) { }
         [AI.Script.Binding.ScriptFn("defuzzify", "Чёткое значение терма методом центра тяжести", Example="fuzzy.defuzzify(u, term: result)")]
         public static double Defuzzify([AI.Script.Binding.ScriptParam("сетка значений")] AI.DataStructs.Algebraic.Vector universe, [AI.Script.Binding.ScriptParam("терм")] AI.DataStructs.Algebraic.Vector term) { }
         [AI.Script.Binding.ScriptFn("degree", "Степень принадлежности значения терму", Example="fuzzy.degree(u, term: hot, at: 25)")]
@@ -414,8 +415,9 @@ namespace AI.Script.Std
         public static double Infer([AI.Script.Binding.ScriptParam("сетка значений")] AI.DataStructs.Algebraic.Vector universe, [AI.Script.Binding.ScriptParam("веса правил: степени выполнения условий")] AI.DataStructs.Algebraic.Vector weights, [AI.Script.Binding.ScriptParam("выходные термы правил")] AI.Script.Runtime.ScriptList terms) { }
         [AI.Script.Binding.ScriptFn("not", "Дополнение терма", Example="fuzzy.not(a)")]
         public static AI.DataStructs.Algebraic.Vector Not([AI.Script.Binding.ScriptParam("терм")] AI.DataStructs.Algebraic.Vector a) { }
-        [AI.Script.Binding.ScriptFn("or", "Объединение термов (максимум)", Example="fuzzy.or(a, b)")]
-        public static AI.DataStructs.Algebraic.Vector Or([AI.Script.Binding.ScriptParam("первый терм")] AI.DataStructs.Algebraic.Vector a, [AI.Script.Binding.ScriptParam("второй терм")] AI.DataStructs.Algebraic.Vector b) { }
+        [AI.Script.Binding.ScriptFn("or", "Объединение термов: по умолчанию максимум (Заде), norm: \"product\" — вероятностная" +
+            " сумма, \"yager\" — Ягер с параметром w", Example="fuzzy.or(a, b)")]
+        public static AI.DataStructs.Algebraic.Vector Or([AI.Script.Binding.ScriptParam("первый терм")] AI.DataStructs.Algebraic.Vector a, [AI.Script.Binding.ScriptParam("второй терм")] AI.DataStructs.Algebraic.Vector b, [AI.Script.Binding.ScriptParam("пара операций: zadeh, product или yager")] string norm = "zadeh", [AI.Script.Binding.ScriptParam("параметр Ягера, больше нуля")] double w = 2) { }
         [AI.Script.Binding.ScriptFn("trapezoid", "Трапециевидный терм на сетке", Example="fuzzy.trapezoid(u, a: 0, b: 10, c: 30, d: 40)")]
         public static AI.DataStructs.Algebraic.Vector Trapezoid([AI.Script.Binding.ScriptParam("сетка значений")] AI.DataStructs.Algebraic.Vector universe, [AI.Script.Binding.ScriptParam("левое основание")] double a, [AI.Script.Binding.ScriptParam("левая вершина")] double b, [AI.Script.Binding.ScriptParam("правая вершина")] double c, [AI.Script.Binding.ScriptParam("правое основание")] double d) { }
         [AI.Script.Binding.ScriptFn("triangle", "Треугольный терм на сетке", Example="fuzzy.triangle(u, a: 0, b: 20, c: 40)")]

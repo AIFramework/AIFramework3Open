@@ -21,8 +21,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AI\AI.csproj" />
-    <ProjectReference Include="..\AI.KNN\AI.KNN.csproj" />
-    <ProjectReference Include="..\AI.ML\AI.ML.csproj" />
   </ItemGroup>
 
 </Project>

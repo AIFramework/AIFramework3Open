@@ -32,7 +32,9 @@ public class LaCAM
     /// <summary>
     /// Запускает поиск решения.
     /// </summary>
-    public MAPFSolution Solve()
+    public MAPFSolution Solve() => MAPFSolution.Checked(SolveCore(), _map, _agents);
+
+    private MAPFSolution SolveCore()
     {
         int n = _agents.Count;
         var initial = new int[n * 2];
@@ -146,13 +148,7 @@ public class LaCAM
             bool placed = false;
             foreach (var (nx, ny) in candidates)
             {
-                bool conflict = false;
-                for (int j = 0; j < n; j++)
-                {
-                    if (j != i && decided[j] && next[j * 2] == nx && next[j * 2 + 1] == ny)
-                    { conflict = true; break; }
-                }
-                if (conflict) continue;
+                if (SpaceTimePlanner.StepCollides(cur, next, decided, i, nx, ny)) continue;
 
                 next[i * 2] = nx;
                 next[i * 2 + 1] = ny;

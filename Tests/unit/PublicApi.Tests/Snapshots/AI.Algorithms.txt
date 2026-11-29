@@ -351,12 +351,15 @@ namespace AI.Algorithms.MAPF
     public class MAPFSolution
     {
         public MAPFSolution() { }
+        public string FailureReason { get; set; }
+        public bool IsSolved { get; set; }
         public int Makespan { get; }
         [System.Runtime.CompilerServices.TupleElementNames(new string[] {
                 "X",
                 "Y"})]
         public System.Collections.Generic.List<System.Collections.Generic.List<System.ValueTuple<int, int>>> Paths { get; set; }
         public int SumOfCosts { get; }
+        public string FindViolation(AI.Algorithms.MAPF.GridMap map, System.Collections.Generic.List<AI.Algorithms.MAPF.MAPFAgent> agents) { }
         public bool IsValid(AI.Algorithms.MAPF.GridMap map, System.Collections.Generic.List<AI.Algorithms.MAPF.MAPFAgent> agents) { }
     }
     [System.Serializable]
@@ -726,6 +729,12 @@ namespace AI.Algorithms.TaskAllocation
     public class MaxSum
     {
         public MaxSum(System.Collections.Generic.List<AI.Algorithms.TaskAllocation.AgentDef> agents, System.Collections.Generic.List<AI.Algorithms.TaskAllocation.TaskDef> tasks, int maxIterations = 50) { }
+        public AI.Algorithms.TaskAllocation.AllocationResult Solve() { }
+    }
+    [System.Serializable]
+    public class OptimalAllocation
+    {
+        public OptimalAllocation(System.Collections.Generic.List<AI.Algorithms.TaskAllocation.AgentDef> agents, System.Collections.Generic.List<AI.Algorithms.TaskAllocation.TaskDef> tasks) { }
         public AI.Algorithms.TaskAllocation.AllocationResult Solve() { }
     }
     [System.Serializable]

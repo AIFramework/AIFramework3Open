@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
+using AI.Econometrics;
 using AI.Econometrics.Numerics;
 using AI.Statistics;
 
@@ -240,16 +241,19 @@ public sealed class Arima
     /// <param name="confidenceLevel">Уровень доверия интервалов.</param>
     /// <returns>Прогноз лучшей по AIC модели.</returns>
     /// <remarks>
-    /// Порядок дифференцирования выбирается по признаку убывания дисперсии,
-    /// а не тестом на единичный корень: на рядах длиной в пару лет тест
-    /// почти всегда неинформативен, а сравнение дисперсий устойчиво.
+    /// Порядок обычной разности выбирается тестом KPSS ядра на уровне 5 % (константа, лаги по правилу
+    /// 4·(n/100)^¼), как <c>pmdarima.arima.ndiffs(test="kpss", max_d=2)</c>: ряд дифференцируется, пока тест
+    /// отвергает стационарность. Прежде порядок выбирался по убыванию дисперсии разности, то есть по
+    /// автокорреляции первого лага ρ₁ &gt; 0,525: стационарный MA(2) с положительными коэффициентами получал d = 1.
+    /// Сезонная разность по-прежнему выбирается по убыванию дисперсии: сезонных тестов (OCSB, Канова — Хансен)
+    /// в ядре нет.
     /// </remarks>
     public static ForecastResult AutoFit(
         Vector series, int horizon, int season = 1, int maxOrder = 2, double confidenceLevel = 0.9)
     {
         ArgumentNullException.ThrowIfNull(series);
 
-        int d = SuggestDifference([.. series], 1, 2);
+        int d = DifferencesByKpss(series, 2);
         int seasonalD = season > 1 ? SuggestDifference([.. series], season, 1) : 0;
 
         ForecastResult? best = null;
@@ -526,6 +530,30 @@ public sealed class Arima
     /// Подбирает порядок дифференцирования: разность берётся, пока она
     /// уменьшает дисперсию ряда.
     /// </summary>
+    /// <summary>
+    /// Порядок обычной разности как <c>pmdarima ndiffs(test="kpss")</c>: дифференцировать, пока KPSS отвергает
+    /// стационарность на уровне 5 %; постоянный ряд не дифференцируется.
+    /// </summary>
+    internal static int DifferencesByKpss(Vector series, int maxD)
+    {
+        Vector current = series;
+        int d = 0;
+
+        while (d < maxD && current.Count > 3)
+        {
+            if (Statistic.CalcVariance(current, population: true) == 0) break;
+            if (!StationarityTests.Kpss(current).Rejected) break;
+
+            var differenced = new Vector(current.Count - 1);
+            for (int t = 1; t < current.Count; t++) differenced[t - 1] = current[t] - current[t - 1];
+
+            current = differenced;
+            d++;
+        }
+
+        return d;
+    }
+
     private static int SuggestDifference(double[] series, int lag, int maxOrder)
     {
         double[] current = series;

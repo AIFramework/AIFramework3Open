@@ -33,10 +33,12 @@ namespace AI.Fuzzy
         public FLV() { }
         public FLV(double flv) { }
         public double Flv { get; set; }
+        public static AI.Fuzzy.FLV And(AI.Fuzzy.FLV a, AI.Fuzzy.FLV b, AI.Fuzzy.FuzzyNorm norm = 0, double w = 2) { }
         public static AI.Fuzzy.FLV GImplication(AI.Fuzzy.FLV @if, AI.Fuzzy.FLV then) { }
         public static AI.Fuzzy.FLV KDImplication(AI.Fuzzy.FLV @if, AI.Fuzzy.FLV then) { }
         public static double LarsenImplication(double @if, double then) { }
         public static AI.Fuzzy.FLV MamdaniImplication(AI.Fuzzy.FLV @if, AI.Fuzzy.FLV then) { }
+        public static AI.Fuzzy.FLV Or(AI.Fuzzy.FLV a, AI.Fuzzy.FLV b, AI.Fuzzy.FuzzyNorm norm = 0, double w = 2) { }
         public static double op_Implicit(AI.Fuzzy.FLV data) { }
         public static AI.Fuzzy.FLV op_Implicit(double data) { }
         public static AI.Fuzzy.FLV op_Implicit(float data) { }
@@ -60,6 +62,20 @@ namespace AI.Fuzzy
     public class FuzzyCondition : AI.Fuzzy.BaseVar
     {
         public FuzzyCondition() { }
+    }
+    public enum FuzzyNorm
+    {
+        Zadeh = 0,
+        Product = 1,
+        Yager = 2,
+    }
+    public static class FuzzyNorms
+    {
+        public static double And(System.ReadOnlySpan<double> values, AI.Fuzzy.FuzzyNorm norm = 0, double w = 2) { }
+        public static double And(double a, double b, AI.Fuzzy.FuzzyNorm norm = 0, double w = 2) { }
+        public static double Not(double a) { }
+        public static double Or(System.ReadOnlySpan<double> values, AI.Fuzzy.FuzzyNorm norm = 0, double w = 2) { }
+        public static double Or(double a, double b, AI.Fuzzy.FuzzyNorm norm = 0, double w = 2) { }
     }
     [System.Serializable]
     public class FuzzyRuleClassic
@@ -122,15 +138,6 @@ namespace AI.Fuzzy.Fuzzification
     {
         AI.DataStructs.Algebraic.Vector DeFuzzyfication(AI.DataStructs.Algebraic.Vector valueF);
         AI.DataStructs.Algebraic.Vector Fuzzyfication(AI.DataStructs.Algebraic.Vector value);
-    }
-    [System.Serializable]
-    public class LingVarGaussian
-    {
-        public LingVarGaussian(int k = 3) { }
-        public void AddVar(AI.DataStructs.Algebraic.Vector features, string nameVar) { }
-        public System.Collections.Generic.Dictionary<string, double> FeaturesToFuzzySet(AI.DataStructs.Algebraic.Vector features) { }
-        public System.Collections.Generic.Dictionary<string, double> FeaturesToFuzzySet(AI.DataStructs.Algebraic.Vector features, System.Func<AI.DataStructs.Algebraic.Vector, AI.DataStructs.Algebraic.Vector> probTransformer, double pow = 1) { }
-        public string Recognition(AI.DataStructs.Algebraic.Vector features) { }
     }
     [System.Serializable]
     public class SigmoidVectorFuzzyficator : AI.Fuzzy.Fuzzification.IFuzzyficatorVector
@@ -200,8 +207,14 @@ namespace AI.Fuzzy.Sets
         public string Name { get; set; }
         public AI.Fuzzy.Sets.FuzzySetElement<ElType, ImgType> GetElement(ElType element) { }
         public AI.Fuzzy.Sets.FuzzySet<ElType, ImgType> SetGenerate(System.Collections.Generic.IEnumerable<ElType> elements) { }
-        public static AI.Fuzzy.Sets.FuzzySet<ElType, ImgType> And(System.Collections.Generic.IEnumerable<ElType> elements, System.Collections.Generic.IEnumerable<AI.Fuzzy.Sets.FuzzySetGenerator<ElType, ImgType>> fuzzySets, double w = 1) { }
-        public static AI.Fuzzy.Sets.FuzzySet<ElType, ImgType> Or(System.Collections.Generic.IEnumerable<ElType> elements, System.Collections.Generic.IEnumerable<AI.Fuzzy.Sets.FuzzySetGenerator<ElType, ImgType>> fuzzySets, double w = 1) { }
+        [System.Obsolete("Используйте And(elements, fuzzySets, FuzzyNorm.Yager, w): операция теперь задаётс" +
+            "я явно, по умолчанию — Заде.")]
+        public static AI.Fuzzy.Sets.FuzzySet<ElType, ImgType> And(System.Collections.Generic.IEnumerable<ElType> elements, System.Collections.Generic.IEnumerable<AI.Fuzzy.Sets.FuzzySetGenerator<ElType, ImgType>> fuzzySets, double w) { }
+        public static AI.Fuzzy.Sets.FuzzySet<ElType, ImgType> And(System.Collections.Generic.IEnumerable<ElType> elements, System.Collections.Generic.IEnumerable<AI.Fuzzy.Sets.FuzzySetGenerator<ElType, ImgType>> fuzzySets, AI.Fuzzy.FuzzyNorm norm = 0, double w = 2) { }
+        [System.Obsolete("Используйте Or(elements, fuzzySets, FuzzyNorm.Yager, w): операция теперь задаётся" +
+            " явно, по умолчанию — Заде.")]
+        public static AI.Fuzzy.Sets.FuzzySet<ElType, ImgType> Or(System.Collections.Generic.IEnumerable<ElType> elements, System.Collections.Generic.IEnumerable<AI.Fuzzy.Sets.FuzzySetGenerator<ElType, ImgType>> fuzzySets, double w) { }
+        public static AI.Fuzzy.Sets.FuzzySet<ElType, ImgType> Or(System.Collections.Generic.IEnumerable<ElType> elements, System.Collections.Generic.IEnumerable<AI.Fuzzy.Sets.FuzzySetGenerator<ElType, ImgType>> fuzzySets, AI.Fuzzy.FuzzyNorm norm = 0, double w = 2) { }
     }
     [System.Serializable]
     public class FuzzySet<ElType, ImgType> : System.Collections.Generic.List<AI.Fuzzy.Sets.FuzzySetElement<ElType, ImgType>>
@@ -218,19 +231,5 @@ namespace AI.Fuzzy.Sets
     {
         double Mu0 { get; set; }
         double GetCoef(ElType data, ImgType image);
-    }
-}
-namespace AI.ML.Classification
-{
-    [System.Serializable]
-    public class FuzzyClassifier : AI.ML.Classification.BaseClassifier<AI.ML.Classification.FuzzyClassifier>
-    {
-        public FuzzyClassifier() { }
-        public AI.Fuzzy.Fuzzification.IFuzzyficatorVector FuzzyficatorVectorInp { get; set; }
-        public AI.Fuzzy.Fuzzification.IFuzzyficatorVector FuzzyficatorVectorOutp { get; set; }
-        public AI.DataStructs.Algebraic.Matrix ImplMatrix { get; protected set; }
-        public override int Classify(AI.DataStructs.Algebraic.Vector inp) { }
-        public override AI.DataStructs.Algebraic.Vector ClassifyProbVector(AI.DataStructs.Algebraic.Vector inp) { }
-        public override void Train(AI.DataStructs.Algebraic.Vector[] features, int[] classes) { }
     }
 }

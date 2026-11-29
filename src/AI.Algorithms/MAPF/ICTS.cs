@@ -30,7 +30,9 @@ public class ICTS
     /// <summary>
     /// Запускает поиск решения.
     /// </summary>
-    public MAPFSolution Solve()
+    public MAPFSolution Solve() => MAPFSolution.Checked(SolveCore(), _map, _agents);
+
+    private MAPFSolution SolveCore()
     {
         var sw = Stopwatch.StartNew();
         int n = _agents.Count;
@@ -134,87 +136,98 @@ public class ICTS
         return layers;
     }
 
+    /// <summary>
+    /// Совместный поиск по MDD: в глубину по моментам времени, на каждом шаге — согласованный выбор ходов всех агентов
+    /// без столкновений в клетке и встречных обменов. Агент, дошедший до цели в свою стоимость, стоит на ней.
+    /// Прежде пути подбирались жадно по одному агенту: решение выходило недопустимым (15 из 38 задач стенда) или
+    /// не находилось там, где оно есть.
+    /// </summary>
     private List<List<(int X, int Y)>> FindCompatiblePaths(
         List<HashSet<(int X, int Y)>[]> mdds, int[] costs)
     {
         int n = _agents.Count;
         int maxLen = costs.Max();
 
-        var paths = new List<List<(int X, int Y)>>();
+        var start = new (int X, int Y)[n];
         for (int i = 0; i < n; i++)
-            paths.Add(new List<(int X, int Y)>());
+            start[i] = (_agents[i].StartX, _agents[i].StartY);
 
-        var current = new (int X, int Y)[n];
-        for (int i = 0; i < n; i++)
-        {
-            current[i] = (_agents[i].StartX, _agents[i].StartY);
-            paths[i].Add(current[i]);
-        }
+        var trail = new List<(int X, int Y)[]> { start };
+        var dead = new HashSet<string>();
 
-        for (int t = 1; t < maxLen; t++)
-        {
-            var next = new (int X, int Y)[n];
-            bool ok = true;
+        if (!Extend(mdds, costs, maxLen, trail, dead))
+            return null;
 
-            for (int i = 0; i < n; i++)
-            {
-                if (t >= costs[i])
-                {
-                    next[i] = (_agents[i].GoalX, _agents[i].GoalY);
-                    continue;
-                }
-
-                var layer = mdds[i][t];
-                (int X, int Y) best = current[i];
-                int bestDist = int.MaxValue;
-
-                foreach (var pos in layer)
-                {
-                    int dx = Math.Abs(pos.X - current[i].X);
-                    int dy = Math.Abs(pos.Y - current[i].Y);
-                    if (dx + dy <= 1)
-                    {
-                        int dist = Math.Abs(pos.X - _agents[i].GoalX)
-                                 + Math.Abs(pos.Y - _agents[i].GoalY);
-                        if (dist < bestDist)
-                        {
-                            bestDist = dist;
-                            best = pos;
-                        }
-                    }
-                }
-
-                bool collision = false;
-                for (int j = 0; j < i; j++)
-                    if (next[j] == best) { collision = true; break; }
-
-                if (collision)
-                {
-                    if (layer.Contains(current[i]))
-                        best = current[i];
-                    else { ok = false; break; }
-                }
-
-                next[i] = best;
-            }
-
-            if (!ok) return null;
-
-            for (int i = 0; i < n; i++)
-            {
-                current[i] = next[i];
-                paths[i].Add(current[i]);
-            }
-        }
-
+        var paths = new List<List<(int X, int Y)>>(n);
         for (int i = 0; i < n; i++)
         {
-            var last = paths[i][^1];
-            if (last.X != _agents[i].GoalX || last.Y != _agents[i].GoalY)
-                return null;
+            var path = new List<(int X, int Y)>(trail.Count);
+            foreach (var config in trail)
+                path.Add(config[i]);
+            paths.Add(path);
         }
 
         return paths;
+    }
+
+    private bool Extend(List<HashSet<(int X, int Y)>[]> mdds, int[] costs, int maxLen,
+        List<(int X, int Y)[]> trail, HashSet<string> dead)
+    {
+        int t = trail.Count;
+        if (t >= maxLen) return true;
+
+        var current = trail[^1];
+        string key = t + ":" + string.Join(";", current);
+        if (dead.Contains(key)) return false;
+
+        var next = new (int X, int Y)[current.Length];
+        if (Assign(0, t, mdds, costs, current, next, () =>
+            {
+                trail.Add(((int X, int Y)[])next.Clone());
+                if (Extend(mdds, costs, maxLen, trail, dead)) return true;
+                trail.RemoveAt(trail.Count - 1);
+                return false;
+            }))
+            return true;
+
+        dead.Add(key);
+        return false;
+    }
+
+    private bool Assign(int i, int t, List<HashSet<(int X, int Y)>[]> mdds, int[] costs,
+        (int X, int Y)[] current, (int X, int Y)[] next, Func<bool> onComplete)
+    {
+        if (i == current.Length) return onComplete();
+
+        foreach (var cell in Moves(i, t, mdds, costs, current[i]))
+        {
+            bool clash = false;
+            for (int j = 0; j < i && !clash; j++)
+                clash = next[j] == cell || (next[j] == current[i] && current[j] == cell);
+
+            if (clash) continue;
+
+            next[i] = cell;
+            if (Assign(i + 1, t, mdds, costs, current, next, onComplete)) return true;
+        }
+
+        return false;
+    }
+
+    private IEnumerable<(int X, int Y)> Moves(int i, int t, List<HashSet<(int X, int Y)>[]> mdds, int[] costs,
+        (int X, int Y) at)
+    {
+        if (t >= costs[i])
+        {
+            yield return at;
+            yield break;
+        }
+
+        var layer = mdds[i][t];
+        if (layer.Contains(at)) yield return at;
+
+        foreach (var nb in _map.Neighbors(at.X, at.Y))
+            if (layer.Contains(nb)) yield return nb;
     }
 
     private MAPFSolution Fallback()

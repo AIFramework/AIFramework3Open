@@ -1468,6 +1468,7 @@ namespace AI.Economics.Marketing
         public ChannelEffect() { }
         public double Coefficient { get; init; }
         public AI.DataStructs.Algebraic.Vector Contribution { get; init; }
+        public double ContributionRelativeError { get; init; }
         public double ContributionShare { get; init; }
         public double Decay { get; init; }
         public double HalfLife { get; }

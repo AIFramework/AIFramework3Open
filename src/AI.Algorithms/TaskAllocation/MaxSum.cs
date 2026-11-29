@@ -8,6 +8,21 @@ namespace AI.Algorithms.TaskAllocation;
 /// Алгоритм Max-Sum (передача сообщений на факторном графе)
 /// для распределённого распределения задач
 /// </summary>
+/// <remarks>
+/// <para>
+/// Сообщения — как у передачи сообщений для паросочетания наибольшего веса (Bayati, Shah, Sharma, 2008):
+/// место → задача: w − max(0, лучшее из сообщений других задач этому месту); задача → место — симметрично;
+/// ноль — вариант «не назначено». Вес пары w = P − c, P больше любой разницы стоимостей, поэтому сначала
+/// наибольшее число назначений, затем наименьшая стоимость (задача папки, эталон — <see cref="OptimalAllocation"/>).
+/// Сообщения сглаживаются пополам. Решение по сообщениям ремонтируется общим правилом папки: задача, на которую
+/// претендуют двое, остаётся за более дешёвым местом, остальные места берут свободные задачи.
+/// </para>
+/// <para>
+/// Прежде сообщение агента к задаче росло, когда привлекательны другие задачи (знак наоборот), а пара выбиралась
+/// только при положительной пользе Value − c: при Value = 1 и расстояниях больше 1 не назначалось ничего.
+/// <see cref="TaskDef.Value"/> теперь входит только в <see cref="AllocationResult.TotalValue"/>.
+/// </para>
+/// </remarks>
 [Serializable]
 public class MaxSum
 {
@@ -33,100 +48,78 @@ public class MaxSum
     /// </summary>
     public AllocationResult Solve()
     {
-        int nA = _agents.Count;
-        int nT = _tasks.Count;
+        double[,] cost = AllocationCore.SlotCosts(_agents, _tasks, out int[] slotAgent);
+        int slots = slotAgent.Length, tasks = _tasks.Count;
 
-        // q[a,t] — сообщение от переменной (агент a) к фактору (задача t)
-        double[,] qMsg = new double[nA, nT];
-        // r[t,a] — сообщение от фактора (задача t) к переменной (агент a)
-        double[,] rMsg = new double[nA, nT];
+        if (slots == 0 || tasks == 0)
+            return new AllocationResult { UnassignedTasks = tasks };
+
+        double maxCost = 0;
+        foreach (double c in cost) maxCost = Math.Max(maxCost, Math.Abs(c));
+        double prize = 1 + 2 * (Math.Min(slots, tasks) + 1) * maxCost;
+
+        var toTask = new double[slots, tasks];
+        var toSlot = new double[slots, tasks];
 
         for (int iter = 0; iter < _maxIterations; iter++)
         {
-            var newR = new double[nA, nT];
-            for (int t = 0; t < nT; t++)
+            for (int s = 0; s < slots; s++)
             {
-                for (int a = 0; a < nA; a++)
+                (double first, int arg, double second) = Top2Row(toSlot, s, tasks);
+                for (int t = 0; t < tasks; t++)
                 {
-                    double utility = _tasks[t].Value - GetCost(a, t);
-
-                    double maxOther = double.MinValue;
-                    for (int a2 = 0; a2 < nA; a2++)
-                    {
-                        if (a2 == a) continue;
-                        double u2 = _tasks[t].Value - GetCost(a2, t) + qMsg[a2, t];
-                        if (u2 > maxOther) maxOther = u2;
-                    }
-
-                    double rNoAssign = maxOther > 0 ? maxOther : 0;
-                    newR[a, t] = utility - rNoAssign;
+                    double other = t == arg ? second : first;
+                    double message = prize - cost[s, t] - Math.Max(0, other);
+                    toTask[s, t] = 0.5 * toTask[s, t] + 0.5 * message;
                 }
             }
-            Array.Copy(newR, rMsg, newR.Length);
 
-            var newQ = new double[nA, nT];
-            for (int a = 0; a < nA; a++)
+            for (int t = 0; t < tasks; t++)
             {
-                double sumR = 0;
-                for (int t2 = 0; t2 < nT; t2++)
-                    sumR += Math.Max(rMsg[a, t2], 0);
-
-                for (int t = 0; t < nT; t++)
+                (double first, int arg, double second) = Top2Column(toTask, t, slots);
+                for (int s = 0; s < slots; s++)
                 {
-                    newQ[a, t] = sumR - Math.Max(rMsg[a, t], 0);
+                    double other = s == arg ? second : first;
+                    double message = prize - cost[s, t] - Math.Max(0, other);
+                    toSlot[s, t] = 0.5 * toSlot[s, t] + 0.5 * message;
                 }
             }
-            Array.Copy(newQ, qMsg, newQ.Length);
         }
 
-        int[] assignment = new int[nA];
-        Array.Fill(assignment, -1);
-        bool[] taskTaken = new bool[nT];
-
-        var agentTaskPairs = new List<(double score, int a, int t)>();
-        for (int a = 0; a < nA; a++)
-            for (int t = 0; t < nT; t++)
-                agentTaskPairs.Add((qMsg[a, t] + rMsg[a, t], a, t));
-
-        agentTaskPairs.Sort((x, y) => y.score.CompareTo(x.score));
-
-        int[] agentCount = new int[nA];
-        foreach (var (score, a, t) in agentTaskPairs)
+        var slotTask = new int[slots];
+        for (int s = 0; s < slots; s++)
         {
-            if (score <= 0) continue;
-            if (taskTaken[t]) continue;
-            if (agentCount[a] >= _agents[a].Capacity) continue;
-
-            assignment[a] = t;
-            taskTaken[t] = true;
-            agentCount[a]++;
+            (double best, int arg, _) = Top2Row(toSlot, s, tasks);
+            slotTask[s] = best > 0 ? arg : -1;
         }
 
-        var result = new AllocationResult();
-        for (int a = 0; a < nA; a++)
-        {
-            if (assignment[a] >= 0)
-            {
-                int t = assignment[a];
-                result.Assignments.Add((_agents[a].Id, _tasks[t].Id));
-                result.TotalCost += GetCost(a, t);
-                result.TotalValue += _tasks[t].Value;
-            }
-        }
-
-        result.UnassignedTasks = nT - result.Assignments.Count;
-        return result;
+        AllocationCore.Repair(slotTask, cost);
+        return AllocationCore.Result(slotTask, slotAgent, cost, _agents, _tasks);
     }
 
-    private double GetCost(int agentIdx, int taskIdx)
+    private static (double First, int Arg, double Second) Top2Row(double[,] m, int row, int count)
     {
-        var task = _tasks[taskIdx];
-        if (task.CostVector != null && agentIdx < task.CostVector.Length)
-            return task.CostVector[agentIdx];
+        double first = double.NegativeInfinity, second = double.NegativeInfinity;
+        int arg = -1;
+        for (int j = 0; j < count; j++)
+        {
+            double v = m[row, j];
+            if (v > first) { second = first; first = v; arg = j; }
+            else if (v > second) second = v;
+        }
+        return (first, arg, second);
+    }
 
-        var agent = _agents[agentIdx];
-        double dx = agent.X - task.X;
-        double dy = agent.Y - task.Y;
-        return Math.Sqrt(dx * dx + dy * dy);
+    private static (double First, int Arg, double Second) Top2Column(double[,] m, int column, int count)
+    {
+        double first = double.NegativeInfinity, second = double.NegativeInfinity;
+        int arg = -1;
+        for (int i = 0; i < count; i++)
+        {
+            double v = m[i, column];
+            if (v > first) { second = first; first = v; arg = i; }
+            else if (v > second) second = v;
+        }
+        return (first, arg, second);
     }
 }

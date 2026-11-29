@@ -30,7 +30,9 @@ public class LaCAMStar
     /// <summary>
     /// Запускает поиск решения.
     /// </summary>
-    public MAPFSolution Solve()
+    public MAPFSolution Solve() => MAPFSolution.Checked(SolveCore(), _map, _agents);
+
+    private MAPFSolution SolveCore()
     {
         var sw = Stopwatch.StartNew();
         int n = _agents.Count;
@@ -140,12 +142,7 @@ public class LaCAMStar
                 bool placed = false;
                 foreach (var (nx, ny) in cands)
                 {
-                    bool conflict = false;
-                    for (int j = 0; j < n; j++)
-                    {
-                        if (j != ag && altDecided[j] && alt[j * 2] == nx && alt[j * 2 + 1] == ny)
-                        { conflict = true; break; }
-                    }
+                    bool conflict = SpaceTimePlanner.StepCollides(config, alt, altDecided, ag, nx, ny);
                     if (!conflict)
                     {
                         alt[ag * 2] = nx;
@@ -185,12 +182,7 @@ public class LaCAMStar
 
         foreach (var (nx, ny) in cands)
         {
-            bool conflict = false;
-            for (int j = 0; j < n; j++)
-            {
-                if (j != ag && decided[j] && next[j * 2] == nx && next[j * 2 + 1] == ny)
-                { conflict = true; break; }
-            }
+            bool conflict = SpaceTimePlanner.StepCollides(cur, next, decided, ag, nx, ny);
             if (!conflict)
             {
                 next[ag * 2] = nx;

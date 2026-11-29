@@ -17,6 +17,8 @@
     <ProjectReference Include="..\AI.ML\AI.ML.csproj" />
     <!-- Оптимизация портфеля по хвостовым потерям решается как задача линейного программирования -->
     <ProjectReference Include="..\AI.Solvers.Optimization\AI.Solvers.Optimization.csproj" />
+    <!-- Иерархический паритет риска строит дерево одиночной связи остовом Крускала -->
+    <ProjectReference Include="..\AI.Algorithms\AI.Algorithms.csproj" />
   </ItemGroup>
 
 </Project>

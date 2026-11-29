@@ -6,9 +6,14 @@ namespace AI.Algorithms.MAPF;
 
 /// <summary>
 /// Push and Swap — полиномиальный алгоритм для просто-связных графов.
-/// Перемещает агентов к целям методом «толкни», при невозможности —
-/// выполняет операцию обмена (swap) двух агентов.
+/// Перемещает агентов к целям методом «толкни»: мешающий агент отходит в свободную соседнюю клетку.
 /// </summary>
+/// <remarks>
+/// Операция обмена (swap) двух агентов через вершину степени три и больше не реализована. Прежняя версия делала обмен
+/// так, что третий ход агента шёл через клетку (недопустимо 17 из 38 задач стенда). Где без обмена не обойтись,
+/// решение возвращается с <see cref="MAPFSolution.IsSolved"/> = <c>false</c> и причиной в
+/// <see cref="MAPFSolution.FailureReason"/>.
+/// </remarks>
 [Serializable]
 public class PushAndSwap
 {
@@ -27,7 +32,9 @@ public class PushAndSwap
     /// <summary>
     /// Запускает поиск решения.
     /// </summary>
-    public MAPFSolution Solve()
+    public MAPFSolution Solve() => MAPFSolution.Checked(SolveCore(), _map, _agents);
+
+    private MAPFSolution SolveCore()
     {
         int n = _agents.Count;
         var pos = new (int X, int Y)[n];
@@ -70,13 +77,6 @@ public class PushAndSwap
                     break;
                 }
 
-                var occupantGoal = (_agents[occupant].GoalX, _agents[occupant].GoalY);
-                if (pos[occupant] == occupantGoal)
-                {
-                    if (TrySwap(i, occupant, pos, paths, n))
-                    { moved = true; break; }
-                }
-
                 if (TryPush(occupant, i, pos, paths, n))
                 {
                     pos[i] = nextCell;
@@ -84,9 +84,6 @@ public class PushAndSwap
                     moved = true;
                     break;
                 }
-
-                if (TrySwap(i, occupant, pos, paths, n))
-                { moved = true; break; }
             }
 
             if (!moved) break;
@@ -103,32 +100,6 @@ public class PushAndSwap
 
         pos[pushed] = freeCell.Value;
         RecordStep(paths, pos, n);
-        return true;
-    }
-
-    private bool TrySwap(int a, int b, (int X, int Y)[] pos,
-        List<List<(int X, int Y)>> paths, int n)
-    {
-        var freeCell = FindFreeNeighbor(pos[a], pos, -1);
-        if (freeCell == null)
-            freeCell = FindFreeNeighbor(pos[b], pos, -1);
-        if (freeCell == null) return false;
-
-        var tempA = pos[a];
-        var tempB = pos[b];
-
-        int helper = OccupantAt(pos, freeCell.Value, -1);
-        if (helper >= 0) return false;
-
-        pos[a] = freeCell.Value;
-        RecordStep(paths, pos, n);
-
-        pos[b] = tempA;
-        RecordStep(paths, pos, n);
-
-        pos[a] = tempB;
-        RecordStep(paths, pos, n);
-
         return true;
     }
 

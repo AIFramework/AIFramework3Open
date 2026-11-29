@@ -57,8 +57,7 @@ flowchart TB
   NN --> NNG
   ML --> KNN
   AI --> FUZZ
-  ML --> FUZZ
-  KNN --> FUZZ
+  FUZZ --> ML
   ML --> DSP
   KNN --> DSP
   DSP --> CV
@@ -69,7 +68,7 @@ flowchart TB
   ML --> CS
 ```
 
-- **`AI.Fuzzy`** подключает **`AI`**, **`AI.ML`** и **`AI.KNN`** (нечёткая логика и гибридные компоненты в одной сборке).
+- **`AI.Fuzzy`** подключает только **`AI`**; **`AI.ML`** подключает **`AI.Fuzzy`** (там лежит `FuzzyClassifier`), `LingVarGaussian` — в **`AI.KNN`**.
 - **`AI.Charts`** (net9.0) тянет **`AI`** и **`AI.DSP`** (окна Фурье, статистика сигналов).
 - **`AI.ControlSystems`** опирается на **`AI`**, **`AI.ML`** и классическую математику через цепочку **`AI.ML` → AI.ClassicMath → AI**.
 - **`AI.NeuralNetworks.Gpu`** — GPU-ускорение V2 Tensor Engine через ILGPU/CUDA.

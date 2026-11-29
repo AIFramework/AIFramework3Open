@@ -39,7 +39,7 @@
 | Сборка | Связь с ML |
 |--------|------------|
 | **`AI.KNN`** | Зависит от **`AI.ML`**: k-ближайших соседей и родственные сценарии. |
-| **`AI.Fuzzy`** | Содержит **`AI.ML.Classification.FuzzyClassifier`** и связанные типы; сборка ссылается на **`AI.ML`** и **`AI.KNN`**. Используется из **`AI.DataPrepaire`**, **`AI.ONNX`**, **`AI.ExplainitALL`** и др. |
+| **`AI.Fuzzy`** | Нечёткая логика; зависит только от ядра. **`AI.ML`** ссылается на неё и содержит **`AI.ML.Classification.FuzzyClassifier`**. |
 | **`AI.DSP`** | Ссылается на **`AI.KNN`** и **`AI.ML`** — спектры, фильтры, признаки для последующего ML. |
 | **`AI.ControlSystems`** | Обратные и прямые модели объектов через регрессию из **`AI.ML`** (см. [ControlSystems.md](ControlSystems.md)). |
 

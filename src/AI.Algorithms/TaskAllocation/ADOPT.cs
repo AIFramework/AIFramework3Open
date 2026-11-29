@@ -9,6 +9,18 @@ namespace AI.Algorithms.TaskAllocation;
 /// распределённого распределения задач.
 /// Имитирует асинхронную передачу сообщений в синхронном цикле.
 /// </summary>
+/// <remarks>
+/// <para>
+/// Это не полный ADOPT с нижними и верхними границами, а синхронное приближение: каждое место выбирает задачу с
+/// наименьшей «своя стоимость + половина стоимостей мест, уже претендующих на неё». После каждого цикла выбор
+/// ремонтируется общим правилом папки (задача остаётся за более дешёвым претендентом, остальные берут свободные),
+/// запоминается лучший отремонтированный; цикл без конфликтов завершает поиск.
+/// </para>
+/// <para>
+/// Прежде лучшее назначение запоминалось только в цикле без конфликтов: если такого не было, не назначалось ничего
+/// (случайная задача 6×6: 0 назначений из 6).
+/// </para>
+/// </remarks>
 [Serializable]
 public class ADOPT
 {
@@ -34,146 +46,66 @@ public class ADOPT
     /// </summary>
     public AllocationResult Solve()
     {
-        int nA = _agents.Count;
-        int nT = _tasks.Count;
+        double[,] cost = AllocationCore.SlotCosts(_agents, _tasks, out int[] slotAgent);
+        int slots = slotAgent.Length, tasks = _tasks.Count;
 
-        int[] currentValue = new int[nA];
-        for (int a = 0; a < nA; a++)
-            currentValue[a] = -1;
+        if (slots == 0 || tasks == 0)
+            return new AllocationResult { UnassignedTasks = tasks };
 
-        double[] lb = new double[nA];
-        double[] ub = new double[nA];
-        double[] threshold = new double[nA];
-        for (int a = 0; a < nA; a++) ub[a] = double.MaxValue;
+        var current = new int[slots];
+        Array.Fill(current, -1);
 
-        double bestGlobalCost = double.MaxValue;
-        int[] bestAssignment = new int[nA];
-        Array.Fill(bestAssignment, -1);
+        int[] best = null;
+        double bestCost = double.PositiveInfinity;
 
         for (int cycle = 0; cycle < _maxCycles; cycle++)
         {
-            for (int a = 0; a < nA; a++)
+            for (int s = 0; s < slots; s++)
             {
                 int bestTask = -1;
-                double bestCost = double.MaxValue;
+                double bestLocal = double.PositiveInfinity;
 
-                for (int t = 0; t < nT; t++)
+                for (int t = 0; t < tasks; t++)
                 {
-                    double localCost = GetCost(a, t);
+                    double local = cost[s, t];
+                    for (int s2 = 0; s2 < slots; s2++)
+                        if (s2 != s && current[s2] == t)
+                            local += cost[s2, t] * 0.5;
 
-                    double conflictCost = 0;
-                    for (int a2 = 0; a2 < nA; a2++)
+                    if (local < bestLocal)
                     {
-                        if (a2 == a && currentValue[a2] == t)
-                            continue;
-                        if (a2 != a && currentValue[a2] == t)
-                            conflictCost += GetCost(a2, t) * 0.5;
-                    }
-
-                    double totalCost = localCost + conflictCost;
-                    if (totalCost < bestCost)
-                    {
-                        bestCost = totalCost;
+                        bestLocal = local;
                         bestTask = t;
                     }
                 }
 
-                currentValue[a] = bestTask;
-                lb[a] = bestCost;
+                current[s] = bestTask;
             }
 
-            double totalGlobalCost = 0;
-            bool valid = true;
-            for (int a = 0; a < nA; a++)
+            var repaired = (int[])current.Clone();
+            AllocationCore.Repair(repaired, cost);
+            double total = AllocationCore.Total(repaired, cost);
+            if (total < bestCost)
             {
-                if (currentValue[a] < 0) { valid = false; break; }
-                totalGlobalCost += GetCost(a, currentValue[a]);
+                bestCost = total;
+                best = repaired;
             }
 
-            bool hasConflict = false;
-            if (valid)
-            {
-                for (int a1 = 0; a1 < nA && !hasConflict; a1++)
-                    for (int a2 = a1 + 1; a2 < nA && !hasConflict; a2++)
-                        if (currentValue[a1] == currentValue[a2])
-                            hasConflict = true;
-            }
-
-            if (valid && !hasConflict && totalGlobalCost < bestGlobalCost)
-            {
-                bestGlobalCost = totalGlobalCost;
-                Array.Copy(currentValue, bestAssignment, nA);
-            }
-
-            if (valid && !hasConflict) break;
+            if (ConflictFree(current, tasks)) break;
         }
 
-        ResolveConflicts(bestAssignment, nA, nT);
-
-        var result = new AllocationResult();
-        var assignedTasks = new HashSet<int>();
-
-        for (int a = 0; a < nA; a++)
-        {
-            if (bestAssignment[a] >= 0 && bestAssignment[a] < nT)
-            {
-                int t = bestAssignment[a];
-                result.Assignments.Add((_agents[a].Id, _tasks[t].Id));
-                result.TotalCost += GetCost(a, t);
-                result.TotalValue += _tasks[t].Value;
-                assignedTasks.Add(t);
-            }
-        }
-
-        result.UnassignedTasks = nT - assignedTasks.Count;
-        return result;
+        return AllocationCore.Result(best, slotAgent, cost, _agents, _tasks);
     }
 
-    private void ResolveConflicts(int[] assignment, int nA, int nT)
+    private static bool ConflictFree(int[] choice, int tasks)
     {
-        bool[] taskTaken = new bool[nT];
-
-        var order = Enumerable.Range(0, nA)
-            .Where(a => assignment[a] >= 0)
-            .OrderBy(a => GetCost(a, assignment[a]))
-            .ToList();
-
-        foreach (int a in order)
+        var seen = new bool[tasks];
+        foreach (int t in choice)
         {
-            int t = assignment[a];
-            if (!taskTaken[t])
-            {
-                taskTaken[t] = true;
-            }
-            else
-            {
-                assignment[a] = -1;
-                double bestCost = double.MaxValue;
-                int bestTask = -1;
-                for (int t2 = 0; t2 < nT; t2++)
-                {
-                    if (taskTaken[t2]) continue;
-                    double c = GetCost(a, t2);
-                    if (c < bestCost) { bestCost = c; bestTask = t2; }
-                }
-                if (bestTask >= 0)
-                {
-                    assignment[a] = bestTask;
-                    taskTaken[bestTask] = true;
-                }
-            }
+            if (t < 0) continue;
+            if (seen[t]) return false;
+            seen[t] = true;
         }
-    }
-
-    private double GetCost(int agentIdx, int taskIdx)
-    {
-        var task = _tasks[taskIdx];
-        if (task.CostVector != null && agentIdx < task.CostVector.Length)
-            return task.CostVector[agentIdx];
-
-        var agent = _agents[agentIdx];
-        double dx = agent.X - task.X;
-        double dy = agent.Y - task.Y;
-        return Math.Sqrt(dx * dx + dy * dy);
+        return true;
     }
 }

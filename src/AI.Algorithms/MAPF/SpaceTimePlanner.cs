@@ -301,4 +301,26 @@ internal static class SpaceTimePlanner
 
         return path;
     }
+
+    /// <summary>
+    /// Ход агента <paramref name="self"/> из конфигурации <paramref name="cur"/> в клетку (<paramref name="nx"/>, <paramref name="ny"/>)
+    /// сталкивается с уже решёнными агентами: клетка занята ими в следующий момент или это встречный обмен.
+    /// Конфигурации — пары координат подряд.
+    /// </summary>
+    internal static bool StepCollides(int[] cur, int[] next, bool[] decided, int self, int nx, int ny)
+    {
+        int cx = cur[self * 2], cy = cur[self * 2 + 1];
+
+        for (int j = 0; j < decided.Length; j++)
+        {
+            if (j == self || !decided[j]) continue;
+
+            if (next[j * 2] == nx && next[j * 2 + 1] == ny) return true;
+
+            bool swap = cur[j * 2] == nx && cur[j * 2 + 1] == ny && next[j * 2] == cx && next[j * 2 + 1] == cy;
+            if (swap) return true;
+        }
+
+        return false;
+    }
 }

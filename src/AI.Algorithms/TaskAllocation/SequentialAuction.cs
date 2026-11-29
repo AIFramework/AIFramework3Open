@@ -92,15 +92,5 @@ public class SequentialAuction
         return baseCost;
     }
 
-    private double GetCost(int agentIdx, int taskIdx)
-    {
-        var task = _tasks[taskIdx];
-        if (task.CostVector != null && agentIdx < task.CostVector.Length)
-            return task.CostVector[agentIdx];
-
-        var agent = _agents[agentIdx];
-        double dx = agent.X - task.X;
-        double dy = agent.Y - task.Y;
-        return Math.Sqrt(dx * dx + dy * dy);
-    }
+    private double GetCost(int agentIdx, int taskIdx) => AllocationCore.Cost(_agents, _tasks, agentIdx, taskIdx);
 }

@@ -39,7 +39,7 @@ public static class FuzzyLarsenInference
             double mx = 0;
             for (int r = 0; r < ruleWeights.Count; r++)
             {
-                double v = ruleWeights[r] * outputTermSamples[r][k];
+                double v = FuzzyNorms.And(ruleWeights[r], outputTermSamples[r][k], FuzzyNorm.Product);
                 if (v > mx)
                     mx = v;
             }

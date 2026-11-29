@@ -78,63 +78,60 @@ public class FuzzySetGenerator<ElType, ImgType>
     }
 
     /// <summary>
-    /// "И" (пересечение) над нечеткими множествами, формула Яргена
+    /// «И» (пересечение) нечётких множеств: степень элемента — пересечение степеней во всех множествах.
     /// </summary>
-    public static FuzzySet<ElType, ImgType> And(IEnumerable<ElType> elements, IEnumerable<FuzzySetGenerator<ElType, ImgType>> fuzzySets, double w = 1)
-    {
-        var image = fuzzySets.First().Image;
-        double root = 1.0 / w;
-        var result = new FuzzySet<ElType, ImgType>();
-
-        foreach (var el in elements)
-        {
-            double mu = 1, sum = 0;
-            var im = image.GetImage(el);
-
-            foreach (var set in fuzzySets)
-                sum += Math.Pow(1 - set.Mu.GetCoef(el, im), w);
-
-            mu -= Math.Min(1, Math.Pow(sum, root));
-
-            result.Add(new FuzzySetElement<ElType, ImgType>()
-            {
-                ElementValue = el,
-                Image = im,
-                Mu = mu
-            });
-        }
-
-        return result;
-    }
+    /// <param name="elements">Элементы</param>
+    /// <param name="fuzzySets">Множества</param>
+    /// <param name="norm">Пара операций; по умолчанию Заде (минимум)</param>
+    /// <param name="w">Параметр Ягера (только для <see cref="FuzzyNorm.Yager"/>)</param>
+    public static FuzzySet<ElType, ImgType> And(IEnumerable<ElType> elements,
+        IEnumerable<FuzzySetGenerator<ElType, ImgType>> fuzzySets, FuzzyNorm norm = FuzzyNorm.Zadeh, double w = 2)
+        => Combine(elements, fuzzySets, mu => FuzzyNorms.And(mu, norm, w));
 
     /// <summary>
-    /// "ИЛИ" (объединение) над нечеткими множествами, формула Яргена
+    /// «ИЛИ» (объединение) нечётких множеств: степень элемента — объединение степеней во всех множествах.
     /// </summary>
-    /// <param name="elements"></param>
-    /// <param name="fuzzySets"></param>
-    /// <param name="w"></param>
-    /// <returns></returns>
-    public static FuzzySet<ElType, ImgType> Or(IEnumerable<ElType> elements, IEnumerable<FuzzySetGenerator<ElType, ImgType>> fuzzySets, double w = 1)
+    /// <param name="elements">Элементы</param>
+    /// <param name="fuzzySets">Множества</param>
+    /// <param name="norm">Пара операций; по умолчанию Заде (максимум)</param>
+    /// <param name="w">Параметр Ягера (только для <see cref="FuzzyNorm.Yager"/>)</param>
+    public static FuzzySet<ElType, ImgType> Or(IEnumerable<ElType> elements,
+        IEnumerable<FuzzySetGenerator<ElType, ImgType>> fuzzySets, FuzzyNorm norm = FuzzyNorm.Zadeh, double w = 2)
+        => Combine(elements, fuzzySets, mu => FuzzyNorms.Or(mu, norm, w));
+
+    /// <summary>
+    /// «И» по Ягеру с параметром <paramref name="w"/> (прежнее поведение).
+    /// </summary>
+    [Obsolete("Используйте And(elements, fuzzySets, FuzzyNorm.Yager, w): операция теперь задаётся явно, по умолчанию — Заде.")]
+    public static FuzzySet<ElType, ImgType> And(IEnumerable<ElType> elements,
+        IEnumerable<FuzzySetGenerator<ElType, ImgType>> fuzzySets, double w)
+        => And(elements, fuzzySets, FuzzyNorm.Yager, w);
+
+    /// <summary>
+    /// «ИЛИ» по Ягеру с параметром <paramref name="w"/> (прежнее поведение).
+    /// </summary>
+    [Obsolete("Используйте Or(elements, fuzzySets, FuzzyNorm.Yager, w): операция теперь задаётся явно, по умолчанию — Заде.")]
+    public static FuzzySet<ElType, ImgType> Or(IEnumerable<ElType> elements,
+        IEnumerable<FuzzySetGenerator<ElType, ImgType>> fuzzySets, double w)
+        => Or(elements, fuzzySets, FuzzyNorm.Yager, w);
+
+    private static FuzzySet<ElType, ImgType> Combine(IEnumerable<ElType> elements,
+        IEnumerable<FuzzySetGenerator<ElType, ImgType>> fuzzySets, Func<double[], double> operation)
     {
-        var image = fuzzySets.First().Image;
-        double root = 1.0 / w;
+        var sets = fuzzySets.ToList();
+        var image = sets[0].Image;
         var result = new FuzzySet<ElType, ImgType>();
 
         foreach (var el in elements)
         {
-            double mu = 0, sum = 0;
             var im = image.GetImage(el);
-
-            foreach (var set in fuzzySets)
-                sum += Math.Pow(set.Mu.GetCoef(el, im), w);
-
-            mu = Math.Min(1, Math.Pow(sum, root));
+            double[] mu = sets.Select(set => set.Mu.GetCoef(el, im)).ToArray();
 
             result.Add(new FuzzySetElement<ElType, ImgType>()
             {
                 ElementValue = el,
                 Image = im,
-                Mu = mu
+                Mu = operation(mu)
             });
         }
 

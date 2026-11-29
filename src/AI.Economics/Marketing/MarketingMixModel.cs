@@ -102,6 +102,12 @@ public sealed record ChannelEffect
 
     /// <summary>Вклад канала по периодам.</summary>
     public Vector Contribution { get; init; } = new Vector(0);
+
+    /// <summary>
+    /// Относительная стандартная ошибка суммарного вклада: SE коэффициента / |коэффициент| = 1 / |t|
+    /// (ковариация — из канона МНК). Больше 0,5 — вклад не определён точно.
+    /// </summary>
+    public double ContributionRelativeError { get; init; } = double.NaN;
 }
 
 /// <summary>Результат маркетинг-микс модели.</summary>
@@ -152,7 +158,7 @@ public sealed record MmmResult : IInterpretable
         var unprofitable = Channels.Where(c => c.MarginalRoi < 1).ToList();
         int negative = Channels.Count(c => c.Coefficient < 0);
 
-        var builder = new InterpretationBuilder("Маркетинг-микс: декомпозиция продаж")
+        InterpretationBuilder builder = new InterpretationBuilder("Маркетинг-микс: декомпозиция продаж")
             .Summary($"Реклама объясняет {Fmt.Pct(MediaShare)} продаж, остальное — базовая линия " +
                      $"(бренд, дистрибуция, сезон). Лучший канал по предельной отдаче — " +
                      $"«{best?.Name}» ({Fmt.Num(best?.MarginalRoi ?? 0)} рубля прибыли на рубль), " +
@@ -208,6 +214,9 @@ public sealed record MmmResult : IInterpretable
                             "средний показатель включает уже сделанные вложения и всегда выше.")
             .Recommendation("Проверьте выводы географическим экспериментом на одном канале — " +
                             "это единственный способ отличить корреляцию от причины.");
+
+        foreach (string warning in Warnings)
+            builder.Warning(warning);
 
         return builder.Build();
     }
@@ -307,11 +316,58 @@ public static class MarketingMixModel
                 $"Матрица регрессоров вырождена: ранг {fit.Rank} из {fit.Parameters}. Задайте гребень Ridge > 0 " +
                 "или уберите повторяющиеся контрольные переменные.", nameof(input));
 
-        return BuildResult(input, fit, transformed, spend, decay, shape, point, baseColumns, y) with
+        MmmResult result = BuildResult(input, fit, transformed, spend, decay, shape, point, baseColumns, y);
+        warnings.AddRange(UncertainContributions(input, fit, result.Channels));
+
+        return result with
         {
             Ridge = ridge,
             Warnings = warnings,
         };
+    }
+
+    /// <summary>
+    /// Предупреждения о каналах, вклад которых не определён точно: |t| коэффициента меньше 2, то есть относительная
+    /// ошибка вклада больше 50 % (вклад линеен по коэффициенту, его ошибка — SE·|Σx|, ковариация из канона МНК).
+    /// Ошибка канона условна по подобранным затуханию и насыщению: у почти постоянных затрат коэффициент держится на
+    /// разгоне адстока в первые недели, |t| выходит большим, а вклад — больше всех продаж. Такой вклад тоже не
+    /// определён, о нём предупреждение того же вида. Причина — разброс исходных затрат: коэффициент вариации канала
+    /// сравнивается с медианой остальных каналов.
+    /// </summary>
+    private static IEnumerable<string> UncertainContributions(MmmInput input, LeastSquaresFit fit, IReadOnlyList<ChannelEffect> effects)
+    {
+        int channels = input.Channels.Count;
+        var variation = new double[channels];
+        for (int c = 0; c < channels; c++)
+        {
+            double mean = Statistic.ExpectedValue(input.Channels[c].Spend);
+            variation[c] = mean != 0 ? Statistic.CalcStd(input.Channels[c].Spend) / Math.Abs(mean) : double.NaN;
+        }
+
+        for (int c = 0; c < channels; c++)
+        {
+            string name = input.Channels[c].Name;
+            ChannelEffect effect = effects.First(e => e.Name == name);
+            double t = fit.Coefficients[c] / fit.StandardErrors[c];
+
+            string symptom;
+            if (Math.Abs(t) < 2)
+                symptom = $"|t| = {Math.Abs(t):F2} < 2, относительная ошибка вклада {effect.ContributionRelativeError:P0}";
+            else if (Math.Abs(effect.ContributionShare) > 1)
+                symptom = $"оценка вклада {effect.ContributionShare:P0} всех продаж — больше самих продаж";
+            else
+                continue;
+
+            double[] others = [.. Enumerable.Range(0, channels).Where(k => k != c && double.IsFinite(variation[k])).Select(k => variation[k])];
+            string cause = others.Length > 0 && variation[c] < 0.5 * Median(others)
+                ? $"затраты канала почти постоянны: коэффициент вариации {variation[c]:P1} против {Median(others):P1} у остальных " +
+                  "каналов — модели не на чем отличить его вклад от базовой линии"
+                : $"коэффициент вариации затрат {variation[c]:P1}; вклад может теряться в шуме или делиться с " +
+                  "коррелированными каналами";
+
+            yield return $"Вклад канала «{name}» не определён точно: {symptom}. Причина: {cause}. " +
+                "Варьируйте бюджет канала или проверьте его экспериментом.";
+        }
     }
 
     /// <summary>
@@ -531,6 +587,7 @@ public static class MarketingMixModel
                 Coefficient = fit.Coefficients[c],
                 TotalContribution = total,
                 ContributionShare = totalSales > 0 ? total / totalSales : 0,
+                ContributionRelativeError = fit.StandardErrors[c] / Math.Abs(fit.Coefficients[c]),
                 TotalSpend = channelSpend,
                 Roi = channelSpend > 0 ? total * input.MarginRate / channelSpend : double.NaN,
                 MarginalRoi = marginal,

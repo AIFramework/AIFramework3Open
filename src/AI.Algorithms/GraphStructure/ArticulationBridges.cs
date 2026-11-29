@@ -57,33 +57,56 @@ public class ArticulationBridges
         }
     }
 
-    private void Dfs(int u, int parent)
+    /// <summary>
+    /// Обход в глубину с явным стеком кадров (прежняя рекурсия роняла процесс на цепочке из 20 000 вершин).
+    /// Возврат из ребёнка <c>w</c> в <c>u</c> обновляет низшую точку и проверяет сочленение и мост, как прежде.
+    /// </summary>
+    private void Dfs(int root, int rootParent)
+    {
+        var frames = new Stack<(int U, int Parent, IEnumerator<int> Next)>();
+        var children = new Dictionary<int, int>();
+        Enter(root, rootParent, frames);
+
+        while (frames.Count > 0)
+        {
+            var (u, parent, next) = frames.Peek();
+
+            if (next.MoveNext())
+            {
+                int w = next.Current;
+                if (!_visited[w])
+                {
+                    children[u] = children.GetValueOrDefault(u) + 1;
+                    Enter(w, u, frames);
+                }
+                else if (w != parent)
+                {
+                    _low[u] = Math.Min(_low[u], _disc[w]);
+                }
+                continue;
+            }
+
+            frames.Pop();
+            if (frames.Count == 0) break;
+
+            var (p, grandParent, _) = frames.Peek();
+            _low[p] = Math.Min(_low[p], _low[u]);
+
+            if (grandParent == -1 && children.GetValueOrDefault(p) > 1)
+                _isArticulation[p] = true;
+
+            if (grandParent != -1 && _low[u] >= _disc[p])
+                _isArticulation[p] = true;
+
+            if (_low[u] > _disc[p])
+                Bridges.Add((p, u));
+        }
+    }
+
+    private void Enter(int u, int parent, Stack<(int U, int Parent, IEnumerator<int> Next)> frames)
     {
         _visited[u] = true;
         _disc[u] = _low[u] = _timer++;
-        int children = 0;
-
-        foreach (int w in _graph.Adj(u))
-        {
-            if (!_visited[w])
-            {
-                children++;
-                Dfs(w, u);
-                _low[u] = Math.Min(_low[u], _low[w]);
-
-                if (parent == -1 && children > 1)
-                    _isArticulation[u] = true;
-
-                if (parent != -1 && _low[w] >= _disc[u])
-                    _isArticulation[u] = true;
-
-                if (_low[w] > _disc[u])
-                    Bridges.Add((u, w));
-            }
-            else if (w != parent)
-            {
-                _low[u] = Math.Min(_low[u], _disc[w]);
-            }
-        }
+        frames.Push((u, parent, ((IEnumerable<int>)_graph.Adj(u)).GetEnumerator()));
     }
 }

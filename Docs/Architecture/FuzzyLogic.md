@@ -1,6 +1,6 @@
 # Нечёткая логика в AIFramework 3.0 Open
 
-Сборка **`AI.Fuzzy`** (`AI.Fuzzy.dll`, **.NET 9.0**) содержит типы для нечётких множеств, импликаций, типовых методов нечёткого вывода (Мамдани, Ларсен, Сугено, Цукамото), нечёткого регулятора в духе PID, а также гибридные ML-компоненты (`FuzzyClassifier`, `LingVarGaussian`). **Зависимости по `ProjectReference`:** **`AI`** (векторы и матрицы из `AI.DataStructs.Algebraic`), **`AI.ML`** (базовые классификаторы и т.д.), **`AI.KNN`** (для `LingVarGaussian` и связанных сценариев).
+Сборка **`AI.Fuzzy`** (`AI.Fuzzy.dll`, **.NET 9.0**) содержит типы для нечётких множеств, импликаций, типовых методов нечёткого вывода (Мамдани, Ларсен, Сугено, Цукамото), нечёткого регулятора в духе PID, и операции над степенями принадлежности (`FuzzyNorms`: по умолчанию Заде — минимум и максимум, явным параметром произведение с вероятностной суммой и Ягер). **Зависимость по `ProjectReference`:** только **`AI`** (векторы и матрицы из `AI.DataStructs.Algebraic`). Гибридные ML-компоненты лежат выше с прежними полными именами: `FuzzyClassifier` — в **`AI.ML`** (она ссылается на `AI.Fuzzy`), `LingVarGaussian` — в **`AI.KNN`**.
 
 Обобщённые структуры нечётких множеств для логики и вероятностных рассуждений — в пространстве имён **`AI.Fuzzy.Sets`** (те же типы физически в каталоге `src/AI.Fuzzy/Sets/`).
 
@@ -14,8 +14,8 @@
 | `AI.Fuzzy.Sets` | Обобщённые нечёткие множества (`FuzzySet`, генераторы, интерфейсы `IMu`, `IImageSet`) для связки с **`AI.Logic`**. |
 | `AI.Fuzzy.Inference` | Мамдани, Ларсен, Сугено, Цукамото, треугольные/трапециевидные формы. |
 | `AI.Fuzzy.Control` | Нечёткий «PID»-регулятор (`FuzzyPIDController`). |
-| `AI.Fuzzy.Fuzzification` | Фаззификация: `LingVarGaussian`, векторные фаззификаторы (`IFuzzyficatorVector`, `SigmoidVectorFuzzyficator`). |
-| `AI.ML.Classification` | `FuzzyClassifier` (наследник `BaseClassifier` из **`AI.ML`**). |
+| `AI.Fuzzy.Fuzzification` | Фаззификация: векторные фаззификаторы (`IFuzzyficatorVector`, `SigmoidVectorFuzzyficator`); `LingVarGaussian` из этого пространства имён лежит в сборке **`AI.KNN`**. |
+| `AI.ML.Classification` | `FuzzyClassifier` (наследник `BaseClassifier`) — в сборке **`AI.ML`**. |
 
 Текстовые средства (стеммер, BoW, TF‑IDF и т.п.) вынесены в **`AI.NLP`** — обзор [NLP.md](NLP.md), туториалы [../Tutorials/NLP/README.md](../Tutorials/NLP/README.md). Связка нечёткой логики с ML и kNN реализована в **`AI.Fuzzy`**; при текстовых пайплайнах подключайте **`AI.NLP`** явно.
 
@@ -135,8 +135,8 @@ flowchart LR
 
 | Сборка | Роль |
 |--------|------|
-| `AI.ML` | Базовый `BaseClassifier`, используемый **`FuzzyClassifier`**; транзитивно тянется через **`AI.KNN`**. |
-| `AI.KNN` | `KNNCl` и связанная логика для **`LingVarGaussian`**. |
+| `AI.ML` | Ссылается на `AI.Fuzzy` и содержит **`FuzzyClassifier`**. |
+| `AI.KNN` | Содержит **`LingVarGaussian`** (на `KNNCl`). |
 | `AI.Logic` | Вероятностные и логические конструкции; для нечётких множеств использует типы из **`AI.Fuzzy.Sets`** (сборка **`AI.Fuzzy`**). |
 | `AI.NLP` | Словари вероятностей, стеммер, TF‑IDF, токенизация текста — при необходимости рядом с fuzzy/ML-пайплайнами. |
 

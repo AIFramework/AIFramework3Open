@@ -9,6 +9,12 @@ namespace AI.Algorithms.TaskAllocation;
 /// На каждой итерации каждый агент с заданной вероятностью меняет
 /// своё назначение на более выгодное.
 /// </summary>
+/// <remarks>
+/// Ход места — взять свободную задачу или обменяться задачами с её держателем (общий ход папки,
+/// <see cref="AllocationCore"/>); число назначений при этом не меняется, начальное назначение — наибольшее возможное.
+/// Прежде место могло перейти только на свободную задачу: в квадратной задаче начальная диагональ занимала все
+/// задачи и ходов не было (агенты (10, 0), (0, 0), задачи (1, 0), (9, 0): стоимость 18 вместо 2).
+/// </remarks>
 [Serializable]
 public class DSA
 {
@@ -41,96 +47,41 @@ public class DSA
     /// </summary>
     public AllocationResult Solve()
     {
-        int nA = _agents.Count;
-        int nT = _tasks.Count;
+        double[,] cost = AllocationCore.SlotCosts(_agents, _tasks, out int[] slotAgent);
+        int slots = slotAgent.Length, tasks = _tasks.Count;
 
-        int[] assignment = new int[nA];
-        for (int a = 0; a < nA; a++)
-            assignment[a] = a < nT ? a : -1;
+        if (slots == 0 || tasks == 0)
+            return new AllocationResult { UnassignedTasks = tasks };
 
-        double bestCost = EvaluateCost(assignment);
-        int[] bestAssignment = (int[])assignment.Clone();
+        int[] slotTask = AllocationCore.Diagonal(cost);
+        int[] holder = AllocationCore.Holders(slotTask, tasks);
+        double bestCost = AllocationCore.Total(slotTask, cost);
+        int[] best = (int[])slotTask.Clone();
 
         for (int iter = 0; iter < _maxIterations; iter++)
         {
-            for (int a = 0; a < nA; a++)
+            bool moved = false;
+            for (int s = 0; s < slots; s++)
             {
                 if (_rng.NextDouble() > _activationProb) continue;
 
-                double currentLocalCost = assignment[a] >= 0 ? GetCost(a, assignment[a]) : 1e6;
+                (double gain, int task) = AllocationCore.BestMove(s, slotTask, holder, cost);
+                if (task < 0) continue;
 
-                double bestLocalCost = currentLocalCost;
-                int bestTask = assignment[a];
-
-                for (int t = 0; t < nT; t++)
-                {
-                    bool taken = false;
-                    for (int a2 = 0; a2 < nA; a2++)
-                    {
-                        if (a2 != a && assignment[a2] == t) { taken = true; break; }
-                    }
-                    if (taken) continue;
-
-                    double cost = GetCost(a, t);
-                    if (cost < bestLocalCost)
-                    {
-                        bestLocalCost = cost;
-                        bestTask = t;
-                    }
-                }
-
-                assignment[a] = bestTask;
+                AllocationCore.Apply(s, task, slotTask, holder);
+                moved = true;
             }
 
-            double cost2 = EvaluateCost(assignment);
-            if (cost2 < bestCost)
+            double total = AllocationCore.Total(slotTask, cost);
+            if (total < bestCost)
             {
-                bestCost = cost2;
-                bestAssignment = (int[])assignment.Clone();
+                bestCost = total;
+                best = (int[])slotTask.Clone();
             }
+
+            if (!moved && _activationProb >= 1) break;
         }
 
-        var result = new AllocationResult();
-        var assignedTasks = new HashSet<int>();
-
-        for (int a = 0; a < nA; a++)
-        {
-            int t = bestAssignment[a];
-            if (t >= 0 && t < nT && !assignedTasks.Contains(t))
-            {
-                result.Assignments.Add((_agents[a].Id, _tasks[t].Id));
-                result.TotalCost += GetCost(a, t);
-                result.TotalValue += _tasks[t].Value;
-                assignedTasks.Add(t);
-            }
-        }
-
-        result.UnassignedTasks = nT - assignedTasks.Count;
-        return result;
-    }
-
-    private double EvaluateCost(int[] assignment)
-    {
-        double cost = 0;
-        for (int a = 0; a < assignment.Length; a++)
-        {
-            if (assignment[a] >= 0)
-                cost += GetCost(a, assignment[a]);
-            else
-                cost += 1e6;
-        }
-        return cost;
-    }
-
-    private double GetCost(int agentIdx, int taskIdx)
-    {
-        var task = _tasks[taskIdx];
-        if (task.CostVector != null && agentIdx < task.CostVector.Length)
-            return task.CostVector[agentIdx];
-
-        var agent = _agents[agentIdx];
-        double dx = agent.X - task.X;
-        double dy = agent.Y - task.Y;
-        return Math.Sqrt(dx * dx + dy * dy);
+        return AllocationCore.Result(best, slotAgent, cost, _agents, _tasks);
     }
 }

@@ -129,6 +129,76 @@ public class MapfTests
         }
     }
 
+    [Fact]
+    public void Stand38_NoSolverReturnsInvalidSolutionSilently()
+    {
+        // Стенд разведки: 40 случайных задач 6×6 со стенами 12 %, 2–5 агентов; разрешимы 38 (CBS).
+        // Прежде недопустимыми без признака отказа выходили ICTS 15, PushAndSwap 17, PushAndRotate 24, PBS 12, LaCAM 3.
+        var solvers = new (string Name, Func<GridMap, List<MAPFAgent>, MAPFSolution> Solve)[]
+        {
+            ("ICTS", (m, a) => new ICTS(m, a, 5000).Solve()),
+            ("PBS", (m, a) => new PBS(m, a, 5000).Solve()),
+            ("LaCAM", (m, a) => new LaCAM(m, a).Solve()),
+            ("LaCAMStar", (m, a) => new LaCAMStar(m, a).Solve()),
+            ("PushAndSwap", (m, a) => new PushAndSwap(m, a).Solve()),
+            ("PushAndRotate", (m, a) => new PushAndRotate(m, a).Solve()),
+            ("HCA", (m, a) => new HCA(m, a).Solve()),
+            ("PIBT", (m, a) => new PIBT(m, a).Solve()),
+            ("TokenPassing", (m, a) => new TokenPassing(m, a).Solve()),
+        };
+
+        var random = new Random(607);
+        int solvable = 0, ictsOptimal = 0;
+
+        foreach (int k in new[] { 2, 3, 4, 5 })
+            for (int rep = 0; rep < 10; rep++)
+            {
+                const int W = 6, H = 6;
+                var blocked = new bool[W, H];
+                for (int x = 0; x < W; x++)
+                    for (int y = 0; y < H; y++)
+                        blocked[x, y] = random.NextDouble() < 0.12;
+
+                var free = new List<(int X, int Y)>();
+                for (int x = 0; x < W; x++)
+                    for (int y = 0; y < H; y++)
+                        if (!blocked[x, y]) free.Add((x, y));
+
+                var starts = free.OrderBy(_ => random.Next()).Take(k).ToList();
+                var goals = free.OrderBy(_ => random.Next()).Take(k).ToList();
+
+                GridMap map = new GridMap(W, H);
+                for (int x = 0; x < W; x++)
+                    for (int y = 0; y < H; y++)
+                        map.SetBlocked(x, y, blocked[x, y]);
+
+                List<MAPFAgent> agents = Agents(starts.Zip(goals).ToArray());
+                MAPFSolution cbs = Within(() => new CBS(map, agents, 5000).Solve());
+                Assert.Equal(cbs.IsValid(map, agents), cbs.IsSolved);
+                if (!cbs.IsSolved) continue;
+
+                solvable++;
+
+                foreach ((string name, Func<GridMap, List<MAPFAgent>, MAPFSolution> solve) in solvers)
+                {
+                    MAPFSolution solution = Within(() => solve(map, agents));
+                    string? violation = Violation(map, agents, solution);
+
+                    Assert.Equal(violation == null, solution.IsSolved);
+                    Assert.Equal(solution.IsSolved, solution.FailureReason == null);
+
+                    if (name == "ICTS")
+                    {
+                        Assert.True(solution.IsSolved, $"ICTS, задача {solvable}: {solution.FailureReason}");
+                        if (Arrivals(solution, agents) == Arrivals(cbs, agents)) ictsOptimal++;
+                    }
+                }
+            }
+
+        Assert.Equal(38, solvable);
+        Assert.Equal(38, ictsOptimal);
+    }
+
     #endregion
 
     #region Приоритетные и реактивные решатели

@@ -9,6 +9,6 @@
 | Такаги–Сугено (Takagi–Sugeno) | [Sugeno.md](Sugeno.md) |
 | Цукамото (Tsukamoto) | [Tsukamoto.md](Tsukamoto.md) |
 
-Обзор архитектуры модуля, пространств имён (`AI.Fuzzy`, `AI.Fuzzy.Sets`, `AI.Fuzzy.Inference`, …) и зависимостей от **`AI.ML`** / **`AI.KNN`**: [../../Architecture/FuzzyLogic.md](../../Architecture/FuzzyLogic.md).
+Обзор архитектуры модуля, пространств имён (`AI.Fuzzy`, `AI.Fuzzy.Sets`, `AI.Fuzzy.Inference`, …) и зависимостей (только ядро **`AI`**): [../../Architecture/FuzzyLogic.md](../../Architecture/FuzzyLogic.md).
 
 Консольные примеры вызовов: проект **`Tests/Logic/FuzzyInferenceConsole`**. Демонстрация **`FuzzyClassifier`**: **`Tests/Logic/Fuzzy`**.

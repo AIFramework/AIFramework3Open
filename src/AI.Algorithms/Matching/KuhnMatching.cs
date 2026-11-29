@@ -77,21 +77,46 @@ public class KuhnMatching
         return result;
     }
 
-    private bool TryKuhn(int v)
+    /// <summary>
+    /// Поиск увеличивающей цепи из левой вершины с явным стеком кадров (прежняя рекурсия роняла процесс на цепочке
+    /// из 20 000 вершин). Кадр — левая вершина и позиция следующего ребра; ребро, по которому спустились, — предыдущее.
+    /// </summary>
+    private bool TryKuhn(int root)
     {
-        foreach (int to in _adj[v])
+        var frames = new Stack<(int V, int Index)>();
+        frames.Push((root, 0));
+
+        while (frames.Count > 0)
         {
-            if (!_used[to])
+            var (v, i) = frames.Pop();
+            List<int> adj = _adj[v];
+
+            while (i < adj.Count)
             {
+                int to = adj[i++];
+                if (_used[to]) continue;
                 _used[to] = true;
-                if (MatchRight[to] == -1 || TryKuhn(MatchRight[to]))
+
+                if (MatchRight[to] == -1)
                 {
-                    MatchLeft[v] = to;
-                    MatchRight[to] = v;
+                    Match(v, to);
+                    foreach (var (pv, pi) in frames)
+                        Match(pv, _adj[pv][pi - 1]);
                     return true;
                 }
+
+                frames.Push((v, i));
+                frames.Push((MatchRight[to], 0));
+                break;
             }
         }
+
         return false;
+    }
+
+    private void Match(int left, int right)
+    {
+        MatchLeft[left] = right;
+        MatchRight[right] = left;
     }
 }

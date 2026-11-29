@@ -1,4 +1,5 @@
 using AI.DataStructs.Algebraic;
+using AI.Fuzzy;
 using AI.Fuzzy.Inference;
 using AI.Script.Binding;
 using AI.Script.Runtime;
@@ -64,17 +65,37 @@ public static class FuzzyModule
         return Shape(universe, x => Math.Exp(-((x - center) * (x - center)) / (2 * width * width)));
     }
 
-    [ScriptFn("and", "Пересечение термов (минимум)", Example = "fuzzy.and(a, b)")]
+    [ScriptFn("and", "Пересечение термов: по умолчанию минимум (Заде), norm: \"product\" — произведение, \"yager\" — Ягер с параметром w",
+        Example = "fuzzy.and(a, b)")]
     public static Vector And(
         [ScriptParam("первый терм")] Vector a,
-        [ScriptParam("второй терм")] Vector b)
-        => Combine(a, b, Math.Min, "fuzzy.and");
+        [ScriptParam("второй терм")] Vector b,
+        [ScriptParam("пара операций: zadeh, product или yager")] string norm = "zadeh",
+        [ScriptParam("параметр Ягера, больше нуля")] double w = 2)
+    {
+        FuzzyNorm pair = Norm(norm, "fuzzy.and");
+        return Combine(a, b, (x, y) => FuzzyNorms.And(x, y, pair, w), "fuzzy.and");
+    }
 
-    [ScriptFn("or", "Объединение термов (максимум)", Example = "fuzzy.or(a, b)")]
+    [ScriptFn("or", "Объединение термов: по умолчанию максимум (Заде), norm: \"product\" — вероятностная сумма, \"yager\" — Ягер с параметром w",
+        Example = "fuzzy.or(a, b)")]
     public static Vector Or(
         [ScriptParam("первый терм")] Vector a,
-        [ScriptParam("второй терм")] Vector b)
-        => Combine(a, b, Math.Max, "fuzzy.or");
+        [ScriptParam("второй терм")] Vector b,
+        [ScriptParam("пара операций: zadeh, product или yager")] string norm = "zadeh",
+        [ScriptParam("параметр Ягера, больше нуля")] double w = 2)
+    {
+        FuzzyNorm pair = Norm(norm, "fuzzy.or");
+        return Combine(a, b, (x, y) => FuzzyNorms.Or(x, y, pair, w), "fuzzy.or");
+    }
+
+    private static FuzzyNorm Norm(string norm, string what) => norm?.Trim().ToLowerInvariant() switch
+    {
+        "zadeh" or "min" => FuzzyNorm.Zadeh,
+        "product" => FuzzyNorm.Product,
+        "yager" => FuzzyNorm.Yager,
+        _ => throw new ScriptError(DiagnosticCodes.BadOperand, $"{what}: norm — zadeh, product или yager, а не «{norm}»"),
+    };
 
     [ScriptFn("not", "Дополнение терма", Example = "fuzzy.not(a)")]
     public static Vector Not([ScriptParam("терм")] Vector a) => a.Transform(value => 1 - value);
