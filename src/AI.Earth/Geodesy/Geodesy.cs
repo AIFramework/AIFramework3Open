@@ -1,5 +1,6 @@
 using AI.Geometry.Primitives;
 using AI.Units;
+using AI.Statistics;
 
 namespace AI.Earth.Geodesy;
 
@@ -45,20 +46,15 @@ public readonly record struct GeoPoint(double Latitude, double Longitude, double
         return this with { Longitude = Normalize(Longitude) };
     }
 
-    /// <summary>Приводит долготу к отрезку от −180 до 180</summary>
+    /// <summary>Приводит долготу к (−180; 180] — канон <see cref="CircularStatistics.WrapDegrees180"/></summary>
     /// <param name="longitude">Долгота в градусах</param>
-    public static double Normalize(double longitude)
-    {
-        double value = (longitude + 180) % 360;
-
-        return (value < 0 ? value + 360 : value) - 180;
-    }
+    public static double Normalize(double longitude) => CircularStatistics.WrapDegrees180(longitude);
 
     /// <summary>Широта как безразмерная величина в радианах</summary>
-    public double LatitudeRadians => Latitude * Math.PI / 180;
+    public double LatitudeRadians => Latitude * Angles.RadiansPerDegree;
 
     /// <summary>Долгота как безразмерная величина в радианах</summary>
-    public double LongitudeRadians => Longitude * Math.PI / 180;
+    public double LongitudeRadians => Longitude * Angles.RadiansPerDegree;
 
     /// <summary>Запись координат в градусах</summary>
     public override string ToString()
@@ -79,7 +75,6 @@ public readonly record struct GeoPoint(double Latitude, double Longitude, double
 /// </remarks>
 public static class Geodesy
 {
-    private const double Degree = Math.PI / 180.0;
 
     /// <summary>
     /// Расстояние по большому кругу на сфере (формула гаверсинуса)
@@ -89,8 +84,8 @@ public static class Geodesy
     /// <param name="radius">Радиус сферы, метры</param>
     public static Quantity GreatCircleDistance(GeoPoint from, GeoPoint to, double radius = EarthConstants.MeanRadius)
     {
-        double dLat = (to.Latitude - from.Latitude) * Degree;
-        double dLon = (to.Longitude - from.Longitude) * Degree;
+        double dLat = (to.Latitude - from.Latitude) * Angles.RadiansPerDegree;
+        double dLon = (to.Longitude - from.Longitude) * Angles.RadiansPerDegree;
 
         double sinLat = Math.Sin(dLat / 2);
         double sinLon = Math.Sin(dLon / 2);
@@ -120,7 +115,7 @@ public static class Geodesy
 
         double u1 = Math.Atan((1 - f) * Math.Tan(from.LatitudeRadians));
         double u2 = Math.Atan((1 - f) * Math.Tan(to.LatitudeRadians));
-        double l = (to.Longitude - from.Longitude) * Degree;
+        double l = (to.Longitude - from.Longitude) * Angles.RadiansPerDegree;
 
         double sinU1 = Math.Sin(u1), cosU1 = Math.Cos(u1);
         double sinU2 = Math.Sin(u2), cosU2 = Math.Cos(u2);
@@ -182,15 +177,15 @@ public static class Geodesy
     /// </remarks>
     public static double InitialBearing(GeoPoint from, GeoPoint to)
     {
-        double dLon = (to.Longitude - from.Longitude) * Degree;
+        double dLon = (to.Longitude - from.Longitude) * Angles.RadiansPerDegree;
 
         double y = Math.Sin(dLon) * Math.Cos(to.LatitudeRadians);
         double x = (Math.Cos(from.LatitudeRadians) * Math.Sin(to.LatitudeRadians))
             - (Math.Sin(from.LatitudeRadians) * Math.Cos(to.LatitudeRadians) * Math.Cos(dLon));
 
-        double bearing = Math.Atan2(y, x) / Degree;
+        double bearing = Math.Atan2(y, x) * Angles.DegreesPerRadian;
 
-        return (bearing + 360) % 360;
+        return CircularStatistics.WrapDegrees(bearing);
     }
 
     /// <summary>
@@ -203,7 +198,7 @@ public static class Geodesy
     public static GeoPoint Destination(GeoPoint from, double bearingDegrees, Quantity distance, double radius = EarthConstants.MeanRadius)
     {
         double angular = distance.RequireSi(Dimension.LengthDim, nameof(distance)) / radius;
-        double bearing = bearingDegrees * Degree;
+        double bearing = bearingDegrees * Angles.RadiansPerDegree;
 
         double latitude = Math.Asin((Math.Sin(from.LatitudeRadians) * Math.Cos(angular))
             + (Math.Cos(from.LatitudeRadians) * Math.Sin(angular) * Math.Cos(bearing)));
@@ -212,7 +207,7 @@ public static class Geodesy
             Math.Sin(bearing) * Math.Sin(angular) * Math.Cos(from.LatitudeRadians),
             Math.Cos(angular) - (Math.Sin(from.LatitudeRadians) * Math.Sin(latitude)));
 
-        return new GeoPoint(latitude / Degree, GeoPoint.Normalize(longitude / Degree), from.Height);
+        return new GeoPoint(latitude * Angles.DegreesPerRadian, GeoPoint.Normalize(longitude * Angles.DegreesPerRadian), from.Height);
     }
 
     /// <summary>
@@ -275,6 +270,6 @@ public static class Geodesy
             latitude = updated;
         }
 
-        return new GeoPoint(latitude / Degree, GeoPoint.Normalize(longitude / Degree), height);
+        return new GeoPoint(latitude * Angles.DegreesPerRadian, GeoPoint.Normalize(longitude * Angles.DegreesPerRadian), height);
     }
 }

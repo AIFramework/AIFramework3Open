@@ -94,9 +94,9 @@ public class HornWithLensCalculator : AntennaCalculatorBase
         double slabTransmittance = material.SlabTransmittance;
         double dielectricLossDb = material.AttenuationNpPerM(lambda) * lens.MeanPathM
                                 * MicrowavePhysics.NeperToDb;
-        double dielectricTransmittance = MicrowavePhysics.FromDb(-dielectricLossDb);
+        double dielectricTransmittance = Decibels.ToPowerRatio(-dielectricLossDb);
 
-        result.SpecificParameters["ReflectionLoss_dB"] = -MicrowavePhysics.ToDb(slabTransmittance);
+        result.SpecificParameters["ReflectionLoss_dB"] = -Decibels.FromPowerRatio(slabTransmittance);
         result.SpecificParameters["DielectricLoss_dB"] = dielectricLossDb;
 
         // -- Согласование ----------------------------------------------------------
@@ -109,7 +109,7 @@ public class HornWithLensCalculator : AntennaCalculatorBase
         // -- КИП и усиление ---------------------------------------------------------
         double sigma = param.Material.Conductivity;
         double feedLossDb = wg.AttenuationDbPerM(freqHz, sigma) * feed.AxialLengthM;
-        double conductorEfficiency = MicrowavePhysics.FromDb(-feedLossDb);
+        double conductorEfficiency = Decibels.ToPowerRatio(-feedLossDb);
 
         double taperEfficiency = ApertureIllumination.TaperEfficiency(taperDb);
         double spilloverEfficiency = ApertureIllumination.SpilloverEfficiency(taperDb);
@@ -124,8 +124,8 @@ public class HornWithLensCalculator : AntennaCalculatorBase
 
         double apertureArea = lens.ApertureAreaM2;
         result.GainLinear = MicrowavePhysics.ApertureGain(apertureArea, result.Efficiency, lambda);
-        result.GainDbi = MicrowavePhysics.ToDb(result.GainLinear);
-        result.DirectivityDbi = MicrowavePhysics.ToDb(
+        result.GainDbi = Decibels.FromPowerRatio(result.GainLinear);
+        result.DirectivityDbi = Decibels.FromPowerRatio(
             MicrowavePhysics.ApertureGain(apertureArea, patternEfficiency, lambda));
 
         result.BeamwidthEPlane = beamFactor * lambda / lensDiameter;
@@ -210,7 +210,7 @@ public class HornWithLensCalculator : AntennaCalculatorBase
         result.Recommendations.Add(
             $"Просветляющий слой толщиной {material.AntiReflectionLayerThicknessM(lambda) * 1000:F1} мм " +
             $"с показателем преломления {Math.Sqrt(material.RefractiveIndex):F2} снимет отражение " +
-            $"({-MicrowavePhysics.ToDb(slabTransmittance):F2} дБ) и снизит КСВ с {vswr:F2} почти до единицы");
+            $"({-Decibels.FromPowerRatio(slabTransmittance):F2} дБ) и снизит КСВ с {vswr:F2} почти до единицы");
         result.Recommendations.Add($"Точность изготовления профиля линзы: lambda/10 = {lambda * 100:F1} мм");
         result.Recommendations.Add("Крепление линзы через радиопрозрачный каркас (сотовый пластик)");
         result.Recommendations.Add("Гидрофобное покрытие: плёнка воды на линзе резко поднимает потери");

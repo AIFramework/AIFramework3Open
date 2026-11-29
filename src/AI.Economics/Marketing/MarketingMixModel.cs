@@ -443,10 +443,10 @@ public static class MarketingMixModel
         {
             // Затухание в [0; 0,9]: выше эффект тянется дольше квартала,
             // что для недельных данных почти всегда артефакт
-            decay[c] = 0.9 / (1.0 + Math.Exp(-parameters[c * 3]));
+            decay[c] = 0.9 * StatUtils.Logistic(parameters[c * 3]);
 
             // Крутизна в [0,5; 3]: за пределами кривая либо линейна, либо ступенчата
-            shape[c] = 0.5 + (2.5 / (1.0 + Math.Exp(-parameters[(c * 3) + 1])));
+            shape[c] = 0.5 + (2.5 * StatUtils.Logistic(parameters[(c * 3) + 1]));
 
             // Точка насыщения привязана к медианным затратам канала
             double scale = Math.Exp(EconMath.Clamp(parameters[(c * 3) + 2], -2.5, 2.5));

@@ -2,6 +2,7 @@
 using AI.LLM.Core.Models.Common.Requests;
 using AI.LLM.Core.Models.Common.Responses;
 using System.Text.RegularExpressions;
+using AI.Statistics;
 
 namespace AI.LLM.Services.LLM;
 
@@ -148,18 +149,21 @@ public class ClassifierWithLLM
     {
         if (temperature <= 0) throw new ArgumentException("softmaxTemperature must be > 0.");
 
-        // Преобразование: (token, exp(logprob / temp))
-        var expProbs = topLogprobs
-            .Select(lp => (Token: CleanTokens ? ClearStr(lp.Token) : lp.Token.ToLower(), ExpProb: Math.Exp(lp.Logprob / temperature)))
+        // Логиты logprob / T; дубликаты токена объединяются суммой вероятностей — log-sum-exp логитов.
+        // Нормировка — канон ядра StatUtils.Softmax: максимум вычитается. Прежде экспоненты брались напрямую,
+        // и при малой температуре все обнулялись — результат был пустым.
+        var logits = topLogprobs
+            .Select(lp => (Token: CleanTokens ? ClearStr(lp.Token) : lp.Token.ToLower(), Logit: lp.Logprob / temperature))
             .Where(t => !string.IsNullOrEmpty(t.Token) && TokenValues.Contains(t.Token))
-            .GroupBy(t => t.Token) // Объединение дубликатов
-            .Select(g => (Token: g.Key, ExpProb: g.Sum(t => t.ExpProb)))
+            .GroupBy(t => t.Token)
+            .Select(g => (Token: g.Key, Logit: StatUtils.LogSumExp(g.Select(t => t.Logit).ToArray())))
             .ToList();
 
-        double sumExp = expProbs.Sum(t => t.ExpProb);
-        if (sumExp <= double.Epsilon) return new List<ClassifyData>(); // Нет валидных токенов
+        if (logits.Count == 0) return new List<ClassifyData>(); // Нет валидных токенов
 
-        return expProbs.Select(t => new ClassifyData { ClToken = t.Token, Prob = t.ExpProb / sumExp }).ToList();
+        double[] probabilities = StatUtils.Softmax(logits.Select(t => t.Logit).ToArray());
+
+        return logits.Select((t, i) => new ClassifyData { ClToken = t.Token, Prob = probabilities[i] }).ToList();
     }
 }
 

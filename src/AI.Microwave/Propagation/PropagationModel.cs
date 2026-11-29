@@ -1,3 +1,5 @@
+using AI.Units;
+
 using Vector3 = AI.Geometry.Primitives.Vector3;
 
 namespace AI.Microwave.Propagation;
@@ -37,7 +39,7 @@ public readonly record struct LinkLoss(
         {
             double p = LineOfSightProbability;
 
-            return -10 * Math.Log10((p * Math.Pow(10, -LineOfSightDb / 10)) + ((1 - p) * Math.Pow(10, -NonLineOfSightDb / 10)));
+            return -Decibels.FromPowerRatio((p * Decibels.ToPowerRatio(-LineOfSightDb)) + ((1 - p) * Decibels.ToPowerRatio(-NonLineOfSightDb)));
         }
     }
 
@@ -126,8 +128,8 @@ public sealed class LogDistanceModel : IPropagationModel
     /// <param name="referenceDistanceM">Опорное расстояние d₀, м</param>
     public LogDistanceModel(double exponent, double shadowSigmaDb = 0, double referenceDistanceM = 1)
     {
-        Guard.RequirePositive(exponent, nameof(exponent));
-        Guard.RequirePositive(referenceDistanceM, nameof(referenceDistanceM));
+        Require.Positive(exponent, nameof(exponent));
+        Require.Positive(referenceDistanceM, nameof(referenceDistanceM));
 
         if (!(shadowSigmaDb >= 0) || double.IsInfinity(shadowSigmaDb))
             throw new ArgumentOutOfRangeException(nameof(shadowSigmaDb), shadowSigmaDb, "СКО затенения — конечное неотрицательное число");

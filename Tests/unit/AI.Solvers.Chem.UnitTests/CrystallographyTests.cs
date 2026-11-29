@@ -157,19 +157,30 @@ public class CrystallographyTests
         Assert.True(result.MaxDeviation < 0.05, $"расхождение {result.MaxDeviation:F3} градуса слишком велико");
     }
 
-    /// <summary>Объёмноцентрированная решётка отличается от гранецентрированной по набору линий.</summary>
+    /// <summary>
+    /// Объёмноцентрированная решётка отличается от простой и гранецентрированной по набору линий. Три первые линии
+    /// ОЦК (110, 200, 211, суммы 2 : 4 : 6) точно так же индицируются простой ячейкой в √2 меньше (100, 110, 111);
+    /// различает их седьмая линия (321, сумма 14): у простой ячейки суммы квадратов индексов 7 не бывает. Прежде тест брал три линии
+    /// и проходил за счёт шума в последнем разряде.
+    /// </summary>
     [Fact]
     public void PowderAnalysis_RecognizesBodyCentredLattice()
     {
+        // Мо Kα: у меди линия 321 железа уже за пределом sin θ ≤ 1
+        const double MolybdenumKAlpha = 0.7107;
         UnitCell iron = UnitCell.Cubic(2.8665);
         var lines = new[]
         {
-            2 * iron.BraggAngle(1, 1, 0, CopperKAlpha),
-            2 * iron.BraggAngle(2, 0, 0, CopperKAlpha),
-            2 * iron.BraggAngle(2, 1, 1, CopperKAlpha)
+            2 * iron.BraggAngle(1, 1, 0, MolybdenumKAlpha),
+            2 * iron.BraggAngle(2, 0, 0, MolybdenumKAlpha),
+            2 * iron.BraggAngle(2, 1, 1, MolybdenumKAlpha),
+            2 * iron.BraggAngle(2, 2, 0, MolybdenumKAlpha),
+            2 * iron.BraggAngle(3, 1, 0, MolybdenumKAlpha),
+            2 * iron.BraggAngle(2, 2, 2, MolybdenumKAlpha),
+            2 * iron.BraggAngle(3, 2, 1, MolybdenumKAlpha)
         };
 
-        IndexingResult result = PowderAnalysis.IndexCubic(lines, CopperKAlpha);
+        IndexingResult result = PowderAnalysis.IndexCubic(lines, MolybdenumKAlpha);
 
         Assert.NotNull(result);
         Assert.Equal(2.8665, result.Cell.A, 3);

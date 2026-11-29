@@ -132,7 +132,7 @@ public static class Si
     public static Unit Percent { get; } = new("%", Dimension.None, 0.01, 0.0, false);
 
     /// <summary>Градус плоского угла</summary>
-    public static Unit Degree { get; } = new("°", Dimension.None, Math.PI / 180.0, 0.0, false);
+    public static Unit Degree { get; } = new("°", Dimension.None, Angles.RadiansPerDegree, 0.0, false);
 
     /// <summary>Минута</summary>
     public static Unit Minute { get; } = new("min", Dimension.TimeDim, 60.0, 0.0, false);
@@ -162,13 +162,13 @@ public static class Si
     public static Unit Bar { get; } = new("bar", Dimension.Pressure, 1e5);
 
     /// <summary>Стандартная атмосфера</summary>
-    public static Unit Atmosphere { get; } = new("atm", Dimension.Pressure, 101325.0, 0.0, false);
+    public static Unit Atmosphere { get; } = new("atm", Dimension.Pressure, PhysicalConstants.Values.StandardAtmosphere, 0.0, false);
 
     /// <summary>Миллиметр ртутного столба</summary>
     public static Unit MillimetreOfMercury { get; } = new("mmHg", Dimension.Pressure, 133.322387415, 0.0, false);
 
     /// <summary>Электронвольт</summary>
-    public static Unit ElectronVolt { get; } = new("eV", Dimension.Energy, 1.602176634e-19);
+    public static Unit ElectronVolt { get; } = new("eV", Dimension.Energy, PhysicalConstants.Values.ElementaryCharge);
 
     /// <summary>Калория термохимическая</summary>
     public static Unit Calorie { get; } = new("cal", Dimension.Energy, 4.184);
@@ -183,13 +183,13 @@ public static class Si
     public static Unit AstronomicalUnit { get; } = new("au", Dimension.LengthDim, 1.495978707e11, 0.0, false);
 
     /// <summary>Дальтон (атомная единица массы)</summary>
-    public static Unit Dalton { get; } = new("Da", Dimension.MassDim, 1.66053906892e-27);
+    public static Unit Dalton { get; } = new("Da", Dimension.MassDim, PhysicalConstants.Values.AtomicMassConstant);
 
     /// <summary>Градус Цельсия — аффинная шкала температуры</summary>
-    public static Unit DegreeCelsius { get; } = new("°C", Dimension.TemperatureDim, 1.0, 273.15, false);
+    public static Unit DegreeCelsius { get; } = new("°C", Dimension.TemperatureDim, 1.0, PhysicalConstants.Values.Icepoint, false);
 
     /// <summary>Градус Фаренгейта — аффинная шкала температуры</summary>
-    public static Unit DegreeFahrenheit { get; } = new("°F", Dimension.TemperatureDim, 5.0 / 9.0, 273.15 - (32.0 * 5.0 / 9.0), false);
+    public static Unit DegreeFahrenheit { get; } = new("°F", Dimension.TemperatureDim, 5.0 / 9.0, PhysicalConstants.Values.Icepoint - (32.0 * 5.0 / 9.0), false);
 
     /// <summary>Дюйм</summary>
     public static Unit Inch { get; } = new("in", Dimension.LengthDim, 0.0254, 0.0, false);

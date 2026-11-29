@@ -18,9 +18,9 @@ public static class GeometricOptics
     /// <returns>Угол преломления в градусах; <c>NaN</c> при полном внутреннем отражении</returns>
     public static double RefractionAngleDegrees(double incidenceDegrees, double firstIndex, double secondIndex)
     {
-        double sine = firstIndex * Math.Sin(incidenceDegrees * Math.PI / 180.0) / secondIndex;
+        double sine = firstIndex * Math.Sin(incidenceDegrees * Angles.RadiansPerDegree) / secondIndex;
 
-        return Math.Abs(sine) > 1.0 ? double.NaN : Math.Asin(sine) * 180.0 / Math.PI;
+        return Math.Abs(sine) > 1.0 ? double.NaN : Math.Asin(sine) * Angles.DegreesPerRadian;
     }
 
     /// <summary>
@@ -30,13 +30,13 @@ public static class GeometricOptics
     /// <param name="rareIndex">Показатель преломления менее плотной среды</param>
     /// <returns>Угол в градусах; <c>NaN</c>, если полное отражение невозможно</returns>
     public static double CriticalAngleDegrees(double denseIndex, double rareIndex)
-        => rareIndex >= denseIndex ? double.NaN : Math.Asin(rareIndex / denseIndex) * 180.0 / Math.PI;
+        => rareIndex >= denseIndex ? double.NaN : Math.Asin(rareIndex / denseIndex) * Angles.DegreesPerRadian;
 
     /// <summary>Угол Брюстера, при котором отражённый свет полностью поляризован</summary>
     /// <param name="firstIndex">Показатель преломления первой среды</param>
     /// <param name="secondIndex">Показатель преломления второй среды</param>
     public static double BrewsterAngleDegrees(double firstIndex, double secondIndex)
-        => Math.Atan(secondIndex / firstIndex) * 180.0 / Math.PI;
+        => Math.Atan(secondIndex / firstIndex) * Angles.DegreesPerRadian;
 
     /// <summary>Скорость света в среде</summary>
     /// <param name="refractiveIndex">Показатель преломления</param>
@@ -129,7 +129,7 @@ public static class WaveOptics
 
         double sine = order * lambda / a;
 
-        return Math.Abs(sine) > 1 ? double.NaN : Math.Asin(sine) * 180.0 / Math.PI;
+        return Math.Abs(sine) > 1 ? double.NaN : Math.Asin(sine) * Angles.DegreesPerRadian;
     }
 
     /// <summary>
@@ -146,7 +146,7 @@ public static class WaveOptics
 
         double sine = order * lambda / d;
 
-        return Math.Abs(sine) > 1 ? double.NaN : Math.Asin(sine) * 180.0 / Math.PI;
+        return Math.Abs(sine) > 1 ? double.NaN : Math.Asin(sine) * Angles.DegreesPerRadian;
     }
 
     /// <summary>

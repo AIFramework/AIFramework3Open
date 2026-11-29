@@ -78,10 +78,10 @@ public static class GeneExpression
     public static GeneExpressionMoments StationaryMoments(
         double transcription, double mrnaDecay, double translation, double proteinDecay)
     {
-        RequirePositive(transcription, nameof(transcription));
-        RequirePositive(mrnaDecay, nameof(mrnaDecay));
-        RequirePositive(translation, nameof(translation));
-        RequirePositive(proteinDecay, nameof(proteinDecay));
+        Require.Positive(transcription, nameof(transcription));
+        Require.Positive(mrnaDecay, nameof(mrnaDecay));
+        Require.Positive(translation, nameof(translation));
+        Require.Positive(proteinDecay, nameof(proteinDecay));
 
         double mrna = transcription / mrnaDecay;
 
@@ -110,10 +110,4 @@ public static class GeneExpression
             [transcription, mrnaDecay, translation, proteinDecay],
             finalTime,
             random);
-
-    private static void RequirePositive(double value, string name)
-    {
-        if (!(value > 0) || double.IsInfinity(value))
-            throw new ArgumentOutOfRangeException(name, "Константа должна быть положительным числом");
-    }
 }

@@ -40,7 +40,7 @@ public static class Forgetting
     public static double Exponential(double time, double stability)
     {
         RequireTime(time);
-        Numerics.RequirePositive(stability, nameof(stability));
+        Require.Positive(stability, nameof(stability));
 
         return Math.Exp(-time / stability);
     }
@@ -52,8 +52,8 @@ public static class Forgetting
     public static double Power(double time, double scale, double decay)
     {
         RequireTime(time);
-        Numerics.RequirePositive(scale, nameof(scale));
-        Numerics.RequirePositive(decay, nameof(decay));
+        Require.Positive(scale, nameof(scale));
+        Require.Positive(decay, nameof(decay));
 
         return Math.Pow(1 + (time / scale), -decay);
     }

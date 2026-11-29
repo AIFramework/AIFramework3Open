@@ -8,6 +8,7 @@ using System.Linq;
 using Complex = System.Numerics.Complex;
 using System.Text.RegularExpressions;
 using System.Threading;
+using AI.HighLevelFunctions;
 
 namespace AI.ClassicMath.Calculator.ProcessorLogic;
 
@@ -175,33 +176,12 @@ public partial class Processor
     /// <summary>
     /// Наибольший общий делитель (внутренний метод для дробей)
     /// </summary>
-    private static int GCD(int a, int b)
-    {
-        while (b != 0)
-        {
-            int temp = b;
-            b = a % b;
-            a = temp;
-        }
-        return a;
-    }
+    private static int GCD(int a, int b) => IntegerMath.Gcd(a, b);
     
     /// <summary>
     /// Наибольший общий делитель (НОД) для long чисел - публичный метод
     /// </summary>
-    public static long GCDLong(long a, long b)
-    {
-        a = Math.Abs(a);
-        b = Math.Abs(b);
-        
-        while (b != 0)
-        {
-            long temp = b;
-            b = a % b;
-            a = temp;
-        }
-        return a;
-    }
+    public static long GCDLong(long a, long b) => IntegerMath.Gcd(a, b);
     
     /// <summary>
     /// Наименьшее общее кратное (НОК) для long чисел

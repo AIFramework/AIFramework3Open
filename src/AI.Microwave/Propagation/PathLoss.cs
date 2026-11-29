@@ -1,4 +1,5 @@
 using AI.Microwave.Physics;
+using AI.Units;
 
 namespace AI.Microwave.Propagation;
 
@@ -15,10 +16,10 @@ public static class PathLoss
     /// <param name="distanceM">Расстояние, м</param>
     public static double FreeSpaceDb(double frequencyHz, double distanceM)
     {
-        Guard.RequirePositive(frequencyHz, nameof(frequencyHz));
-        Guard.RequirePositive(distanceM, nameof(distanceM));
+        Require.Positive(frequencyHz, nameof(frequencyHz));
+        Require.Positive(distanceM, nameof(distanceM));
 
-        return 20.0 * Math.Log10(4.0 * Math.PI * distanceM / MicrowavePhysics.Wavelength(frequencyHz));
+        return Decibels.FromAmplitudeRatio(4.0 * Math.PI * distanceM / MicrowavePhysics.Wavelength(frequencyHz));
     }
 
     /// <summary>
@@ -48,9 +49,9 @@ public static class PathLoss
         if (!(f >= 150 && f <= 2000))
             throw new ArgumentOutOfRangeException(nameof(frequencyHz), frequencyHz, "Модель Хаты — COST-231 определена на 150–2000 МГц");
 
-        Guard.RequirePositive(distanceM, nameof(distanceM));
-        Guard.RequirePositive(baseHeightM, nameof(baseHeightM));
-        Guard.RequirePositive(mobileHeightM, nameof(mobileHeightM));
+        Require.Positive(distanceM, nameof(distanceM));
+        Require.Positive(baseHeightM, nameof(baseHeightM));
+        Require.Positive(mobileHeightM, nameof(mobileHeightM));
 
         double logF = Math.Log10(f);
         double logHb = Math.Log10(baseHeightM);

@@ -1,6 +1,7 @@
 using AI.Microwave.Propagation;
 using AI.Microwave.Safety;
 using AI.Statistics;
+using AI.Units;
 using Vector3 = AI.Geometry.Primitives.Vector3;
 
 namespace AI.Microwave.Coverage;
@@ -19,7 +20,7 @@ public sealed class CoverageGrid
         if (!double.IsFinite(minX) || !double.IsFinite(minY))
             throw new ArgumentOutOfRangeException(nameof(minX), "Край сетки — конечное число");
 
-        Guard.RequirePositive(cellSizeM, nameof(cellSizeM));
+        Require.Positive(cellSizeM, nameof(cellSizeM));
 
         if (columns < 1 || rows < 1)
             throw new ArgumentOutOfRangeException(nameof(columns), "Нужна хотя бы одна строка и один столбец");
@@ -38,8 +39,8 @@ public sealed class CoverageGrid
     /// <param name="cellSizeM">Размер ячейки, м</param>
     public static CoverageGrid Square(double centerX, double centerY, double halfSizeM, double cellSizeM)
     {
-        Guard.RequirePositive(halfSizeM, nameof(halfSizeM));
-        Guard.RequirePositive(cellSizeM, nameof(cellSizeM));
+        Require.Positive(halfSizeM, nameof(halfSizeM));
+        Require.Positive(cellSizeM, nameof(cellSizeM));
 
         int cells = (int)Math.Ceiling(2 * halfSizeM / cellSizeM);
         double half = cells * cellSizeM / 2;
@@ -219,7 +220,7 @@ public sealed class CoverageScene
     public IReadOnlyList<RadiationSource> AddHexagonalNetwork(int rings, double interSiteDistanceM, RadiationSource template, int sectorsPerSite = 3)
     {
         ArgumentNullException.ThrowIfNull(template);
-        Guard.RequirePositive(interSiteDistanceM, nameof(interSiteDistanceM));
+        Require.Positive(interSiteDistanceM, nameof(interSiteDistanceM));
 
         if (rings < 0)
             throw new ArgumentOutOfRangeException(nameof(rings), rings, "Число колец неотрицательно");
@@ -262,7 +263,7 @@ public sealed class CoverageScene
         var links = new SectorLink[Sectors.Count];
         FillLinks(links, 0, x, y, SharedLosses());
 
-        return Summarize(x, y, links, Carriers(), Math.Pow(10, Receiver.NoiseDbm / 10));
+        return Summarize(x, y, links, Carriers(), Decibels.ToPowerRatio(Receiver.NoiseDbm));
     }
 
     /// <summary>Карта покрытия по средним потерям</summary>
@@ -274,7 +275,7 @@ public sealed class CoverageScene
 
         int[] carriers = Carriers();
         int[] shared = SharedLosses();
-        double noise = Math.Pow(10, Receiver.NoiseDbm / 10);
+        double noise = Decibels.ToPowerRatio(Receiver.NoiseDbm);
         var cells = new PointCoverage[grid.Rows, grid.Columns];
 
         Parallel.For(0, grid.Rows, row =>
@@ -311,7 +312,7 @@ public sealed class CoverageScene
         int sectors = Sectors.Count, pixels = grid.Count, columns = grid.Columns;
         int[] carriers = Carriers();
         int[] site = Sites(out int sites);
-        double noise = Math.Pow(10, Receiver.NoiseDbm / 10);
+        double noise = Decibels.ToPowerRatio(Receiver.NoiseDbm);
         double correlation = Math.Clamp(InterSiteShadowCorrelation, 0, 1);
         double common = Math.Sqrt(correlation), own = Math.Sqrt(1 - correlation);
         double penetrationSigma = Receiver.PenetrationSigmaDb;
@@ -458,7 +459,7 @@ public sealed class CoverageScene
         (double azimuth, double elevation, _) = sector.DirectionTo(new SitePoint(x, y, Receiver.HeightM));
 
         // Пиковая ЭИИМ: мощность передатчика за вычетом фидера плюс усиление в максимуме
-        double eirpDbm = (10 * Math.Log10(sector.TransmitPowerW * 1000)) - sector.FeederLossDb + sector.GainDbi;
+        double eirpDbm = (Decibels.FromPowerRatio(sector.TransmitPowerW * 1000)) - sector.FeederLossDb + sector.GainDbi;
         double gain = eirpDbm
             - sector.Pattern.AttenuationDb(azimuth, elevation)
             + Receiver.GainDbi
@@ -495,7 +496,7 @@ public sealed class CoverageScene
             y,
             best,
             power[best],
-            interference > 0 ? 10 * Math.Log10(interference) : double.NegativeInfinity,
+            interference > 0 ? Decibels.FromPowerRatio(interference) : double.NegativeInfinity,
             sinr,
             coverage,
             efficiency,
@@ -509,10 +510,10 @@ public sealed class CoverageScene
         for (int k = 0; k < powerDbm.Length; k++)
         {
             if (k != best && carriers[k] == carriers[best])
-                interference += NeighbourLoad * Math.Pow(10, powerDbm[k] / 10);
+                interference += NeighbourLoad * Decibels.ToPowerRatio(powerDbm[k]);
         }
 
-        return powerDbm[best] - (10 * Math.Log10(interference + noise));
+        return powerDbm[best] - (Decibels.FromPowerRatio(interference + noise));
     }
 
     // Номер несущей каждого сектора: секторы с одной несущей получают один номер

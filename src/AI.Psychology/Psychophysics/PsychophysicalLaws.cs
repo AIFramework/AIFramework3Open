@@ -44,8 +44,8 @@ public static class PsychophysicalLaws
     /// <param name="weberFraction">Доля Вебера k</param>
     public static double JustNoticeableDifference(double intensity, double weberFraction)
     {
-        Numerics.RequirePositive(intensity, nameof(intensity));
-        Numerics.RequirePositive(weberFraction, nameof(weberFraction));
+        Require.Positive(intensity, nameof(intensity));
+        Require.Positive(weberFraction, nameof(weberFraction));
 
         return weberFraction * intensity;
     }
@@ -58,9 +58,9 @@ public static class PsychophysicalLaws
     /// <param name="scale">Масштаб c</param>
     public static double FechnerSensation(double intensity, double threshold, double scale = 1)
     {
-        Numerics.RequirePositive(intensity, nameof(intensity));
-        Numerics.RequirePositive(threshold, nameof(threshold));
-        Numerics.RequirePositive(scale, nameof(scale));
+        Require.Positive(intensity, nameof(intensity));
+        Require.Positive(threshold, nameof(threshold));
+        Require.Positive(scale, nameof(scale));
 
         return intensity <= threshold ? 0 : scale * Math.Log(intensity / threshold);
     }
@@ -74,8 +74,8 @@ public static class PsychophysicalLaws
         if (!(intensity >= 0) || double.IsInfinity(intensity))
             throw new ArgumentOutOfRangeException(nameof(intensity), "Сила стимула — конечное неотрицательное число");
 
-        Numerics.RequirePositive(exponent, nameof(exponent));
-        Numerics.RequirePositive(scale, nameof(scale));
+        Require.Positive(exponent, nameof(exponent));
+        Require.Positive(scale, nameof(scale));
 
         return scale * Math.Pow(intensity, exponent);
     }

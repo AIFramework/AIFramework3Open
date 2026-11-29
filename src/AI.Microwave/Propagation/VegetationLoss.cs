@@ -22,8 +22,8 @@ public static class VegetationLoss
         if (!(depthM >= 0) || double.IsInfinity(depthM))
             throw new ArgumentOutOfRangeException(nameof(depthM), depthM, "Глубина леса — конечное неотрицательное число");
 
-        Guard.RequirePositive(specificAttenuationDbPerM, nameof(specificAttenuationDbPerM));
-        Guard.RequirePositive(maxAttenuationDb, nameof(maxAttenuationDb));
+        Require.Positive(specificAttenuationDbPerM, nameof(specificAttenuationDbPerM));
+        Require.Positive(maxAttenuationDb, nameof(maxAttenuationDb));
 
         return maxAttenuationDb * (1.0 - Math.Exp(-depthM * specificAttenuationDbPerM / maxAttenuationDb));
     }

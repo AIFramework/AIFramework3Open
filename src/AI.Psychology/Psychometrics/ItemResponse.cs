@@ -16,7 +16,7 @@ public sealed record IrtItem(double Discrimination = 1.0, double Difficulty = 0.
     {
         Validate();
 
-        return Guessing + ((1 - Guessing) * Numerics.Logistic(Discrimination * (ability - Difficulty)));
+        return Guessing + ((1 - Guessing) * StatUtils.Logistic(Discrimination * (ability - Difficulty)));
     }
 
     /// <summary>Информация задания: a²·(1 − P)/P·((P − c)/(1 − c))²</summary>
@@ -38,17 +38,17 @@ public sealed record IrtItem(double Discrimination = 1.0, double Difficulty = 0.
         double z = Discrimination * (ability - Difficulty);
 
         if (Guessing == 0)
-            return response == 1 ? -Numerics.Softplus(-z) : -Numerics.Softplus(z);
+            return response == 1 ? -StatUtils.Softplus(-z) : -StatUtils.Softplus(z);
 
         return response == 1
-            ? Math.Log(Guessing + ((1 - Guessing) * Numerics.Logistic(z)))
-            : Math.Log(1 - Guessing) - Numerics.Softplus(z);
+            ? Math.Log(Guessing + ((1 - Guessing) * StatUtils.Logistic(z)))
+            : Math.Log(1 - Guessing) - StatUtils.Softplus(z);
     }
 
     internal void Validate()
     {
-        Numerics.RequirePositive(Discrimination, nameof(Discrimination));
-        Numerics.RequireFinite(Difficulty, nameof(Difficulty));
+        Require.Positive(Discrimination, nameof(Discrimination));
+        Require.Finite(Difficulty, nameof(Difficulty));
 
         if (!(Guessing >= 0 && Guessing < 1))
             throw new ArgumentOutOfRangeException(nameof(Guessing), "Угадывание лежит на [0; 1)");
@@ -227,8 +227,8 @@ public static class ItemResponse
         double priorMean = 0, double priorStandardDeviation = 1, int nodes = 121)
     {
         RequireResponses(items, responses);
-        Numerics.RequireFinite(priorMean, nameof(priorMean));
-        Numerics.RequirePositive(priorStandardDeviation, nameof(priorStandardDeviation));
+        Require.Finite(priorMean, nameof(priorMean));
+        Require.Positive(priorStandardDeviation, nameof(priorStandardDeviation));
         ArgumentOutOfRangeException.ThrowIfLessThan(nodes, 21);
 
         var theta = new double[nodes];
@@ -244,8 +244,7 @@ public static class ItemResponse
                 log[k] += items[i].LogLikelihood(theta[k], responses[i]);
         }
 
-        double max = log.Max();
-        double[] weight = log.Select(l => Math.Exp(l - max)).ToArray();
+        double[] weight = StatUtils.Softmax(log);
         double mean = WeightedStatistics.Mean(theta, weight);
         double variance = WeightedStatistics.Variance(theta, weight);
 
@@ -376,8 +375,8 @@ public static class ItemResponse
                 for (int k = 0; k < nodes; k++)
                 {
                     double z = (slope[i] * x[k]) + intercept[i];
-                    logP[i, k] = -Numerics.Softplus(-z);
-                    logQ[i, k] = -Numerics.Softplus(z);
+                    logP[i, k] = -StatUtils.Softplus(-z);
+                    logQ[i, k] = -StatUtils.Softplus(z);
                 }
             }
 
@@ -388,8 +387,6 @@ public static class ItemResponse
             // Шаг E: апостериорное распределение способности каждого испытуемого на сетке
             for (int j = 0; j < n; j++)
             {
-                double max = double.NegativeInfinity;
-
                 for (int k = 0; k < nodes; k++)
                 {
                     double value = logPrior[k];
@@ -398,22 +395,14 @@ public static class ItemResponse
                         value += responses[j, i] == 1 ? logP[i, k] : logQ[i, k];
 
                     posterior[k] = value;
-                    max = Math.Max(max, value);
                 }
 
-                double sum = 0;
+                logLikelihood += StatUtils.LogSumExp(posterior);
+                StatUtils.Softmax(posterior, posterior);
 
                 for (int k = 0; k < nodes; k++)
                 {
-                    posterior[k] = Math.Exp(posterior[k] - max);
-                    sum += posterior[k];
-                }
-
-                logLikelihood += max + Math.Log(sum);
-
-                for (int k = 0; k < nodes; k++)
-                {
-                    double w = posterior[k] / sum;
+                    double w = posterior[k];
                     expectedCount[k] += w;
 
                     for (int i = 0; i < m; i++)
@@ -457,7 +446,7 @@ public static class ItemResponse
 
                 for (int k = 0; k < x.Length; k++)
                 {
-                    double p = Numerics.Logistic((a * x[k]) + d);
+                    double p = StatUtils.Logistic((a * x[k]) + d);
                     double residual = correct[i, k] - (count[k] * p);
                     double w = count[k] * p * (1 - p);
                     ga += residual * x[k];
@@ -511,7 +500,7 @@ public static class ItemResponse
 
                 for (int k = 0; k < x.Length; k++)
                 {
-                    double p = Numerics.Logistic((a * x[k]) + d);
+                    double p = StatUtils.Logistic((a * x[k]) + d);
                     g += correct[i, k] - (count[k] * p);
                     h += count[k] * p * (1 - p);
                 }
@@ -539,7 +528,7 @@ public static class ItemResponse
             {
                 for (int k = 0; k < x.Length; k++)
                 {
-                    double p = Numerics.Logistic((a * x[k]) + intercept[i]);
+                    double p = StatUtils.Logistic((a * x[k]) + intercept[i]);
                     g += (correct[i, k] - (count[k] * p)) * x[k];
                     h += count[k] * p * (1 - p) * x[k] * x[k];
                 }
@@ -569,7 +558,7 @@ public static class ItemResponse
         for (int k = 0; k < x.Length; k++)
         {
             double z = (a * x[k]) + d;
-            value -= (correct[item, k] * Numerics.Softplus(-z)) + ((count[k] - correct[item, k]) * Numerics.Softplus(z));
+            value -= (correct[item, k] * StatUtils.Softplus(-z)) + ((count[k] - correct[item, k]) * StatUtils.Softplus(z));
         }
 
         return value;

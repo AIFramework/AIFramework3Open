@@ -2,6 +2,7 @@ using AI.Geometry.Primitives;
 using AI.Solvers.Chem.Database;
 using System.Globalization;
 using System.Text;
+using AI.Units;
 
 namespace AI.Solvers.Chem.Structures;
 
@@ -238,7 +239,7 @@ public sealed class MolecularStructure
         double y = n1.Cross(n2).Dot(b2.Normalized);
         double x = n1.Dot(n2);
 
-        return Math.Atan2(y, x) * 180 / Math.PI;
+        return Math.Atan2(y, x) * Angles.DegreesPerRadian;
     }
 
     /// <summary>Геометрический центр</summary>

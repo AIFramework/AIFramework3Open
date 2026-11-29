@@ -1,7 +1,9 @@
 using System;
 using System.Linq;
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 using AI.MathUtils.SpecialFunction;
+using AI.Units;
 
 namespace AI.DSP.IIR;
 
@@ -120,8 +122,8 @@ public static class IirOrder
             case 3:
                 // Обе границы уточняются от исходных значений (как в scipy 1.17)
                 double[] original = (double[])passb.Clone();
-                double wp0 = Brent.Minimize(w => BandStopOrder(w, 0, original, stopb, gpass, gstop, family), original[0], stopb[0] - 1e-12);
-                double wp1 = Brent.Minimize(w => BandStopOrder(w, 1, original, stopb, gpass, gstop, family), stopb[1] + 1e-12, original[1]);
+                double wp0 = ScalarMinimizer.Minimize(w => BandStopOrder(w, 0, original, stopb, gpass, gstop, family), original[0], stopb[0] - 1e-12).X;
+                double wp1 = ScalarMinimizer.Minimize(w => BandStopOrder(w, 1, original, stopb, gpass, gstop, family), stopb[1] + 1e-12, original[1]).X;
                 passb[0] = wp0;
                 passb[1] = wp1;
                 nat = stopb.Select(s => s * (passb[0] - passb[1]) / ((s * s) - (passb[0] * passb[1]))).ToArray();
@@ -182,7 +184,7 @@ public static class IirOrder
         {
             ZeroPoleGain prototype = AnalogPrototype.Bessel(n, BesselNormalization.Magnitude);
             (double lo, double hi) = AI.HighLevelFunctions.RootFinder.BoundaryBracket(
-                cut => low == (-20 * Math.Log10(DigitalMagnitude(prototype, low, cut, fp, fs)) > spec.PassbandRippleDb),
+                cut => low == (-Decibels.FromAmplitudeRatio(DigitalMagnitude(prototype, low, cut, fp, fs)) > spec.PassbandRippleDb),
                 1e-6 * fs, fs / 2 * (1 - 1e-9), xTolerance: 0, relativeTolerance: 0);
 
             // Срез с той стороны интервала, где требование к полосе пропускания ещё выполнено

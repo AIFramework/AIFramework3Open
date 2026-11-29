@@ -1,4 +1,5 @@
 using System.Numerics;
+using AI.Units;
 
 namespace AI.Microwave.Propagation;
 
@@ -61,7 +62,7 @@ public sealed record PropagationPath(double DelaySeconds, Complex Gain, double D
     public double Power => (Gain.Real * Gain.Real) + (Gain.Imaginary * Gain.Imaginary);
 
     /// <summary>Мощность пути, дБ</summary>
-    public double PowerDb => 10 * Math.Log10(Power);
+    public double PowerDb => Decibels.FromPowerRatio(Power);
 
     /// <summary>Тот же путь в момент t: фаза повёрнута на доплеровский набег 2π·f_D·t</summary>
     /// <param name="timeSeconds">Момент времени, с</param>

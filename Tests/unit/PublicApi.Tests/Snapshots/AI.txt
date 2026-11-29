@@ -60,6 +60,15 @@ namespace AI
         public AI.DataStructs.Algebraic.Vector GetVect(System.Func<AI.DataStructs.Algebraic.Vector, double> vect2doub, AI.DataStructs.Algebraic.Vector input) { }
         public AI.DataStructs.Algebraic.Vector[] GetVects(AI.DataStructs.Algebraic.Vector inputVector) { }
     }
+    public static class Require
+    {
+        public static void Finite(double value, string name) { }
+        public static void InRange(double value, double lower, double upper, string name) { }
+        public static void NonNegative(double value, string name) { }
+        public static void NotEmpty<T>(System.Collections.Generic.IReadOnlyCollection<T> items, string name) { }
+        public static void Positive(double value, string name) { }
+        public static void Probability(double value, string name) { }
+    }
     [System.Serializable]
     public class Sound
     {
@@ -877,6 +886,7 @@ namespace AI.Distances
         public static double EuclideanDistance(System.ReadOnlySpan<double> a, System.ReadOnlySpan<double> b) { }
         public static double EuclideanDistanceC(AI.DataStructs.WithComplexElements.ComplexVector A, AI.DataStructs.WithComplexElements.ComplexVector B) { }
         public static double JaccardCoef<T>(System.Collections.Generic.HashSet<T> set1, System.Collections.Generic.HashSet<T> set2) { }
+        public static double JaccardCoef<T>(System.Collections.Generic.IReadOnlySet<T> set1, System.Collections.Generic.IReadOnlySet<T> set2, double bothEmpty = 0) { }
         public static double JaccardCoefMin<T>(System.Collections.Generic.HashSet<T> set1, System.Collections.Generic.HashSet<T> set2) { }
         public static double L2(AI.DataStructs.Algebraic.IAlgebraicStructure<double> a) { }
         public static double L2(AI.DataStructs.WithComplexElements.ComplexVector cv) { }
@@ -1111,6 +1121,11 @@ namespace AI.HighLevelFunctions
         public static double Walsh(double x, int num) { }
         public static AI.DataStructs.Algebraic.Vector ctg(AI.DataStructs.Algebraic.Vector Inp) { }
     }
+    public static class IntegerMath
+    {
+        public static int Gcd(int a, int b) { }
+        public static long Gcd(long a, long b) { }
+    }
     public static class LuDecomposition
     {
         public static AI.HighLevelFunctions.LuFactors Decompose(AI.DataStructs.Algebraic.Matrix matrix) { }
@@ -1172,6 +1187,19 @@ namespace AI.HighLevelFunctions
         public int Iterations { get; init; }
         public double Residual { get; init; }
         public double Root { get; init; }
+    }
+    public static class ScalarMinimizer
+    {
+        public static AI.HighLevelFunctions.ScalarMinimum Maximize(System.Func<double, double> f, double lower, double upper, double xatol = 1E-05, int maxIterations = 500) { }
+        public static AI.HighLevelFunctions.ScalarMinimum Minimize(System.Func<double, double> f, double lower, double upper, double xatol = 1E-05, int maxIterations = 500) { }
+    }
+    public readonly struct ScalarMinimum : System.IEquatable<AI.HighLevelFunctions.ScalarMinimum>
+    {
+        public ScalarMinimum(double X, double Value, bool Converged, int Evaluations) { }
+        public bool Converged { get; init; }
+        public int Evaluations { get; init; }
+        public double Value { get; init; }
+        public double X { get; init; }
     }
     [System.Serializable]
     public static class SingularValueDecomposition
@@ -1285,6 +1313,7 @@ namespace AI.Statistics
         public static double MeanResultantLength(AI.DataStructs.Algebraic.Vector angles) { }
         public static double MeanResultantLength(AI.DataStructs.Algebraic.Vector angles, AI.DataStructs.Algebraic.Vector weights) { }
         public static double WrapDegrees(double angle) { }
+        public static double WrapDegrees180(double angle) { }
         public static double WrapRadians(double angle) { }
     }
     public readonly struct CoefficientEstimate : System.IEquatable<AI.Statistics.CoefficientEstimate>
@@ -1644,9 +1673,13 @@ namespace AI.Statistics
     }
     public static class StatUtils
     {
+        [System.Obsolete("Возвращает softmax (вероятности), а не логарифмы: используйте Softmax; логарифмы " +
+            "— LogSoftmaxValues.")]
         public static void LogSoftmax(System.ReadOnlySpan<double> logs, System.Span<double> target) { }
+        public static void LogSoftmaxValues(System.ReadOnlySpan<double> logits, System.Span<double> target) { }
         public static double LogSumExp(System.ReadOnlySpan<double> logs) { }
         public static double LogSumExp(double a, double b) { }
+        public static double Logistic(double x) { }
         public static int LowerBound(System.ReadOnlySpan<double> sortedAsc, double value) { }
         [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
                 "mean",
@@ -1655,6 +1688,9 @@ namespace AI.Statistics
         public static System.ValueTuple<double, double, int> MeanAndVariance(System.ReadOnlySpan<double> data, bool? skipNaN = default, bool unbiased = true) { }
         public static double SafeLog(double x, double eps = 1E-300) { }
         public static double SafeStd(double std) { }
+        public static void Softmax(System.ReadOnlySpan<double> logits, System.Span<double> target) { }
+        public static double[] Softmax(System.ReadOnlySpan<double> values, double inverseTemperature = 1) { }
+        public static double Softplus(double x) { }
         [System.Obsolete("Используйте StatUtils.MeanAndVariance: два прохода точнее на данных со сдвигом.")]
         [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
                 "mean",
@@ -1696,6 +1732,7 @@ namespace AI.Statistics
         public static AI.DataStructs.Algebraic.Vector EnsembleDispersion(AI.DataStructs.Algebraic.Vector[] ensemble, AI.DataStructs.Algebraic.Vector mean) { }
         public static AI.DataStructs.Algebraic.Vector EnsembleStd(System.Collections.Generic.IEnumerable<AI.DataStructs.Algebraic.Vector> ensemble) { }
         public static AI.DataStructs.Algebraic.Vector EnsembleStd(AI.DataStructs.Algebraic.Vector[] ensemble, AI.DataStructs.Algebraic.Vector mean) { }
+        public static double Entropy(System.ReadOnlySpan<double> weights, double logBase = 2.718281828459045) { }
         public static double ExcessKurtosis(System.ReadOnlySpan<double> data, bool biasCorrected = false) { }
         public static double ExpectedValue(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array) { }
         public static double ExpectedValue(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array, bool skipNaN) { }
@@ -2089,6 +2126,22 @@ namespace AI.Statistics.MonteCarlo
 }
 namespace AI.Units
 {
+    public static class Angles
+    {
+        public const double DegreesPerRadian = 57.29577951308232D;
+        public const double RadiansPerDegree = 0.017453292519943295D;
+        public static double ToDegrees(double radians) { }
+        public static double ToRadians(double degrees) { }
+    }
+    public static class Decibels
+    {
+        public static double DbmToWatts(double dbm) { }
+        public static double FromAmplitudeRatio(double ratio) { }
+        public static double FromPowerRatio(double ratio) { }
+        public static double ToAmplitudeRatio(double db) { }
+        public static double ToPowerRatio(double db) { }
+        public static double WattsToDbm(double watts) { }
+    }
     [System.Serializable]
     public readonly struct Dimension : System.IEquatable<AI.Units.Dimension>
     {
@@ -2218,6 +2271,7 @@ namespace AI.Units
         public static AI.Units.Quantity VacuumPermittivity { get; }
         public static class Values
         {
+            public const double AtomicMassConstant = 1.66053906892E-27D;
             public const double AvogadroConstant = 6.02214076E+23D;
             public const double BoltzmannConstant = 1.380649E-23D;
             public const double ElementaryCharge = 1.602176634E-19D;

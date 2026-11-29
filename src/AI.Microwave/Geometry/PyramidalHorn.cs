@@ -1,4 +1,5 @@
 ﻿using AI.Microwave.Models;
+using AI.Units;
 
 namespace AI.Microwave.Geometry;
 
@@ -93,8 +94,8 @@ public sealed class PyramidalHorn
         double riseH = (ApertureWidthM - a) / 2.0;
         SlantEPlaneM = Math.Sqrt(AxialLengthM * AxialLengthM + riseE * riseE);
         SlantHPlaneM = Math.Sqrt(AxialLengthM * AxialLengthM + riseH * riseH);
-        FlareAngleEDeg = Math.Atan2(riseE, AxialLengthM) * 180.0 / Math.PI;
-        FlareAngleHDeg = Math.Atan2(riseH, AxialLengthM) * 180.0 / Math.PI;
+        FlareAngleEDeg = Math.Atan2(riseE, AxialLengthM) * Angles.DegreesPerRadian;
+        FlareAngleHDeg = Math.Atan2(riseH, AxialLengthM) * Angles.DegreesPerRadian;
 
         PhaseErrorE = PhaseError(AxialLengthM, ApertureHeightM, b, lambdaM);
         PhaseErrorH = PhaseError(AxialLengthM, ApertureWidthM, a, lambdaM);
@@ -145,7 +146,7 @@ public sealed class PyramidalHorn
             ? Math.Sqrt(onAxisSquared) * (aperture - throat) / aperture
             : 0.0;
         double minimal = (aperture - throat)
-                       / (2.0 * Math.Tan(MaxFlareHalfAngleDeg * Math.PI / 180.0));
+                       / (2.0 * Math.Tan(MaxFlareHalfAngleDeg * Angles.RadiansPerDegree));
         return Math.Max(optimal, minimal);
     }
 

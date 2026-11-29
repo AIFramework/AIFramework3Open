@@ -161,7 +161,7 @@ public static class PowderAnalysis
     {
         double sine = wavelength / (2 * spacing);
 
-        return sine is > 1 or <= 0 ? double.NaN : 2 * Math.Asin(sine) * 180 / Math.PI;
+        return sine is > 1 or <= 0 ? double.NaN : 2 * Math.Asin(sine) * Angles.DegreesPerRadian;
     }
 
     /// <summary>
@@ -231,7 +231,10 @@ public static class PowderAnalysis
             UnitCell cell = RefineCubicEdge(angles, assignment, wavelength, edge);
             IndexingResult candidate = Describe(angles, spacings, assignment, cell, centering, wavelength);
 
-            if (best == null || candidate.MaxDeviation < best.MaxDeviation)
+            // Равные отклонения (точные линии индицируются и ячейкой a, и ячейкой a·√k) решаются в пользу
+            // меньшей ячейки: перебор идёт от меньшей суммы индексов, и следующая принимается, только если
+            // она лучше заметно, а не на единицу младшего разряда
+            if (best == null || candidate.MaxDeviation < best.MaxDeviation - 1e-9)
                 best = candidate;
         }
 
@@ -321,7 +324,7 @@ public static class PowderAnalysis
             return double.PositiveInfinity;
 
         double theta = twoTheta * Math.PI / 360;
-        double beta = physical * Math.PI / 180;
+        double beta = physical * Angles.RadiansPerDegree;
 
         return shapeFactor * wavelength / (beta * Math.Cos(theta));
     }
@@ -384,7 +387,7 @@ public static class PowderAnalysis
         for (int i = 0; i < x.Length; i++)
         {
             double theta = twoThetaValues[i] * Math.PI / 360;
-            double beta = PhysicalWidth(fullWidths[i], instrumentalWidth) * Math.PI / 180;
+            double beta = PhysicalWidth(fullWidths[i], instrumentalWidth) * Angles.RadiansPerDegree;
 
             // beta·cos(theta) = K·lambda/D + 4·eps·sin(theta)
             x[i] = 4 * Math.Sin(theta);

@@ -4,6 +4,7 @@ using System.Reflection;
 using AI.Charts.Data;
 using AI.DataStructs.Algebraic;
 using SkiaSharp;
+using AI.Units;
 
 namespace AI.Charts.JS;
 
@@ -67,7 +68,7 @@ public static class PlotlyChartRenderer
                 case "polar":
                     var thetaDeg = new double[s.X.Length];
                     for (int i = 0; i < s.X.Length; i++)
-                        thetaDeg[i] = s.X[i] * 180.0 / Math.PI;
+                        thetaDeg[i] = s.X[i] * Angles.DegreesPerRadian;
                     pb.AddPolarLine(thetaDeg, s.Y, s.Name, hex, Math.Max(1, s.Width));
                     break;
                 case "pie":

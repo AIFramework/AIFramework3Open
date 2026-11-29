@@ -205,9 +205,8 @@ public static class BinaryLogit
         var errors = new double[k];
         for (int j = 0; j < k; j++) errors[j] = Math.Sqrt(covariance[j, j]);
 
-        double nullLogLikelihood = share is > 0 and < 1
-            ? n * ((share * Math.Log(share)) + ((1 - share) * Math.Log(1 - share)))
-            : 0;
+        // Модель с одной константой: логарифм правдоподобия −n·H(доля), H — энтропия канона
+        double nullLogLikelihood = -n * Statistic.Entropy([share, 1 - share]);
 
         return new LogitFit
         {
@@ -227,7 +226,7 @@ public static class BinaryLogit
     }
 
     /// <summary>Логистическая функция 1/(1 + e⁻ˣ) без переполнения.</summary>
-    public static double Logistic(double x) => x >= 0 ? 1 / (1 + Math.Exp(-x)) : Math.Exp(x) / (1 + Math.Exp(x));
+    public static double Logistic(double x) => StatUtils.Logistic(x);
 
     // ln σ(x) = −ln(1 + e⁻ˣ), устойчиво на хвостах
     private static double LogLogistic(double x) => x >= 0 ? -Math.Log(1 + Math.Exp(-x)) : x - Math.Log(1 + Math.Exp(x));

@@ -24,9 +24,9 @@ public sealed record ProspectTheoryParameters(
 
     internal void Validate()
     {
-        Numerics.RequirePositive(GainCurvature, nameof(GainCurvature));
-        Numerics.RequirePositive(LossCurvature, nameof(LossCurvature));
-        Numerics.RequirePositive(LossAversion, nameof(LossAversion));
+        Require.Positive(GainCurvature, nameof(GainCurvature));
+        Require.Positive(LossCurvature, nameof(LossCurvature));
+        Require.Positive(LossAversion, nameof(LossAversion));
 
         // При γ < 0,28 функция взвешивания Тверски — Канемана перестаёт быть монотонной
         if (!(GainWeighting >= 0.28 && GainWeighting <= 2) || !(LossWeighting >= 0.28 && LossWeighting <= 2))
@@ -65,7 +65,7 @@ public static class ProspectTheory
     {
         ArgumentNullException.ThrowIfNull(parameters);
         parameters.Validate();
-        Numerics.RequireFinite(outcome, nameof(outcome));
+        Require.Finite(outcome, nameof(outcome));
 
         return outcome >= 0
             ? Math.Pow(outcome, parameters.GainCurvature)
@@ -77,8 +77,8 @@ public static class ProspectTheory
     /// <param name="curvature">Параметр γ</param>
     public static double Weight(double probability, double curvature)
     {
-        Numerics.RequireProbability(probability, nameof(probability));
-        Numerics.RequirePositive(curvature, nameof(curvature));
+        Require.Probability(probability, nameof(probability));
+        Require.Positive(curvature, nameof(curvature));
 
         if (probability == 0 || probability == 1)
             return probability;
@@ -148,8 +148,8 @@ public static class ProspectTheory
 
         foreach (Outcome outcome in prospect)
         {
-            Numerics.RequireFinite(outcome.Value, nameof(prospect));
-            Numerics.RequireProbability(outcome.Probability, nameof(prospect));
+            Require.Finite(outcome.Value, nameof(prospect));
+            Require.Probability(outcome.Probability, nameof(prospect));
 
             byValue[outcome.Value] = byValue.GetValueOrDefault(outcome.Value) + outcome.Probability;
         }

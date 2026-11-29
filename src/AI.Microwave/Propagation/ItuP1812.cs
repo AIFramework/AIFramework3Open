@@ -1,4 +1,5 @@
 using AI.Insights;
+using AI.Units;
 
 namespace AI.Microwave.Propagation;
 
@@ -116,8 +117,8 @@ public static class ItuP1812
     /// <param name="resolutionM">Сторона области, для которой делается прогноз, м</param>
     public static double LocationVariabilityDb(double frequencyHz, double resolutionM = 100)
     {
-        Guard.RequirePositive(frequencyHz, nameof(frequencyHz));
-        Guard.RequirePositive(resolutionM, nameof(resolutionM));
+        Require.Positive(frequencyHz, nameof(frequencyHz));
+        Require.Positive(resolutionM, nameof(resolutionM));
 
         return (0.52 + (0.024 * frequencyHz / 1e9)) * Math.Pow(resolutionM, 0.28);
     }
@@ -131,7 +132,7 @@ public static class ItuP1812
     {
         double height = (txHeightAmslM - rxHeightAmslM) / 1000;
 
-        return 92.4 + (20 * Math.Log10(frequencyHz / 1e9)) + (10 * Math.Log10((distanceKm * distanceKm) + (height * height)));
+        return 92.4 + (Decibels.FromAmplitudeRatio(frequencyHz / 1e9)) + (Decibels.FromPowerRatio((distanceKm * distanceKm) + (height * height)));
     }
 
     /// <summary>Потери Буллингтона, раздел 4.3.1, дБ</summary>
@@ -292,7 +293,7 @@ public static class ItuP1812
         double? effectiveRadiusKm = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        Guard.RequirePositive(frequencyHz, nameof(frequencyHz));
+        Require.Positive(frequencyHz, nameof(frequencyHz));
 
         int n = profile.Count;
         var d = new double[n];
@@ -384,17 +385,17 @@ public static class ItuP1812
             double x = 21.88 * beta * Math.Pow(f / (adft * adft), 1.0 / 3) * d;
             double yScale = 0.9575 * beta * Math.Pow(f * f / adft, 1.0 / 3);
             double distanceTerm = x >= 1.6
-                ? 11 + (10 * Math.Log10(x)) - (17.6 * x)
-                : (-20 * Math.Log10(x)) - (5.6488 * Math.Pow(x, 1.425));
+                ? 11 + (Decibels.FromPowerRatio(x)) - (17.6 * x)
+                : (-Decibels.FromAmplitudeRatio(x)) - (5.6488 * Math.Pow(x, 1.425));
 
             double HeightGain(double height)
             {
                 double b = beta * yScale * height;
                 double gain = b > 2
                     ? (17.6 * Math.Sqrt(b - 1.1)) - (5 * Math.Log10(b - 1.1)) - 8
-                    : 20 * Math.Log10(b + (0.1 * b * b * b));
+                    : Decibels.FromAmplitudeRatio(b + (0.1 * b * b * b));
 
-                return Math.Max(gain, 2 + (20 * Math.Log10(k)));
+                return Math.Max(gain, 2 + (Decibels.FromAmplitudeRatio(k)));
             }
 
             return -distanceTerm - HeightGain(hte) - HeightGain(hre);

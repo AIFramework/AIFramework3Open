@@ -35,6 +35,14 @@ public static class CircularStatistics
     public static double DifferenceDegrees(double from, double to) => Difference(from, to, 360.0);
 
     /// <summary>
+    /// Угол, приведённый к (−180; 180] — поворот от нуля. Единственное правило для азимутов, долгот и часовых
+    /// углов: прежде в AI.Earth, AI.Microwave и AI.Charts было 12 копий с разными границами
+    /// (<c>Wrap180(180)</c> = −180, <c>Normalize(−1e-20)</c> = 360).
+    /// </summary>
+    /// <param name="angle">Угол, градусы</param>
+    public static double WrapDegrees180(double angle) => Difference(0, angle, 360.0);
+
+    /// <summary>
     /// Среднее направление — направление суммы единичных векторов, радианы на [0; 2π).
     /// При средней длине результирующего вектора около нуля направление не определено
     /// </summary>

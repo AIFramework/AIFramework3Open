@@ -5,6 +5,7 @@ using AI.ML.NeuralNetworks.V2.Nn;
 using AI.ML.NeuralNetworks.V2.Optim;
 using AI.Script.Runtime;
 using AI.Script.Semantics;
+using AI.Statistics;
 
 // Тензор здесь — тензор нейросетевой библиотеки: одноимённый тип из AI.DataStructs к сети
 // отношения не имеет, и молчаливое разрешение неоднозначности компилятором было бы хуже,
@@ -209,21 +210,11 @@ public sealed class NeuralNetwork
         {
             // Мягкий максимум считается здесь, а не слоем сети: выход обучается логитами,
             // и добавление слоя после обучения изменило бы саму модель.
-            double max = double.NegativeInfinity;
+            var logits = new double[_classes];
+            for (int c = 0; c < _classes; c++) logits[c] = output.GetFloat(i, c);
 
-            for (int c = 0; c < _classes; c++) max = Math.Max(max, output.GetFloat(i, c));
-
-            double sum = 0;
-
-            for (int c = 0; c < _classes; c++)
-            {
-                double value = Math.Exp(output.GetFloat(i, c) - max);
-
-                result[i, c] = value;
-                sum += value;
-            }
-
-            for (int c = 0; c < _classes; c++) result[i, c] /= sum;
+            StatUtils.Softmax(logits, logits);
+            for (int c = 0; c < _classes; c++) result[i, c] = logits[c];
         }
 
         return result;

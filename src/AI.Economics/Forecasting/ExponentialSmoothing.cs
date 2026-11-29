@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Economics.Forecasting;
 
@@ -228,13 +229,13 @@ public sealed class ExponentialSmoothing
     private static (double Alpha, double Beta, double Gamma, double Phi) Decode(
         double[] u, bool withTrend, SeasonalityType seasonality, bool damped)
     {
-        double Sigmoid(double x) => 0.02 + (0.96 / (1 + Math.Exp(-x)));
+        double Sigmoid(double x) => 0.02 + (0.96 * StatUtils.Logistic(x));
 
         int index = 0;
         double alpha = Sigmoid(u[index++]);
         double beta = withTrend ? Sigmoid(u[index++]) * alpha : 0;
         double gamma = seasonality != SeasonalityType.None ? Sigmoid(u[index++]) * (1 - alpha) : 0;
-        double phi = damped && withTrend ? 0.8 + (0.19 / (1 + Math.Exp(-u[index]))) : 1.0;
+        double phi = damped && withTrend ? 0.8 + (0.19 * StatUtils.Logistic(u[index])) : 1.0;
 
         return (alpha, beta, gamma, phi);
     }

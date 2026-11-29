@@ -42,10 +42,10 @@ public static class TwoRayGround
         RadioMaterial ground, Polarization polarization = Polarization.Vertical)
     {
         ArgumentNullException.ThrowIfNull(ground);
-        Wave.RequirePositive(distanceM, nameof(distanceM));
-        Wave.RequirePositive(txHeightM, nameof(txHeightM));
-        Wave.RequirePositive(rxHeightM, nameof(rxHeightM));
-        Wave.RequirePositive(frequencyHz, nameof(frequencyHz));
+        Require.Positive(distanceM, nameof(distanceM));
+        Require.Positive(txHeightM, nameof(txHeightM));
+        Require.Positive(rxHeightM, nameof(rxHeightM));
+        Require.Positive(frequencyHz, nameof(frequencyHz));
 
         double wavelength = PhysicalConstants.Values.SpeedOfLight / frequencyHz;
         double direct = Math.Sqrt((distanceM * distanceM) + ((txHeightM - rxHeightM) * (txHeightM - rxHeightM)));
@@ -54,8 +54,8 @@ public static class TwoRayGround
 
         ReflectionCoefficients coefficients = FresnelReflection.Coefficients(ground, frequencyHz, grazing);
         Complex gamma = polarization == Polarization.Horizontal ? coefficients.Perpendicular : coefficients.Parallel;
-        double slope = Math.Atan((txHeightM - rxHeightM) / distanceM) * 180 / Math.PI;
-        double grazingDeg = grazing * 180 / Math.PI;
+        double slope = Math.Atan((txHeightM - rxHeightM) / distanceM) * Angles.DegreesPerRadian;
+        double grazingDeg = grazing * Angles.DegreesPerRadian;
 
         var lineOfSight = new PropagationPath(direct / PhysicalConstants.Values.SpeedOfLight, Wave.FreeSpaceGain(direct, wavelength), 0, PathKind.LineOfSight)
         {
@@ -97,7 +97,7 @@ public static class TwoRayGround
     /// <param name="frequencyHz">Частота, Гц</param>
     public static double BreakpointDistanceM(double txHeightM, double rxHeightM, double frequencyHz)
     {
-        Wave.RequirePositive(frequencyHz, nameof(frequencyHz));
+        Require.Positive(frequencyHz, nameof(frequencyHz));
 
         return 4 * txHeightM * rxHeightM * frequencyHz / PhysicalConstants.Values.SpeedOfLight;
     }
@@ -110,10 +110,10 @@ public static class TwoRayGround
     /// <param name="rxHeightM">Высота приёмника, м</param>
     public static double PlaneEarthLossDb(double distanceM, double txHeightM, double rxHeightM)
     {
-        Wave.RequirePositive(distanceM, nameof(distanceM));
-        Wave.RequirePositive(txHeightM, nameof(txHeightM));
-        Wave.RequirePositive(rxHeightM, nameof(rxHeightM));
+        Require.Positive(distanceM, nameof(distanceM));
+        Require.Positive(txHeightM, nameof(txHeightM));
+        Require.Positive(rxHeightM, nameof(rxHeightM));
 
-        return (40 * Math.Log10(distanceM)) - (20 * Math.Log10(txHeightM * rxHeightM));
+        return (40 * Math.Log10(distanceM)) - (Decibels.FromAmplitudeRatio(txHeightM * rxHeightM));
     }
 }

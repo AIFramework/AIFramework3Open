@@ -1,4 +1,5 @@
 ﻿using AI.Microwave.Physics;
+using AI.Units;
 
 namespace AI.Microwave.Models;
 
@@ -115,7 +116,7 @@ public class AntennaParameters
             issues.Add("Требуемая ширина луча должна быть положительной.");
         if (RequiredSidelobeLevelDb >= 0)
             issues.Add("Требование по УБЛ задаётся отрицательным числом дБ.");
-        if (Environment.Temperature <= -273.15)
+        if (Environment.Temperature <= -PhysicalConstants.Values.Icepoint)
             issues.Add("Температура ниже абсолютного нуля.");
 
         if (FrequencyMHz <= 0) return issues;

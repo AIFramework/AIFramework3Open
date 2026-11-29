@@ -138,7 +138,7 @@ public static class ThetaMethod
         double[] result = NelderMead.Minimize(
             u =>
             {
-                double alpha = 0.02 + (0.96 / (1 + Math.Exp(-u[0])));
+                double alpha = 0.02 + (0.96 * StatUtils.Logistic(u[0]));
                 (double[] fitted, _) = SimpleSmoothing(y, alpha);
 
                 double sum = 0;
@@ -151,7 +151,7 @@ public static class ThetaMethod
             },
             [0.0], 0.5, 500);
 
-        return 0.02 + (0.96 / (1 + Math.Exp(-result[0])));
+        return 0.02 + (0.96 * StatUtils.Logistic(result[0]));
     }
 
     private static (double[] Fitted, double Level) SimpleSmoothing(double[] y, double alpha)

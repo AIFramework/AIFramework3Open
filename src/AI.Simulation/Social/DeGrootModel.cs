@@ -283,11 +283,5 @@ public sealed class DeGrootModel
         return moduli[1];
     }
 
-    private static int Gcd(int a, int b)
-    {
-        while (b != 0)
-            (a, b) = (b, a % b);
-
-        return a;
-    }
+    private static int Gcd(int a, int b) => IntegerMath.Gcd(a, b);
 }

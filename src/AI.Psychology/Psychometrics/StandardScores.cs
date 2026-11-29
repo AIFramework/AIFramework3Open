@@ -27,9 +27,9 @@ public static class StandardScores
     /// <param name="standardDeviation">СКО выборки норм</param>
     public static double ZScore(double raw, double mean, double standardDeviation)
     {
-        Numerics.RequireFinite(raw, nameof(raw));
-        Numerics.RequireFinite(mean, nameof(mean));
-        Numerics.RequirePositive(standardDeviation, nameof(standardDeviation));
+        Require.Finite(raw, nameof(raw));
+        Require.Finite(mean, nameof(mean));
+        Require.Positive(standardDeviation, nameof(standardDeviation));
 
         return (raw - mean) / standardDeviation;
     }
@@ -46,7 +46,7 @@ public static class StandardScores
     /// <param name="z">z-оценка</param>
     public static int Stanine(double z)
     {
-        Numerics.RequireFinite(z, nameof(z));
+        Require.Finite(z, nameof(z));
 
         return Math.Clamp((int)Math.Floor((2 * z) + 0.5) + 5, 1, 9);
     }
@@ -55,7 +55,7 @@ public static class StandardScores
     /// <param name="z">z-оценка</param>
     public static int Sten(double z)
     {
-        Numerics.RequireFinite(z, nameof(z));
+        Require.Finite(z, nameof(z));
 
         return Math.Clamp((int)Math.Floor(2 * z) + 6, 1, 10);
     }

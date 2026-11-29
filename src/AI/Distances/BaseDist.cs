@@ -225,16 +225,35 @@ public static class BaseDist
     #region Схожесть на множествах
 
     /// <summary>
-    /// Коэфициент Жаккара
+    /// Коэфициент Жаккара |A ∩ B| / |A ∪ B|; два пустых множества — 0
     /// </summary>
     /// <typeparam name="T">Тип данных множества</typeparam>
     /// <param name="set1">Множество 1</param>
     /// <param name="set2">Множество 2</param>
-    public static double JaccardCoef<T>(HashSet<T> set1, HashSet<T> set2)
+    public static double JaccardCoef<T>(HashSet<T> set1, HashSet<T> set2) => JaccardCoef<T>((IReadOnlySet<T>)set1, set2);
+
+    /// <summary>
+    /// Коэфициент Жаккара |A ∩ B| / |A ∪ B| — единственная реализация фреймворка.
+    /// </summary>
+    /// <typeparam name="T">Тип данных множества</typeparam>
+    /// <param name="set1">Множество 1</param>
+    /// <param name="set2">Множество 2</param>
+    /// <param name="bothEmpty">
+    /// Значение для двух пустых множеств: по умолчанию 0 (общих элементов нет; так считают MinHash и sklearn
+    /// <c>jaccard_score(zero_division=0)</c>). Экологическое соглашение «два пустых сообщества тождественны» — 1.
+    /// Прежде три копии давали NaN, 0 и 1.
+    /// </param>
+    public static double JaccardCoef<T>(IReadOnlySet<T> set1, IReadOnlySet<T> set2, double bothEmpty = 0)
     {
-        double numerator = set1.Intersect(set2).Count();
-        double denumerator = set1.Union(set2).Count();
-        return numerator / denumerator;
+        ArgumentNullException.ThrowIfNull(set1);
+        ArgumentNullException.ThrowIfNull(set2);
+
+        int common = 0;
+        foreach (T item in set1)
+            if (set2.Contains(item)) common++;
+
+        int union = set1.Count + set2.Count - common;
+        return union == 0 ? bothEmpty : (double)common / union;
     }
     /// <summary>
     /// Коэфициент Жаккара с нормировкой на минимальное множество

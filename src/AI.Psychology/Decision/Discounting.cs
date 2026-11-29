@@ -91,7 +91,7 @@ public static class Discounting
             throw new ArgumentException("Отсрочек и точек безразличия должно быть поровну, хотя бы по одной");
 
         double longest = delays.Max();
-        Numerics.RequirePositive(longest, nameof(delays));
+        Require.Positive(longest, nameof(delays));
 
         double area = 0, previousDelay = 0, previousValue = 1;
 
@@ -112,7 +112,7 @@ public static class Discounting
 
     private static void Validate(double amount, double delay, double rate)
     {
-        Numerics.RequireFinite(amount, nameof(amount));
+        Require.Finite(amount, nameof(amount));
 
         if (!(delay >= 0) || double.IsInfinity(delay))
             throw new ArgumentOutOfRangeException(nameof(delay), "Отсрочка — конечное неотрицательное число");

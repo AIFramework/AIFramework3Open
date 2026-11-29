@@ -55,7 +55,7 @@ public sealed class RadioMaterial
     /// <param name="conductivitySiemensPerMetre">Проводимость σ, См/м</param>
     public static RadioMaterial FromConstants(string name, double relativePermittivity, double conductivitySiemensPerMetre)
     {
-        Wave.RequirePositive(relativePermittivity, nameof(relativePermittivity));
+        Require.Positive(relativePermittivity, nameof(relativePermittivity));
 
         if (!(conductivitySiemensPerMetre >= 0) || double.IsInfinity(conductivitySiemensPerMetre))
             throw new ArgumentOutOfRangeException(nameof(conductivitySiemensPerMetre), "Проводимость — конечное неотрицательное число");
@@ -73,7 +73,7 @@ public sealed class RadioMaterial
     /// <param name="maxFrequencyGHz">Верхняя граница диапазона, ГГц</param>
     public static RadioMaterial FromItuModel(string name, double a, double b, double c, double d, double minFrequencyGHz, double maxFrequencyGHz)
     {
-        Wave.RequirePositive(a, nameof(a));
+        Require.Positive(a, nameof(a));
 
         if (!(c >= 0) || !(minFrequencyGHz > 0) || !(maxFrequencyGHz > minFrequencyGHz))
             throw new ArgumentException("Проводимость неотрицательна, диапазон частот непуст");
@@ -149,7 +149,7 @@ public sealed class RadioMaterial
 
     private double Check(double frequencyHz)
     {
-        Wave.RequirePositive(frequencyHz, nameof(frequencyHz));
+        Require.Positive(frequencyHz, nameof(frequencyHz));
 
         return frequencyHz >= MinFrequencyHz * (1 - 1e-12) && frequencyHz <= MaxFrequencyHz * (1 + 1e-12)
             ? frequencyHz

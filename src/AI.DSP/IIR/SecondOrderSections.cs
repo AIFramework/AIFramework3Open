@@ -5,6 +5,7 @@ using System.Numerics;
 using AI.DataStructs.Algebraic;
 using AI.DataStructs.WithComplexElements;
 using AI.DSP.Multirate;
+using AI.Units;
 using Vector = AI.DataStructs.Algebraic.Vector;
 
 namespace AI.DSP.IIR;
@@ -155,7 +156,7 @@ public sealed class SecondOrderSections
 
     /// <summary>АЧХ в дБ: 20 lg |H|.</summary>
     public Vector MagnitudeDb(Vector frequencies, double sampleRate)
-        => new(frequencies.Select(f => 20 * Math.Log10(Response(f, sampleRate).Magnitude)));
+        => new(frequencies.Select(f => Decibels.FromAmplitudeRatio(Response(f, sampleRate).Magnitude)));
 
     /// <summary>ФЧХ, рад, с устранёнными скачками на 2π.</summary>
     public Vector Phase(Vector frequencies, double sampleRate)
@@ -243,8 +244,8 @@ public sealed class SecondOrderSections
         double peak = Grid([(0, nyq)], gridPoints * 4).Max(f => Response(f, fs).Magnitude);
         double passMin = pass.SelectMany(b => Grid([b], gridPoints)).Min(f => Response(f, fs).Magnitude);
         double stopMax = stop.SelectMany(b => Grid([b], gridPoints)).Max(f => Response(f, fs).Magnitude);
-        double ripple = 20 * Math.Log10(peak / passMin);
-        double attenuation = -20 * Math.Log10(stopMax / peak);
+        double ripple = Decibels.FromAmplitudeRatio(peak / passMin);
+        double attenuation = -Decibels.FromAmplitudeRatio(stopMax / peak);
         return new IirSpecificationReport(ripple, attenuation, ripple <= specification.PassbandRippleDb * (1 + 1e-6) + 1e-9,
             attenuation >= specification.StopbandAttenuationDb * (1 - 1e-6));
     }

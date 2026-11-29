@@ -1,3 +1,5 @@
+using AI.Units;
+
 namespace AI.Microwave.Coverage;
 
 /// <summary>
@@ -33,5 +35,5 @@ public sealed record ThroughputMapping(double Attenuation, double MinimumSinrDb,
     /// <summary>Спектральная эффективность, бит/с/Гц</summary>
     /// <param name="sinrDb">SINR, дБ</param>
     public double SpectralEfficiency(double sinrDb)
-        => sinrDb < MinimumSinrDb ? 0 : Math.Min(Attenuation * Math.Log2(1 + Math.Pow(10, sinrDb / 10)), MaximumEfficiency);
+        => sinrDb < MinimumSinrDb ? 0 : Math.Min(Attenuation * Math.Log2(1 + Decibels.ToPowerRatio(sinrDb)), MaximumEfficiency);
 }

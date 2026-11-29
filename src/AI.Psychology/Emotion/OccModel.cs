@@ -199,7 +199,7 @@ public static class OccModel
         RequireSigned(appraisal.Desirability, nameof(Appraisal.Desirability));
         RequireSigned(appraisal.LikingOfOther, nameof(Appraisal.LikingOfOther));
         RequireSigned(appraisal.Praiseworthiness, nameof(Appraisal.Praiseworthiness));
-        Internal.Numerics.RequireProbability(appraisal.Likelihood, nameof(Appraisal.Likelihood));
+        AI.Require.Probability(appraisal.Likelihood, nameof(Appraisal.Likelihood));
 
         if (appraisal.DesirabilityForOther is { } forOther)
             RequireSigned(forOther, nameof(Appraisal.DesirabilityForOther));

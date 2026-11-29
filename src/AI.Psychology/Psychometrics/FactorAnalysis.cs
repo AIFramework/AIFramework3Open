@@ -163,7 +163,7 @@ public static class FactorAnalysis
 
             for (int i = 0; i < n; i++)
             {
-                Numerics.RequireFinite(data[i, j], nameof(data));
+                Require.Finite(data[i, j], nameof(data));
                 columns[j][i] = data[i, j];
             }
 

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
+using AI.Units;
 using Vector = AI.DataStructs.Algebraic.Vector;
 
 namespace AI.DataStructs.WithComplexElements;
@@ -267,7 +268,7 @@ public partial class ComplexVector
     public static ComplexVector ComplexVectorPhaseDegMagnDb(Vector magnDb, Vector phaseDeg, DbType dbType = DbType.Energy)
     {
         Vector phaseRad = FunctionsForEachElements.GradToRad(phaseDeg);
-        Vector magn = (dbType == DbType.Energy) ? magnDb.Transform(x => Math.Pow(10, x / 10.0)) : magnDb.Transform(x => Math.Pow(10, x / 20.0));
+        Vector magn = (dbType == DbType.Energy) ? magnDb.Transform(x => Decibels.ToPowerRatio(x)) : magnDb.Transform(x => Decibels.ToAmplitudeRatio(x));
         return ComplexVectorPhaseMagn(magn, phaseRad);
     }
 

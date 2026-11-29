@@ -65,7 +65,7 @@ public static class MicrowavePhysics
     public static double ReturnLossDb(double vswr)
     {
         double gamma = ReflectionCoefficient(vswr);
-        return gamma <= 1e-10 ? -200.0 : 20.0 * Math.Log10(gamma);
+        return gamma <= 1e-10 ? -200.0 : Decibels.FromAmplitudeRatio(gamma);
     }
 
     /// <summary>Доля мощности, прошедшая через рассогласованный стык: 1 - |G|^2.</summary>
@@ -81,10 +81,12 @@ public static class MicrowavePhysics
         => Math.Sqrt(2.0 * powerDensityWPerM2 * impedanceOhm);
 
     /// <summary>Перевод разов в децибелы по мощности.</summary>
-    public static double ToDb(double ratio) => 10.0 * Math.Log10(ratio);
+    [Obsolete("Используйте AI.Units.Decibels.FromPowerRatio: одна запись 10·lg во фреймворке.")]
+    public static double ToDb(double ratio) => Decibels.FromPowerRatio(ratio);
 
     /// <summary>Перевод децибел в разы по мощности.</summary>
-    public static double FromDb(double db) => Math.Pow(10.0, db / 10.0);
+    [Obsolete("Используйте AI.Units.Decibels.ToPowerRatio: одна запись 10^(дБ/10) во фреймворке.")]
+    public static double FromDb(double db) => Decibels.ToPowerRatio(db);
 
     /// <summary>Усиление апертурной антенны: G = 4 pi A eta / lambda^2.</summary>
     public static double ApertureGain(double physicalAreaM2, double efficiency, double lambdaM)

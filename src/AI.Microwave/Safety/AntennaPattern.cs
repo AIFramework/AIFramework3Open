@@ -1,4 +1,7 @@
-﻿namespace AI.Microwave.Safety;
+﻿using AI.Units;
+using AI.Statistics;
+
+namespace AI.Microwave.Safety;
 
 /// <summary>
 /// Диаграмма направленности в виде ослабления относительно максимума.
@@ -15,22 +18,13 @@ public abstract class AntennaPattern
 
     /// <summary>Относительное усиление по мощности, разы (1 в максимуме).</summary>
     public double RelativeGain(double azimuthDeg, double elevationDeg)
-        => Math.Pow(10.0, -AttenuationDb(azimuthDeg, elevationDeg) / 10.0);
+        => Decibels.ToPowerRatio(-AttenuationDb(azimuthDeg, elevationDeg));
 
-    /// <summary>Приводит угол к диапазону -180...180 град.</summary>
-    protected static double Wrap180(double angleDeg)
-    {
-        double a = (angleDeg + 180.0) % 360.0;
-        if (a < 0) a += 360.0;
-        return a - 180.0;
-    }
+    /// <summary>Приводит угол к (−180; 180] град. — канон <see cref="CircularStatistics.WrapDegrees180"/>.</summary>
+    protected static double Wrap180(double angleDeg) => CircularStatistics.WrapDegrees180(angleDeg);
 
-    /// <summary>Приводит угол к диапазону 0...360 град.</summary>
-    protected static double Wrap360(double angleDeg)
-    {
-        double a = angleDeg % 360.0;
-        return a < 0 ? a + 360.0 : a;
-    }
+    /// <summary>Приводит угол к [0; 360) град. — канон <see cref="CircularStatistics.WrapDegrees"/>.</summary>
+    protected static double Wrap360(double angleDeg) => CircularStatistics.WrapDegrees(angleDeg);
 }
 
 /// <summary>Изотропный излучатель: одинаково во все стороны.</summary>
@@ -221,8 +215,8 @@ public sealed class TabulatedPattern : AntennaPattern
                 if (a > deg) { upper = a; break; }
             }
 
-            double span = ((upper - lower) % 360 + 360) % 360;
-            double offset = ((deg - lower) % 360 + 360) % 360;
+            double span = CircularStatistics.WrapDegrees(upper - lower);
+            double offset = CircularStatistics.WrapDegrees(deg - lower);
             double t = span > 0 ? offset / span : 0.0;
             target[deg] = known[lower] + t * (known[upper] - known[lower]);
         }

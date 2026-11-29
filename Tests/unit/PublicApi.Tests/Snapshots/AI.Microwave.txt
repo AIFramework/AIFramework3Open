@@ -482,6 +482,7 @@ namespace AI.Microwave.Physics
         public const double VacuumPermeability = 1.25663706127E-06D;
         public static double ApertureGain(double physicalAreaM2, double efficiency, double lambdaM) { }
         public static double FarFieldDistance(double maxApertureM, double lambdaM) { }
+        [System.Obsolete("Используйте AI.Units.Decibels.ToPowerRatio: одна запись 10^(дБ/10) во фреймворке.")]
         public static double FromDb(double db) { }
         public static double MetalAbsorptance(double frequencyHz, double conductivity) { }
         public static double MismatchEfficiency(double vswr) { }
@@ -491,6 +492,7 @@ namespace AI.Microwave.Physics
         public static double RuzeEfficiency(double rmsSurfaceErrorM, double lambdaM) { }
         public static double SkinDepth(double frequencyHz, double conductivity) { }
         public static double SurfaceResistance(double frequencyHz, double conductivity) { }
+        [System.Obsolete("Используйте AI.Units.Decibels.FromPowerRatio: одна запись 10·lg во фреймворке.")]
         public static double ToDb(double ratio) { }
         public static double VswrFromReflection(double gamma) { }
         public static double Wavelength(double frequencyHz) { }

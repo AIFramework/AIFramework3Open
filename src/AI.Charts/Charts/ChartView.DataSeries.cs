@@ -8,6 +8,7 @@ using AI.Statistics;
 using SkiaSharp;
 using System;
 using System.Collections.Generic;
+using AI.Units;
 namespace AI.Charts;
 
 public sealed partial class ChartView
@@ -101,7 +102,7 @@ public sealed partial class ChartView
 
     public void AddRadialDegPlot(Vector x, Vector y, string name, SKColor color, int width = 2)
     {
-        AddRadialPlot(x / 180.0 * Math.PI, y, name, color, width);
+        AddRadialPlot(x * Angles.RadiansPerDegree, y, name, color, width);
     }
 
     public void RadPlotBlueDeg(Vector y, string name = "", int width = 1)

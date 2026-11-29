@@ -47,7 +47,7 @@ public class PharmacokineticCalculator
         double time = cmd.GetDoubleOrDefault(0, "time"); // часы
 
         // Константа элиминации: k = 0.693 / t_half
-        double k = 0.693 / t_half;
+        double k = Math.Log(2) / t_half;
         
         // Начальная концентрация: C0 = Dose / Vd
         double C0 = dose / Vd;
@@ -94,7 +94,7 @@ public class PharmacokineticCalculator
         double t_half = cmd.GetDouble("t_half"); // часы
         double time = cmd.GetDoubleOrDefault(0, "time"); // часы
 
-        double k = 0.693 / t_half;
+        double k = Math.Log(2) / t_half;
         double CL = k * Vd;
         
         // Стационарная концентрация: Css = R / CL
@@ -143,7 +143,7 @@ public class PharmacokineticCalculator
         double t_half = cmd.GetDouble("t_half"); // часы
         double time = cmd.GetDoubleOrDefault(0, "time"); // часы
 
-        double k = 0.693 / t_half; // константа элиминации
+        double k = Math.Log(2) / t_half; // константа элиминации
         
         // C(t) = (F·D·ka)/(Vd·(ka-k)) · (e^(-k·t) - e^(-ka·t))
         double factor = (F * dose * ka) / (Vd * (ka - k));
@@ -194,7 +194,7 @@ public class PharmacokineticCalculator
             if (cmd.Has("t_half"))
             {
                 double t_half = cmd.GetDouble("t_half");
-                double k = 0.693 / t_half;
+                double k = Math.Log(2) / t_half;
                 double CL = k * Vd;
                 
                 // Maintenance dose rate: R = Ctarget * CL / F
@@ -256,7 +256,7 @@ public class PharmacokineticCalculator
             // C2 = C1 * exp(-k*(t2-t1))
             // k = -ln(C2/C1) / (t2-t1)
             double k = -Math.Log(C2 / C1) / (t2 - t1);
-            double t_half = 0.693 / k;
+            double t_half = Math.Log(2) / k;
 
             var result = ChemResult.Ok($"Half-life = {t_half:F2} hours");
             result.Data["t_half"] = t_half;

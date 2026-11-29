@@ -424,14 +424,14 @@ public sealed class Tr38901Scenario : IPropagationModel
         double carrierFrequencyHz,
         double environmentHeightM = 1)
     {
-        Wave.RequirePositive(carrierFrequencyHz, nameof(carrierFrequencyHz));
+        Require.Positive(carrierFrequencyHz, nameof(carrierFrequencyHz));
 
         if (!(distance2DM >= 0) || double.IsInfinity(distance2DM))
             throw new ArgumentOutOfRangeException(nameof(distance2DM), distance2DM, "Расстояние должно быть конечным и неотрицательным");
 
         double heightDifference = baseStationHeightM - terminalHeightM;
         double d3 = Math.Sqrt((distance2DM * distance2DM) + (heightDifference * heightDifference));
-        Wave.RequirePositive(d3, nameof(distance2DM));
+        Require.Positive(d3, nameof(distance2DM));
 
         double fc = carrierFrequencyHz / 1e9;
         double lgD = Math.Log10(d3), lgF = Math.Log10(fc);
@@ -545,7 +545,7 @@ public sealed class Tr38901Scenario : IPropagationModel
                 return -Math.Pow(10, (-1.5 * Math.Log10(Math.Max(10, distance2DM))) + 3.3);
 
             case Tr38901Environment.RuralMacro:
-                return (Math.Atan((35 - 3.5) / distance2DM) - Math.Atan((35 - 1.5) / distance2DM)) * 180 / Math.PI;
+                return (Math.Atan((35 - 3.5) / distance2DM) - Math.Atan((35 - 1.5) / distance2DM)) * Angles.DegreesPerRadian;
 
             default:
                 return 0;

@@ -159,7 +159,7 @@ public static class PlateWithHole
             throw new ArgumentOutOfRangeException(nameof(radius), "Точка должна лежать вне отверстия: r ≥ a > 0");
 
         double q = a * a / (r * r);
-        double twice = 2 * angleDegrees * Math.PI / 180;
+        double twice = 2 * angleDegrees * Angles.RadiansPerDegree;
 
         double radial = (s / 2 * (1 - q)) + (s / 2 * (1 - (4 * q) + (3 * q * q)) * Math.Cos(twice));
         double hoop = (s / 2 * (1 + q)) - (s / 2 * (1 + (3 * q * q)) * Math.Cos(twice));

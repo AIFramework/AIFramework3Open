@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text;
+using AI.HighLevelFunctions;
 
 namespace AI.ClassicMath.MatrixUtils.FindFraction;
 
@@ -158,14 +159,5 @@ public static partial class NumberConverter
         return sb.ToString();
     }
 
-    private static int GCD(int a, int b)
-    {
-        while (b != 0)
-        {
-            int temp = b;
-            b = a % b;
-            a = temp;
-        }
-        return a;
-    }
+    private static int GCD(int a, int b) => IntegerMath.Gcd(a, b);
 }

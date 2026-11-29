@@ -5,6 +5,7 @@ using AI.DataStructs.Algebraic;
 using AI.Insights;
 using AI.Econometrics.Numerics;
 using AI.HighLevelFunctions;
+using AI.Statistics;
 
 namespace AI.Economics.Pricing;
 
@@ -297,24 +298,14 @@ public sealed class MultinomialLogit
     {
         int j = rows.Length;
         var utilities = new double[j];
-        double max = double.NegativeInfinity;
-
         for (int i = 0; i < j; i++)
         {
             double u = 0;
             for (int a = 0; a < beta.Length; a++) u += beta[a] * rows[i][a];
             utilities[i] = u;
-            if (u > max) max = u;
         }
 
-        double sum = 0;
-        for (int i = 0; i < j; i++)
-        {
-            utilities[i] = Math.Exp(utilities[i] - max);
-            sum += utilities[i];
-        }
-
-        for (int i = 0; i < j; i++) utilities[i] /= sum;
+        StatUtils.Softmax(utilities, utilities);
         return utilities;
     }
 

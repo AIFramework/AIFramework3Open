@@ -169,24 +169,16 @@ public static class ClassificationEM
             {
                 double bestScore = double.NegativeInfinity;
                 int bestK = 0;
-                // Для log-likelihood нужен log-sum-exp всех компонент
-                double maxScore = double.NegativeInfinity;
-
                 Span<double> scores = k <= 16 ? stackalloc double[k] : new double[k];
                 for (int c = 0; c < k; c++)
                 {
                     double s = logW[c] + logProb(components[c], i);
                     scores[c] = s;
                     if (s > bestScore) { bestScore = s; bestK = c; }
-                    if (s > maxScore) maxScore = s;
                 }
                 assignments[i] = bestK;
 
-                // log-sum-exp для likelihood
-                double sumExp = 0;
-                for (int c = 0; c < k; c++)
-                    sumExp += Math.Exp(scores[c] - maxScore);
-                return localLogL + maxScore + Math.Log(sumExp);
+                return localLogL + StatUtils.LogSumExp(scores);
             },
             localFinally: localLogL =>
             {
@@ -249,16 +241,10 @@ public static class ClassificationEM
             localInit: () => 0.0,
             body: (i, _, local) =>
             {
-                double max = double.NegativeInfinity;
                 Span<double> scores = k <= 16 ? stackalloc double[k] : new double[k];
                 for (int c = 0; c < k; c++)
-                {
                     scores[c] = logW[c] + logProb(components[c], i);
-                    if (scores[c] > max) max = scores[c];
-                }
-                double sumExp = 0;
-                for (int c = 0; c < k; c++) sumExp += Math.Exp(scores[c] - max);
-                return local + max + Math.Log(sumExp);
+                return local + StatUtils.LogSumExp(scores);
             },
             localFinally: local => { lock (gate) { totalLogL += local; } });
 

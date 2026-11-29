@@ -1,4 +1,6 @@
-﻿namespace AI.Microwave.Physics;
+﻿using AI.Units;
+
+namespace AI.Microwave.Physics;
 
 /// <summary>
 /// Апертура, облучаемая из фокуса (зеркало или линза): связь спадания поля
@@ -79,8 +81,8 @@ public static class ApertureIllumination
     /// </summary>
     public static double SidelobeWithBlockageDb(double sidelobeDb, double blockageRatio)
     {
-        double level = 20.0 * Math.Log10(
-            Math.Pow(10.0, sidelobeDb / 20.0) + Math.Clamp(blockageRatio, 0.0, 1.0));
+        double level = Decibels.FromAmplitudeRatio(
+            Decibels.ToAmplitudeRatio(sidelobeDb) + Math.Clamp(blockageRatio, 0.0, 1.0));
 
         // Выше -3 дБ говорить о боковом лепестке уже нельзя: это не лепесток,
         // а развал диаграммы. Ограничение не даёт вернуть положительный УБЛ

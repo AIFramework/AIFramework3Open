@@ -315,7 +315,7 @@ public sealed class Scorecard
     public double ProbabilityOfDefault(double score)
     {
         double logOdds = (score - _offset) / _factor;
-        return 1.0 / (1.0 + Math.Exp(logOdds));
+        return StatUtils.Logistic(-logOdds);
     }
 
     /// <summary>

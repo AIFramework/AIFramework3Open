@@ -1,3 +1,5 @@
+using AI.HighLevelFunctions;
+
 namespace AI.Biology.Phylogeny;
 
 /// <summary>
@@ -92,7 +94,6 @@ public static class TreeLikelihood
 {
     private const double ShortestBranch = 1e-8;
     private const double LongestBranch = 10;
-    private const int GoldenSteps = 40;
 
     /// <summary>Логарифм правдоподобия дерева</summary>
     /// <param name="tree">Дерево с неотрицательными длинами ветвей</param>
@@ -165,36 +166,11 @@ public static class TreeLikelihood
             return pruner.LogLikelihood();
         }
 
-        double ratio = (Math.Sqrt(5) - 1) / 2;
-        double low = Math.Log(ShortestBranch);
-        double high = Math.Log(LongestBranch);
-        double left = high - (ratio * (high - low));
-        double right = low + (ratio * (high - low));
-        double leftValue = Evaluate(left);
-        double rightValue = Evaluate(right);
-
-        for (int step = 0; step < GoldenSteps; step++)
-        {
-            if (leftValue >= rightValue)
-            {
-                high = right;
-                right = left;
-                rightValue = leftValue;
-                left = high - (ratio * (high - low));
-                leftValue = Evaluate(left);
-            }
-            else
-            {
-                low = left;
-                left = right;
-                leftValue = rightValue;
-                right = low + (ratio * (high - low));
-                rightValue = Evaluate(right);
-            }
-        }
-
-        double bestLog = leftValue >= rightValue ? left : right;
-        double bestValue = Math.Max(leftValue, rightValue);
+        // Максимум по логарифму длины: канон ScalarMinimizer (Брент, как scipy fminbound); прежде — своё
+        // золотое сечение на 40 шагов той же точности
+        ScalarMinimum best = ScalarMinimizer.Maximize(Evaluate, Math.Log(ShortestBranch), Math.Log(LongestBranch), xatol: 1e-7);
+        double bestLog = best.X;
+        double bestValue = best.Value;
 
         // Подъём не должен ухудшать: если сечение нашло не лучший максимум, остаётся прежняя длина
         if (bestValue < current)

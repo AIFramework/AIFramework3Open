@@ -84,7 +84,7 @@ public sealed class RescorlaWagnerModel
     public double Trial(IEnumerable<string> cues, double outcome)
     {
         ArgumentNullException.ThrowIfNull(cues);
-        Numerics.RequireFinite(outcome, nameof(outcome));
+        Require.Finite(outcome, nameof(outcome));
 
         string[] present = cues.Distinct(StringComparer.Ordinal).ToArray();
 

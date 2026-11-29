@@ -134,7 +134,7 @@ public sealed class FadingProcess
     /// <param name="startTimeSeconds">Время первого отсчёта, с</param>
     public Complex[] Sample(double sampleRate, int count, double startTimeSeconds = 0)
     {
-        Wave.RequirePositive(sampleRate, nameof(sampleRate));
+        Require.Positive(sampleRate, nameof(sampleRate));
         ArgumentOutOfRangeException.ThrowIfNegative(count);
 
         var samples = new Complex[count];

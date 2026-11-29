@@ -1,5 +1,6 @@
 using AI.DataStructs.Algebraic;
 using System;
+using AI.Statistics;
 
 namespace AI.Fuzzy.Fuzzification;
 
@@ -36,8 +37,8 @@ public class SigmoidVectorFuzzyficator : IFuzzyficatorVector
     /// <param name="value">Значение</param>
     public Vector Fuzzyfication(Vector value)
     {
-        // Та же формула, что в AI.ML ActivationFunctions.Sigmoid (без ссылки на AI.ML)
-        return 1.0 / (1 + (value * (-_beta)).Transform(Math.Exp));
+        // Логистическая функция ядра (StatUtils.Logistic), как и ActivationFunctions.Sigmoid в AI.ML
+        return value.Transform(x => StatUtils.Logistic(_beta * x));
     }
 
     private double sigmoid_minus_one(double v)

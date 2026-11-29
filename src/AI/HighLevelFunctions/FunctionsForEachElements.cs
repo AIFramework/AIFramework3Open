@@ -1,5 +1,6 @@
 using AI.DataStructs.Algebraic;
 using System;
+using AI.Units;
 
 namespace AI.HighLevelFunctions;
 
@@ -201,7 +202,7 @@ public static partial class FunctionsForEachElements
     /// <param name="grad">значение в градусах</param>
     public static double GradToRad(double grad)
     {
-        return grad * Math.PI / 180.0;
+        return Angles.ToRadians(grad);
     }
     /// <summary>
     /// Перевод градусов в радианы
@@ -221,7 +222,7 @@ public static partial class FunctionsForEachElements
     /// <param name="rad">значение в радианах</param>
     public static double RadToGrad(double rad)
     {
-        return rad * 180.0 / Math.PI;
+        return Angles.ToDegrees(rad);
     }
     /// <summary>
     /// Перевод радиан в градусы

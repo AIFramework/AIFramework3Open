@@ -321,14 +321,5 @@ public static partial class NumberConverter
         den /= gcd;
     }
 
-    private static BigInteger GCD_BigInt(BigInteger a, BigInteger b)
-    {
-        while (b != 0)
-        {
-            BigInteger temp = b;
-            b = a % b;
-            a = temp;
-        }
-        return a;
-    }
+    private static BigInteger GCD_BigInt(BigInteger a, BigInteger b) => BigInteger.GreatestCommonDivisor(a, b);
 }

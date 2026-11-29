@@ -1,4 +1,5 @@
 using AI.Statistics;
+using AI.Units;
 using Vector3 = AI.Geometry.Primitives.Vector3;
 
 namespace AI.Microwave.Propagation;
@@ -85,11 +86,11 @@ public static class ItuP2108
         if (!(f >= 0.03 && f <= 3))
             throw new ArgumentOutOfRangeException(nameof(frequencyHz), frequencyHz, "Поправка P.2108 на окружение антенны определена на 30 МГц — 3 ГГц");
 
-        Guard.RequirePositive(antennaHeightM, nameof(antennaHeightM));
-        Guard.RequirePositive(streetWidthM, nameof(streetWidthM));
+        Require.Positive(antennaHeightM, nameof(antennaHeightM));
+        Require.Positive(streetWidthM, nameof(streetWidthM));
 
         double r = clutterHeightM ?? RepresentativeHeightM(category);
-        Guard.RequirePositive(r, nameof(clutterHeightM));
+        Require.Positive(r, nameof(clutterHeightM));
 
         if (antennaHeightM >= r)
             return 0;
@@ -99,7 +100,7 @@ public static class ItuP2108
         if (category is ClutterCategory.WaterSea or ClutterCategory.OpenRural)
             return -(21.8 + (6.2 * Math.Log10(f))) * Math.Log10(antennaHeightM / r);
 
-        double angle = Math.Atan(difference / streetWidthM) * 180 / Math.PI;
+        double angle = Math.Atan(difference / streetWidthM) * Angles.DegreesPerRadian;
         double nu = 0.342 * Math.Sqrt(f) * Math.Sqrt(difference * angle);
 
         return KnifeEdgeDiffraction.ItuApproximationLossDb(nu) - 6.03;

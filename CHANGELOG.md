@@ -6,6 +6,29 @@
 
 ## 2026-12-01
 
+### Помощники ядра: угол, градусы, децибелы, проверки, минимум, логистика, softmax, энтропия, НОД, Жаккар
+
+Новые единственные реализации: `AI.Units.Angles`, `AI.Units.Decibels`, `AI.Require`, `AI.HighLevelFunctions.ScalarMinimizer`
+(Брент, как scipy `fminbound`), `IntegerMath.Gcd`, `Statistic.Entropy` (как `scipy.stats.entropy`), `StatUtils.Logistic`,
+`Softplus`, `Softmax`, `LogSoftmaxValues`, `CircularStatistics.WrapDegrees180`. Копии переведены на них, храповики
+`MathOneHomeRatchetTests` держат по одной записи формулы.
+
+| Место | Вход | Было | Стало |
+|---|---|---|---|
+| `GeoPoint.Normalize`, `AntennaPattern.Wrap180` | 180° | −180° | 180°: канон (−180°; 180°] |
+| `SolarPosition` (приведение долготы Солнца) | −1e-20° | 360° | 0° |
+| `ClassifierWithLLM` (softmax по top-logprobs) | малая температура | пустой результат (все экспоненты обнулялись) | вероятности: канон с вычитанием максимума, дубликаты токена — log-sum-exp |
+| `ClassifierS2V` (softmax) | логиты больше 710 | бесконечность / NaN | вероятности: канон |
+| `StatUtils.Softmax` (бывший `LogSoftmax`) | логиты 1000, 1001, 999 | сумма 1 − 5e-14 | сумма 1 до 1e-16: деление на сумму exp(x − max); все логиты −∞ — NaN, как scipy |
+| `StatUtils.LogSoftmax` | — | возвращал вероятности под именем логарифмов | `[Obsolete]`, прежнее поведение; логарифмы — `LogSoftmaxValues` |
+| `BaseDist.JaccardCoef` | два пустых множества | NaN | 0; параметр `bothEmpty` (Biology `Diversity.Jaccard` передаёт 1 — экологическое соглашение) |
+| `Diversity.Shannon` | отрицательная численность | молча пропускалась | `ArgumentOutOfRangeException` (канон `Statistic.Entropy`) |
+| `PharmacokineticCalculator`, `KineticsCalculator` | период полувыведения | 0,693 / k | ln 2 / k (на 0,021 % больше) |
+| `Huckel` (длина волны перехода) | E = 1 эВ | 1239,84195 нм | 1239,841984 нм: hc из констант AI.Units |
+| `TreeLikelihood` (длины ветвей), `DecayChain` (момент наибольшей активности) | — | своё золотое сечение | `ScalarMinimizer` (Брент): совпадение с прежним до 1e-7 |
+| `MicrowavePhysics.ToDb/FromDb` | — | — | `[Obsolete]` → `Decibels.FromPowerRatio/ToPowerRatio` |
+| `PowderAnalysis.IndexCubic` | точные линии, индицируемые двумя ячейками одинаково хорошо | выигрывала та, чьё отклонение меньше на единицу младшего разряда | меньшая ячейка (большее отклонение должно быть заметно, > 1e-9°); три первые линии ОЦК неотличимы от простой ячейки — нужна седьмая (321) |
+
 ### Остаток третьей волны: алгоритмы, нечёткая логика, экономика
 
 | Место | Вход | Было | Стало | Эталон |

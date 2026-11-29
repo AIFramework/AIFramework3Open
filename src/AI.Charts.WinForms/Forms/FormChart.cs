@@ -7,6 +7,7 @@ using SkiaSharp;
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using AI.Units;
 
 namespace AI.Charts.Forms;
 
@@ -218,7 +219,7 @@ public partial class FormChart : Form
     /// </summary>
     public void AddRadialDegPlot(Vector x, Vector y, string name, Color color, int width = 2)
     {
-        AddRadialPlot(x / 180.0 * Math.PI, y, name, color, width);
+        AddRadialPlot(x * Angles.RadiansPerDegree, y, name, color, width);
     }
 
 

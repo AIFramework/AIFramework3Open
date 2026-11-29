@@ -233,7 +233,7 @@ public sealed class SymmetricTensor : IEquatable<SymmetricTensor>
 
             double cosine = 3 * Math.Sqrt(3) / 2 * Determinant(Deviator._c) / Math.Pow(j2, 1.5);
 
-            return Math.Acos(Math.Clamp(cosine, -1, 1)) / 3 * 180 / Math.PI;
+            return Math.Acos(Math.Clamp(cosine, -1, 1)) / 3 * Angles.DegreesPerRadian;
         }
     }
 
@@ -315,7 +315,7 @@ public sealed class SymmetricTensor : IEquatable<SymmetricTensor>
     /// <param name="angleDegrees">Угол поворота осей, градусы</param>
     public SymmetricTensor RotatedAboutZ(double angleDegrees)
     {
-        double a = angleDegrees * Math.PI / 180;
+        double a = angleDegrees * Angles.RadiansPerDegree;
 
         return InBasis(new Vector3(Math.Cos(a), Math.Sin(a), 0), new Vector3(-Math.Sin(a), Math.Cos(a), 0), new Vector3(0, 0, 1));
     }

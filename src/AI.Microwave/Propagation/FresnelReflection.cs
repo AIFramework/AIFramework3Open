@@ -64,7 +64,7 @@ public static class FresnelReflection
     /// <param name="relativePermittivity">Относительная проницаемость</param>
     public static double BrewsterGrazingAngleRad(double relativePermittivity)
     {
-        Wave.RequirePositive(relativePermittivity, nameof(relativePermittivity));
+        Require.Positive(relativePermittivity, nameof(relativePermittivity));
 
         return Math.Atan(1 / Math.Sqrt(relativePermittivity));
     }

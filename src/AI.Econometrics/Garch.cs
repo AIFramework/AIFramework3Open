@@ -410,7 +410,7 @@ public static class Garch
     }
 
     /// <summary>Логистическая функция.</summary>
-    private static double Sigmoid(double x) => 1.0 / (1.0 + Math.Exp(-Math.Clamp(x, -35, 35)));
+    private static double Sigmoid(double x) => StatUtils.Logistic(x);
 
     /// <summary>Прогноз волатильности на несколько шагов вперёд.</summary>
     private static Vector ForecastVolatility(

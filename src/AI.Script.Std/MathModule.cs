@@ -1,4 +1,6 @@
 using AI.Script.Binding;
+using AI.Units;
+using AI.HighLevelFunctions;
 
 namespace AI.Script.Std;
 
@@ -128,10 +130,10 @@ public static class MathModule
         => Math.Sqrt((a * a) + (b * b));
 
     [ScriptFn("degrees", "Радианы в градусы", Example = "math.degrees(pi)")]
-    public static double Degrees([ScriptParam("угол в радианах")] double x) => x * 180.0 / Math.PI;
+    public static double Degrees([ScriptParam("угол в радианах")] double x) => x * Angles.DegreesPerRadian;
 
     [ScriptFn("radians", "Градусы в радианы", Example = "math.radians(180)")]
-    public static double Radians([ScriptParam("угол в градусах")] double x) => x * Math.PI / 180.0;
+    public static double Radians([ScriptParam("угол в градусах")] double x) => x * Angles.RadiansPerDegree;
 
     [ScriptFn("factorial", "Факториал целого неотрицательного числа", Example = "math.factorial(5)")]
     public static double Factorial([ScriptParam("число")] int n)
@@ -145,14 +147,7 @@ public static class MathModule
     public static double Gcd(
         [ScriptParam("первое число")] long a,
         [ScriptParam("второе число")] long b)
-    {
-        a = Math.Abs(a);
-        b = Math.Abs(b);
-
-        while (b != 0) (a, b) = (b, a % b);
-
-        return a;
-    }
+        => IntegerMath.Gcd(a, b);
 
     [ScriptFn("lcm", "Наименьшее общее кратное", Example = "math.lcm(4, 6)")]
     public static double Lcm(

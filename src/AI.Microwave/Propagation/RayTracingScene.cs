@@ -142,13 +142,13 @@ public sealed record RadioEndpoint(Vector3 Position)
     /// <summary>Усиление по амплитуде в направлении, заданном единичным вектором</summary>
     internal double AmplitudeGain(Vector3 direction)
     {
-        double azimuth = Math.Atan2(direction.Y, direction.X) * 180 / Math.PI;
-        double elevation = Math.Asin(Math.Clamp(direction.Z, -1, 1)) * 180 / Math.PI;
+        double azimuth = Math.Atan2(direction.Y, direction.X) * Angles.DegreesPerRadian;
+        double elevation = Math.Asin(Math.Clamp(direction.Z, -1, 1)) * Angles.DegreesPerRadian;
 
         // Диаграмма отсчитывает азимут от главного направления по часовой стрелке
         double attenuation = Pattern.AttenuationDb(BoresightAzimuthDeg - azimuth, elevation - BoresightElevationDeg);
 
-        return Math.Pow(10, (GainDbi - attenuation) / 20);
+        return Decibels.ToAmplitudeRatio(GainDbi - attenuation);
     }
 }
 
@@ -181,7 +181,7 @@ public sealed class RayTracingScene
     /// <param name="frequencyHz">Несущая, Гц</param>
     public RayTracingScene(double frequencyHz)
     {
-        Wave.RequirePositive(frequencyHz, nameof(frequencyHz));
+        Require.Positive(frequencyHz, nameof(frequencyHz));
 
         FrequencyHz = frequencyHz;
     }
@@ -318,10 +318,10 @@ public sealed class RayTracingScene
         {
             Order = order,
             LengthMetres = length,
-            AzimuthOfDepartureDeg = Math.Atan2(departure.Y, departure.X) * 180 / Math.PI,
-            ElevationOfDepartureDeg = Math.Asin(Math.Clamp(departure.Z, -1, 1)) * 180 / Math.PI,
-            AzimuthOfArrivalDeg = Math.Atan2(from.Y, from.X) * 180 / Math.PI,
-            ElevationOfArrivalDeg = Math.Asin(Math.Clamp(from.Z, -1, 1)) * 180 / Math.PI
+            AzimuthOfDepartureDeg = Math.Atan2(departure.Y, departure.X) * Angles.DegreesPerRadian,
+            ElevationOfDepartureDeg = Math.Asin(Math.Clamp(departure.Z, -1, 1)) * Angles.DegreesPerRadian,
+            AzimuthOfArrivalDeg = Math.Atan2(from.Y, from.X) * Angles.DegreesPerRadian,
+            ElevationOfArrivalDeg = Math.Asin(Math.Clamp(from.Z, -1, 1)) * Angles.DegreesPerRadian
         };
 
         return true;

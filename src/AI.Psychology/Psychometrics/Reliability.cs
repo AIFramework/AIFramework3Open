@@ -181,7 +181,7 @@ public static class Reliability
         if (!(reliability > -1 && reliability < 1))
             throw new ArgumentOutOfRangeException(nameof(reliability), "Надёжность лежит в (−1; 1)");
 
-        Numerics.RequirePositive(lengthFactor, nameof(lengthFactor));
+        AI.Require.Positive(lengthFactor, nameof(lengthFactor));
 
         return lengthFactor * reliability / (1 + ((lengthFactor - 1) * reliability));
     }
@@ -213,7 +213,7 @@ public static class Reliability
             throw new ArgumentException("Нужно хотя бы три респондента и два пункта", nameof(scores));
 
         foreach (double value in scores)
-            Numerics.RequireFinite(value, nameof(scores));
+            AI.Require.Finite(value, nameof(scores));
 
         return (n, k);
     }

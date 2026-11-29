@@ -1,3 +1,5 @@
+using AI.Units;
+
 namespace AI.Microwave.Propagation;
 
 /// <summary>Где находится абонент относительно здания или машины</summary>
@@ -60,7 +62,7 @@ public static class PenetrationLoss
     /// <param name="indoorDistanceM">Расстояние от стены внутрь здания, м</param>
     public static double LossDb(TerminalEnvironment environment, double frequencyHz, double indoorDistanceM = MeanIndoorDistanceM)
     {
-        Guard.RequirePositive(frequencyHz, nameof(frequencyHz));
+        Require.Positive(frequencyHz, nameof(frequencyHz));
 
         if (!(indoorDistanceM >= 0) || double.IsInfinity(indoorDistanceM))
             throw new ArgumentOutOfRangeException(nameof(indoorDistanceM), indoorDistanceM, "Расстояние внутрь здания — конечное неотрицательное число");
@@ -85,7 +87,7 @@ public static class PenetrationLoss
     };
 
     private static double Wall(double glassShare, double glassDb, double concreteDb)
-        => 5 - (10 * Math.Log10((glassShare * Math.Pow(10, -glassDb / 10)) + ((1 - glassShare) * Math.Pow(10, -concreteDb / 10))));
+        => 5 - (Decibels.FromPowerRatio((glassShare * Decibels.ToPowerRatio(-glassDb)) + ((1 - glassShare) * Decibels.ToPowerRatio(-concreteDb))));
 
     private static double GHz(double frequencyHz) => frequencyHz / 1e9;
 }

@@ -1,5 +1,7 @@
 using AI.Earth.Geodesy;
 using AI.Insights;
+using AI.Units;
+using AI.Statistics;
 
 namespace AI.Earth.Astronomy;
 
@@ -67,7 +69,6 @@ public readonly record struct SunTimes(
 /// </remarks>
 public static class SolarPosition
 {
-    private const double Degree = Math.PI / 180.0;
 
     /// <summary>Поправка на рефракцию и радиус диска при восходе, градусы</summary>
     public const double RefractionCorrection = 0.833;
@@ -81,9 +82,9 @@ public static class SolarPosition
     /// <param name="moment">Момент в шкале UTC</param>
     public static double Declination(DateTime moment)
     {
-        double lambda = EclipticLongitude(moment) * Degree;
+        double lambda = EclipticLongitude(moment) * Angles.RadiansPerDegree;
 
-        return Math.Asin(Math.Sin(Obliquity * Degree) * Math.Sin(lambda)) / Degree;
+        return Math.Asin(Math.Sin(Obliquity * Angles.RadiansPerDegree) * Math.Sin(lambda)) * Angles.DegreesPerRadian;
     }
 
     /// <summary>
@@ -98,16 +99,16 @@ public static class SolarPosition
     public static double EquationOfTime(DateTime moment)
     {
         double t = AstronomicalTime.CenturiesSinceJ2000(moment);
-        double meanLongitude = Normalize(280.46646 + (36000.76983 * t) + (0.0003032 * t * t));
-        double meanAnomaly = Normalize(357.52911 + (35999.05029 * t) - (0.0001537 * t * t)) * Degree;
+        double meanLongitude = CircularStatistics.WrapDegrees(280.46646 + (36000.76983 * t) + (0.0003032 * t * t));
+        double meanAnomaly = CircularStatistics.WrapDegrees(357.52911 + (35999.05029 * t) - (0.0001537 * t * t)) * Angles.RadiansPerDegree;
 
         double eccentricity = 0.016708634 - (0.000042037 * t) - (0.0000001267 * t * t);
-        double epsilon = (Obliquity - (0.0130042 * t)) * Degree;
+        double epsilon = (Obliquity - (0.0130042 * t)) * Angles.RadiansPerDegree;
         double y = Math.Tan(epsilon / 2) * Math.Tan(epsilon / 2);
 
-        double l = meanLongitude * Degree;
+        double l = meanLongitude * Angles.RadiansPerDegree;
 
-        double minutes = 4 / Degree * (
+        double minutes = 4 * Angles.DegreesPerRadian * (
             (y * Math.Sin(2 * l))
             - (2 * eccentricity * Math.Sin(meanAnomaly))
             + (4 * eccentricity * y * Math.Sin(meanAnomaly) * Math.Cos(2 * l))
@@ -128,8 +129,8 @@ public static class SolarPosition
         double hourAngle = HourAngle(moment, observer.Longitude);
 
         double latitude = observer.LatitudeRadians;
-        double dec = declination * Degree;
-        double ha = hourAngle * Degree;
+        double dec = declination * Angles.RadiansPerDegree;
+        double ha = hourAngle * Angles.RadiansPerDegree;
 
         double altitude = Math.Asin(
             (Math.Sin(latitude) * Math.Sin(dec)) + (Math.Cos(latitude) * Math.Cos(dec) * Math.Cos(ha)));
@@ -139,8 +140,8 @@ public static class SolarPosition
             (Math.Tan(dec) * Math.Cos(latitude)) - (Math.Sin(latitude) * Math.Cos(ha)));
 
         return new HorizontalPosition(
-            altitude / Degree,
-            Normalize(azimuth / Degree),
+            altitude * Angles.DegreesPerRadian,
+            CircularStatistics.WrapDegrees(azimuth * Angles.DegreesPerRadian),
             declination,
             hourAngle);
     }
@@ -158,10 +159,10 @@ public static class SolarPosition
     {
         var noonUtc = new DateTime(date.Year, date.Month, date.Day, 12, 0, 0, DateTimeKind.Utc);
 
-        double declination = Declination(noonUtc) * Degree;
+        double declination = Declination(noonUtc) * Angles.RadiansPerDegree;
         double latitude = observer.LatitudeRadians;
 
-        double cosHourAngle = (Math.Cos((90 + horizonAngle) * Degree)
+        double cosHourAngle = (Math.Cos((90 + horizonAngle) * Angles.RadiansPerDegree)
             - (Math.Sin(latitude) * Math.Sin(declination)))
             / (Math.Cos(latitude) * Math.Cos(declination));
 
@@ -176,7 +177,7 @@ public static class SolarPosition
         if (cosHourAngle > 1)
             return new SunTimes(null, null, solarNoon, 0, false, true);
 
-        double hourAngle = Math.Acos(cosHourAngle) / Degree;
+        double hourAngle = Math.Acos(cosHourAngle) * Angles.DegreesPerRadian;
         double halfDay = hourAngle / 15.0;
 
         return new SunTimes(
@@ -210,20 +211,13 @@ public static class SolarPosition
     {
         double t = AstronomicalTime.CenturiesSinceJ2000(moment);
 
-        double meanLongitude = Normalize(280.46646 + (36000.76983 * t) + (0.0003032 * t * t));
-        double meanAnomaly = Normalize(357.52911 + (35999.05029 * t) - (0.0001537 * t * t)) * Degree;
+        double meanLongitude = CircularStatistics.WrapDegrees(280.46646 + (36000.76983 * t) + (0.0003032 * t * t));
+        double meanAnomaly = CircularStatistics.WrapDegrees(357.52911 + (35999.05029 * t) - (0.0001537 * t * t)) * Angles.RadiansPerDegree;
 
         double centre = ((1.914602 - (0.004817 * t) - (0.000014 * t * t)) * Math.Sin(meanAnomaly))
             + ((0.019993 - (0.000101 * t)) * Math.Sin(2 * meanAnomaly))
             + (0.000289 * Math.Sin(3 * meanAnomaly));
 
-        return Normalize(meanLongitude + centre);
-    }
-
-    private static double Normalize(double degrees)
-    {
-        double value = degrees % 360;
-
-        return value < 0 ? value + 360 : value;
+        return CircularStatistics.WrapDegrees(meanLongitude + centre);
     }
 }

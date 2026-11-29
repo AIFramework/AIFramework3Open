@@ -22,7 +22,7 @@ public readonly record struct ExposureAssessment(
     public double PowerDensityMicroWattPerCm2 => PowerDensityWPerM2 * 100.0;
 
     /// <summary>Запас до предела, дБ (положительный - норма выполняется).</summary>
-    public double MarginDb => Ratio <= 0 ? 200.0 : -10.0 * Math.Log10(Ratio);
+    public double MarginDb => Ratio <= 0 ? 200.0 : -Decibels.FromPowerRatio(Ratio);
 
     /// <summary>Выполняется ли норматив.</summary>
     public bool IsCompliant => Ratio <= 1.0;
@@ -115,8 +115,8 @@ public class ExposureScene
     public double BoundaryDistance(double azimuthDeg, double heightM,
         double originX = 0, double originY = 0, double maxRangeM = 2000)
     {
-        double sin = Math.Sin(azimuthDeg * Math.PI / 180.0);
-        double cos = Math.Cos(azimuthDeg * Math.PI / 180.0);
+        double sin = Math.Sin(azimuthDeg * Angles.RadiansPerDegree);
+        double cos = Math.Cos(azimuthDeg * Angles.RadiansPerDegree);
 
         double Excess(double r)
             => ExposureRatioAt(new SitePoint(originX + r * sin, originY + r * cos, heightM)) - 1.0;
@@ -152,8 +152,8 @@ public class ExposureScene
     public IReadOnlyList<(double DistanceM, double PowerDensityWPerM2, double Ratio)> Profile(
         double azimuthDeg, double heightM, double fromM, double toM, int points = 200)
     {
-        double sin = Math.Sin(azimuthDeg * Math.PI / 180.0);
-        double cos = Math.Cos(azimuthDeg * Math.PI / 180.0);
+        double sin = Math.Sin(azimuthDeg * Angles.RadiansPerDegree);
+        double cos = Math.Cos(azimuthDeg * Angles.RadiansPerDegree);
 
         var profile = new List<(double, double, double)>(points);
         for (int i = 0; i < points; i++)

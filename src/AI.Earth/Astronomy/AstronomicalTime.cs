@@ -1,3 +1,5 @@
+using AI.Statistics;
+
 namespace AI.Earth.Astronomy;
 
 /// <summary>
@@ -96,7 +98,7 @@ public static class AstronomicalTime
             + (0.000387933 * t * t)
             - (t * t * t / 38710000.0);
 
-        return ((degrees % 360) + 360) % 360;
+        return CircularStatistics.WrapDegrees(degrees);
     }
 
     /// <summary>Местное звёздное время в градусах</summary>
@@ -106,7 +108,7 @@ public static class AstronomicalTime
     {
         double local = GreenwichSiderealTime(moment) + longitude;
 
-        return ((local % 360) + 360) % 360;
+        return CircularStatistics.WrapDegrees(local);
     }
 
     /// <summary>Номер дня в году</summary>

@@ -52,7 +52,7 @@ public static class Similarity
     public static double FuzzyMembership(Vector semantic, int index, double min = -1, double max = 1)
     {
         double cor = 4.0 * CorrelationVectorInt(semantic, index, min, max);
-        return 1.0 / (1.0 + Math.Exp(-cor));
+        return StatUtils.Logistic(cor);
     }
 
     /// <summary>
@@ -110,6 +110,6 @@ public static class Similarity
     public static double FuzzyMembershipIntInt(int index1, int index2, double min = -1, double max = 1)
     {
         double cor = 4.0 * CosIntInt(index1, index2, min, max);
-        return 1.0 / (1.0 + Math.Exp(-cor));
+        return StatUtils.Logistic(cor);
     }
 }

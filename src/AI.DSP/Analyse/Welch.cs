@@ -1,6 +1,7 @@
 using AI.DataStructs.Algebraic;
 using AI.DSP.DSPCore;
 using System;
+using AI.Units;
 
 namespace AI.DSP.Analyse;
 
@@ -98,7 +99,7 @@ public class WelchData
     public WelchData(Vector spectrum, Vector freq, WelchPSDType welchPSDType = WelchPSDType.Abs)
     {
 
-        PSD = welchPSDType == WelchPSDType.Abs ? spectrum : spectrum.Transform(x => 10 * Math.Log10(x));
+        PSD = welchPSDType == WelchPSDType.Abs ? spectrum : spectrum.Transform(x => Decibels.FromPowerRatio(x));
         Freq = freq;
     }
 
@@ -107,7 +108,7 @@ public class WelchData
     /// </summary>
     public WelchData(Vector spectrum, double sr, WelchPSDType welchPSDType = WelchPSDType.Abs)
     {
-        PSD = welchPSDType == WelchPSDType.Abs ? spectrum : spectrum.Transform(x => 10 * Math.Log10(x));
+        PSD = welchPSDType == WelchPSDType.Abs ? spectrum : spectrum.Transform(x => Decibels.FromPowerRatio(x));
 
         Freq = new Vector(PSD.Count);
 

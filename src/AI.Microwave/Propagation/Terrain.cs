@@ -87,7 +87,7 @@ public sealed class GridTerrain : ITerrainModel
     public GridTerrain(double minX, double minY, double spacingM, double[,] heights, double[,]? clutterHeights = null, bool[,]? sea = null)
     {
         ArgumentNullException.ThrowIfNull(heights);
-        Guard.RequirePositive(spacingM, nameof(spacingM));
+        Require.Positive(spacingM, nameof(spacingM));
 
         if (heights.GetLength(0) < 2 || heights.GetLength(1) < 2)
             throw new ArgumentException("Нужно хотя бы два узла по каждой оси", nameof(heights));
@@ -334,8 +334,8 @@ public sealed class SrtmTile
     public static GridTerrain ToLocalGrid(IReadOnlyList<SrtmTile> tiles, GeoPoint origin, double halfSizeM, double spacingM)
     {
         ArgumentNullException.ThrowIfNull(tiles);
-        Guard.RequirePositive(halfSizeM, nameof(halfSizeM));
-        Guard.RequirePositive(spacingM, nameof(spacingM));
+        Require.Positive(halfSizeM, nameof(halfSizeM));
+        Require.Positive(spacingM, nameof(spacingM));
 
         UtmPoint center = Utm.Project(origin);
         int nodes = (int)Math.Ceiling(2 * halfSizeM / spacingM) + 1;
@@ -500,7 +500,7 @@ public sealed class TerrainProfile
     public static TerrainProfile Between(ITerrainModel terrain, double x1, double y1, double x2, double y2, double maxStepM)
     {
         ArgumentNullException.ThrowIfNull(terrain);
-        Guard.RequirePositive(maxStepM, nameof(maxStepM));
+        Require.Positive(maxStepM, nameof(maxStepM));
 
         double dx = x2 - x1, dy = y2 - y1;
         double length = Math.Sqrt((dx * dx) + (dy * dy));

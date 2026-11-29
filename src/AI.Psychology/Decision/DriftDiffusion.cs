@@ -41,9 +41,9 @@ public sealed class DriftDiffusionModel
     public DriftDiffusionModel(
         double drift, double boundarySeparation, double startingPoint = 0.5, double nonDecisionTime = 0.3, double noise = 1.0)
     {
-        Numerics.RequireFinite(drift, nameof(drift));
-        Numerics.RequirePositive(boundarySeparation, nameof(boundarySeparation));
-        Numerics.RequirePositive(noise, nameof(noise));
+        Require.Finite(drift, nameof(drift));
+        Require.Positive(boundarySeparation, nameof(boundarySeparation));
+        Require.Positive(noise, nameof(noise));
 
         if (!(startingPoint > 0 && startingPoint < 1))
             throw new ArgumentOutOfRangeException(nameof(startingPoint), "Начальная точка лежит строго между границами: w ∈ (0; 1)");
@@ -153,7 +153,7 @@ public sealed class DriftDiffusionModel
     public DiffusionTrial Simulate(Random random, double timeStep = 1e-4)
     {
         ArgumentNullException.ThrowIfNull(random);
-        Numerics.RequirePositive(timeStep, nameof(timeStep));
+        Require.Positive(timeStep, nameof(timeStep));
 
         double a = BoundarySeparation;
         double x = Start, t = 0;
@@ -224,9 +224,9 @@ public static class EzDiffusion
         if (!(accuracy > 0.5 && accuracy < 1))
             throw new ArgumentOutOfRangeException(nameof(accuracy), "EZ-диффузия требует точности строго между 0,5 и 1");
 
-        Numerics.RequirePositive(correctTimeVariance, nameof(correctTimeVariance));
-        Numerics.RequirePositive(correctTimeMean, nameof(correctTimeMean));
-        Numerics.RequirePositive(noise, nameof(noise));
+        Require.Positive(correctTimeVariance, nameof(correctTimeVariance));
+        Require.Positive(correctTimeMean, nameof(correctTimeMean));
+        Require.Positive(noise, nameof(noise));
 
         double s2 = noise * noise;
         double logit = Math.Log(accuracy / (1 - accuracy));

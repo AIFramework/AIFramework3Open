@@ -45,7 +45,7 @@ public readonly record struct GeoBounds(double South, double West, double North,
     {
         double metres = radius.RequireSi(Dimension.LengthDim, nameof(radius));
         double angular = metres / EarthConstants.MeanRadius;
-        double latitudeSpan = angular * 180 / Math.PI;
+        double latitudeSpan = angular * Angles.DegreesPerRadian;
 
         double south = centre.Latitude - latitudeSpan;
         double north = centre.Latitude + latitudeSpan;
@@ -56,7 +56,7 @@ public readonly record struct GeoBounds(double South, double West, double North,
         double ratio = Math.Sin(angular) / Math.Cos(centre.LatitudeRadians);
         if (ratio >= 1) return new GeoBounds(south, -180, north, 180);
 
-        double longitudeSpan = Math.Asin(ratio) * 180 / Math.PI;
+        double longitudeSpan = Math.Asin(ratio) * Angles.DegreesPerRadian;
 
         return new GeoBounds(
             south,

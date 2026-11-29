@@ -1,5 +1,7 @@
 using AI.Geometry.Transforms;
 using AI.Microwave.Safety;
+using AI.Units;
+using AI.Statistics;
 using AlgebraicVector = AI.DataStructs.Algebraic.Vector;
 using Vector3 = AI.Geometry.Primitives.Vector3;
 
@@ -147,9 +149,9 @@ public sealed record AntennaArray
     /// <summary>Матрица поворота из локальной системы в глобальную</summary>
     internal double[,] RotationMatrix()
     {
-        Quaternion rotation = Quaternion.FromAxisAngle(new AlgebraicVector(0, 0, 1), BearingDeg * Spherical.Rad)
-            * Quaternion.FromAxisAngle(new AlgebraicVector(0, 1, 0), DowntiltDeg * Spherical.Rad)
-            * Quaternion.FromAxisAngle(new AlgebraicVector(1, 0, 0), MechanicalSlantDeg * Spherical.Rad);
+        Quaternion rotation = Quaternion.FromAxisAngle(new AlgebraicVector(0, 0, 1), BearingDeg * AI.Units.Angles.RadiansPerDegree)
+            * Quaternion.FromAxisAngle(new AlgebraicVector(0, 1, 0), DowntiltDeg * AI.Units.Angles.RadiansPerDegree)
+            * Quaternion.FromAxisAngle(new AlgebraicVector(1, 0, 0), MechanicalSlantDeg * AI.Units.Angles.RadiansPerDegree);
 
         var matrix = rotation.ToRotationMatrix3();
         var result = new double[3, 3];
@@ -180,13 +182,13 @@ public sealed record AntennaArray
 
     internal (double Theta, double Phi) FieldPattern(double[,] rotation, int element, Vector3 direction)
     {
-        double slant = ElementSlantDeg(element) * Spherical.Rad;
+        double slant = ElementSlantDeg(element) * AI.Units.Angles.RadiansPerDegree;
         Vector3 local = Spherical.RotateBack(rotation, direction);
         (double zenith, double azimuth) = Spherical.Angles(local);
 
         // Диаграмма отсчитывает азимут от главного направления по часовой стрелке, угол места — от горизонта
         double attenuation = Pattern.AttenuationDb(-azimuth, 90 - zenith);
-        double amplitude = Math.Pow(10, (GainDbi - attenuation) / 20);
+        double amplitude = Decibels.ToAmplitudeRatio(GainDbi - attenuation);
 
         (Vector3 thetaLocal, Vector3 phiLocal) = Spherical.Basis(local);
         Vector3 field = Spherical.Rotate(rotation, (amplitude * Math.Cos(slant) * thetaLocal) + (amplitude * Math.Sin(slant) * phiLocal));
@@ -205,20 +207,17 @@ public sealed record AntennaArray
 /// <summary>Сферические углы TR 38.901: зенит θ от оси Z, азимут φ от оси X против часовой стрелки</summary>
 internal static class Spherical
 {
-    public const double Deg = 180 / Math.PI;
-    public const double Rad = Math.PI / 180;
-
     /// <summary>Единичный вектор направления по зениту и азимуту в градусах</summary>
     public static Vector3 Direction(double zenithDeg, double azimuthDeg)
     {
-        double theta = zenithDeg * Rad, phi = azimuthDeg * Rad;
+        double theta = zenithDeg * AI.Units.Angles.RadiansPerDegree, phi = azimuthDeg * AI.Units.Angles.RadiansPerDegree;
 
         return new Vector3(Math.Sin(theta) * Math.Cos(phi), Math.Sin(theta) * Math.Sin(phi), Math.Cos(theta));
     }
 
     /// <summary>Зенит и азимут единичного вектора, градусы; азимут в (−180, 180]</summary>
     public static (double ZenithDeg, double AzimuthDeg) Angles(Vector3 unit)
-        => (Math.Acos(Math.Clamp(unit.Z, -1, 1)) * Deg, Math.Atan2(unit.Y, unit.X) * Deg);
+        => (Math.Acos(Math.Clamp(unit.Z, -1, 1)) * AI.Units.Angles.DegreesPerRadian, Math.Atan2(unit.Y, unit.X) * AI.Units.Angles.DegreesPerRadian);
 
     /// <summary>Орты θ̂ и φ̂ в направлении единичного вектора</summary>
     public static (Vector3 Theta, Vector3 Phi) Basis(Vector3 unit)
@@ -232,20 +231,12 @@ internal static class Spherical
     }
 
     /// <summary>Угол, приведённый к (−180, 180]</summary>
-    public static double WrapAzimuth(double angleDeg)
-    {
-        double a = (angleDeg + 180) % 360;
-
-        return (a <= 0 ? a + 360 : a) - 180;
-    }
+    public static double WrapAzimuth(double angleDeg) => CircularStatistics.WrapDegrees180(angleDeg);
 
     /// <summary>Зенитный угол, отражённый в [0, 180]: θ из [180, 360] переходит в 360 − θ</summary>
     public static double FoldZenith(double angleDeg)
     {
-        double a = angleDeg % 360;
-
-        if (a < 0)
-            a += 360;
+        double a = CircularStatistics.WrapDegrees(angleDeg);
 
         return a > 180 ? 360 - a : a;
     }

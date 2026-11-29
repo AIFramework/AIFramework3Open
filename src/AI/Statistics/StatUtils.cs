@@ -51,18 +51,89 @@ public static class StatUtils
     }
 
     /// <summary>
-    /// softmax в лог-пространстве. Результат — вектор нормированных
-    /// экспонент (суммируется в 1), численно устойчив.
+    /// Softmax: exp(xᵢ − LSE(x)) — вероятности, сумма 1. Единственная реализация фреймворка; максимум вычитается
+    /// (через <see cref="LogSumExp(ReadOnlySpan{double})"/>), поэтому большие и малые логиты не дают переполнения и
+    /// пустого результата. Как <c>scipy.special.softmax</c>.
     /// </summary>
-    public static void LogSoftmax(ReadOnlySpan<double> logs, Span<double> target)
+    /// <param name="logits">Логиты (логарифмы ненормированных весов)</param>
+    /// <param name="target">Вероятности той же длины</param>
+    public static void Softmax(ReadOnlySpan<double> logits, Span<double> target)
     {
-        if (target.Length != logs.Length)
+        if (target.Length != logits.Length)
             throw new ArgumentException("Длины span'ов должны совпадать", nameof(target));
 
-        double lse = LogSumExp(logs);
-        for (int i = 0; i < logs.Length; i++)
-            target[i] = Math.Exp(logs[i] - lse);
+        // exp(xᵢ − max) / Σ: сдвиг на максимум убирает переполнение, а деление на сумму точнее, чем вычитание LSE —
+        // у больших логитов LSE теряет младшие разряды (сумма вероятностей уходила от 1 на 5e-14)
+        double max = double.NegativeInfinity;
+        for (int i = 0; i < logits.Length; i++)
+            if (logits[i] > max) max = logits[i];
+
+        // Все логиты −∞ (все веса нулевые): распределение не определено — NaN, как scipy.special.softmax
+        if (double.IsNegativeInfinity(max))
+        {
+            target.Fill(double.NaN);
+            return;
+        }
+
+        double sum = 0;
+        for (int i = 0; i < logits.Length; i++)
+        {
+            target[i] = Math.Exp(logits[i] - max);
+            sum += target[i];
+        }
+
+        for (int i = 0; i < logits.Length; i++)
+            target[i] /= sum;
     }
+
+    /// <summary>Softmax с обратной температурой β: веса exp(β·xᵢ), нормированные к сумме 1.</summary>
+    /// <param name="values">Значения</param>
+    /// <param name="inverseTemperature">Обратная температура β (1/T)</param>
+    /// <returns>Вероятности</returns>
+    public static double[] Softmax(ReadOnlySpan<double> values, double inverseTemperature = 1.0)
+    {
+        var logits = new double[values.Length];
+        for (int i = 0; i < values.Length; i++) logits[i] = inverseTemperature * values[i];
+
+        var target = new double[values.Length];
+        Softmax(logits, target);
+        return target;
+    }
+
+    /// <summary>
+    /// Log-softmax: xᵢ − LSE(x) — логарифмы вероятностей, как <c>scipy.special.log_softmax</c>.
+    /// </summary>
+    /// <param name="logits">Логиты</param>
+    /// <param name="target">Логарифмы вероятностей той же длины</param>
+    public static void LogSoftmaxValues(ReadOnlySpan<double> logits, Span<double> target)
+    {
+        if (target.Length != logits.Length)
+            throw new ArgumentException("Длины span'ов должны совпадать", nameof(target));
+
+        double lse = LogSumExp(logits);
+        for (int i = 0; i < logits.Length; i++)
+            target[i] = logits[i] - lse;
+    }
+
+    /// <summary>
+    /// Прежнее имя <see cref="Softmax(ReadOnlySpan{double}, Span{double})"/>: несмотря на имя, возвращает
+    /// вероятности, а не их логарифмы. Логарифмы — <see cref="LogSoftmaxValues"/>.
+    /// </summary>
+    [Obsolete("Возвращает softmax (вероятности), а не логарифмы: используйте Softmax; логарифмы — LogSoftmaxValues.")]
+    public static void LogSoftmax(ReadOnlySpan<double> logs, Span<double> target) => Softmax(logs, target);
+
+    /// <summary>
+    /// Логистическая функция 1 / (1 + e^(−x)) без переполнения при больших |x| — единственная реализация
+    /// фреймворка, как <c>scipy.special.expit</c>.
+    /// </summary>
+    /// <param name="x">Аргумент</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static double Logistic(double x) => x >= 0 ? 1 / (1 + Math.Exp(-x)) : Math.Exp(x) / (1 + Math.Exp(x));
+
+    /// <summary>Softplus ln(1 + eˣ) без переполнения, как <c>numpy.logaddexp(0, x)</c>.</summary>
+    /// <param name="x">Аргумент</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static double Softplus(double x) => x > 0 ? x + Math.Log(1 + Math.Exp(-x)) : Math.Log(1 + Math.Exp(x));
 
     #endregion
 

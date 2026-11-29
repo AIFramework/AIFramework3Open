@@ -1,5 +1,6 @@
 using System.Numerics;
 using AI.Insights;
+using AI.Units;
 
 namespace AI.Microwave.Propagation;
 
@@ -62,7 +63,7 @@ public sealed class MultipathChannel : IInterpretable
     /// <summary>
     /// Среднее усиление канала, дБ: сумма мощностей путей. Потери на трассе — это число со знаком минус
     /// </summary>
-    public double PathGainDb => 10 * Math.Log10(TotalPower);
+    public double PathGainDb => Decibels.FromPowerRatio(TotalPower);
 
     /// <summary>
     /// Узкополосное усиление на несущей, дБ: |H(0)|², с интерференцией путей — то, что видит
@@ -73,7 +74,7 @@ public sealed class MultipathChannel : IInterpretable
         get
         {
             Complex h = FrequencyResponse(0);
-            return 10 * Math.Log10((h.Real * h.Real) + (h.Imaginary * h.Imaginary));
+            return Decibels.FromPowerRatio((h.Real * h.Real) + (h.Imaginary * h.Imaginary));
         }
     }
 
@@ -120,7 +121,7 @@ public sealed class MultipathChannel : IInterpretable
             return 0;
 
         double strongest = _paths.Max(p => p.Power);
-        double floor = strongest * Math.Pow(10, -thresholdDb / 10);
+        double floor = strongest * Decibels.ToPowerRatio(-thresholdDb);
 
         return _paths.Where(p => p.Power >= floor).Max(p => p.DelaySeconds) - FirstArrivalSeconds;
     }
@@ -191,7 +192,7 @@ public sealed class MultipathChannel : IInterpretable
     /// </remarks>
     public Complex[] ImpulseResponse(double sampleRate, int length, bool relativeToFirstArrival = true)
     {
-        RequirePositive(sampleRate, nameof(sampleRate));
+        Require.Positive(sampleRate, nameof(sampleRate));
         ArgumentOutOfRangeException.ThrowIfNegative(length);
 
         double origin = relativeToFirstArrival ? FirstArrivalSeconds : 0;
@@ -222,7 +223,7 @@ public sealed class MultipathChannel : IInterpretable
     public Complex[] Apply(IReadOnlyList<Complex> input, double sampleRate, double startTimeSeconds = 0, bool relativeToFirstArrival = true)
     {
         ArgumentNullException.ThrowIfNull(input);
-        RequirePositive(sampleRate, nameof(sampleRate));
+        Require.Positive(sampleRate, nameof(sampleRate));
 
         double origin = relativeToFirstArrival ? FirstArrivalSeconds : 0;
         double[] delays = _paths.Select(p => (p.DelaySeconds - origin) * sampleRate).ToArray();
@@ -251,7 +252,7 @@ public sealed class MultipathChannel : IInterpretable
                   + (flat
                       ? "частотная корреляция не опускается до 0,5 — канал частотно-плоский. "
                       : $"полоса когерентности по уровню 0,5 — {Fmt.Num(bandwidth / 1e6, 3)} МГц. ")
-                  + (k > 0 ? $"K-фактор {Fmt.Num(10 * Math.Log10(k), 1)} дБ." : "Прямой видимости нет."))
+                  + (k > 0 ? $"K-фактор {Fmt.Num(Decibels.FromPowerRatio(k), 1)} дБ." : "Прямой видимости нет."))
             .Metric("Путей", Count, null, null, MetricQuality.Unknown, 0)
             .Metric("Среднее усиление", Fmt.Num(PathGainDb, 2), "дБ", "сумма мощностей путей")
             .Metric("Узкополосное усиление", Fmt.Num(NarrowbandGainDb, 2), "дБ", "|H(0)|² с интерференцией путей")
@@ -336,11 +337,6 @@ public sealed class MultipathChannel : IInterpretable
 
     private static double Sinc(double x) => Math.Abs(x) < 1e-12 ? 1 : Math.Sin(Math.PI * x) / (Math.PI * x);
 
-    private static void RequirePositive(double value, string name)
-    {
-        if (!(value > 0) || double.IsInfinity(value))
-            throw new ArgumentOutOfRangeException(name, value, "Значение должно быть конечным и положительным");
-    }
 }
 
 /// <summary>Свёртка с дробными задержками: общая для детерминированного и стохастического каналов</summary>

@@ -128,6 +128,9 @@ public static class PhysicalConstants
         /// <summary>Ноль градусов Цельсия в кельвинах (точно)</summary>
         public const double Icepoint = 273.15;
 
+        /// <summary>Атомная единица массы (дальтон), кг; CODATA 2022</summary>
+        public const double AtomicMassConstant = 1.66053906892e-27;
+
         /// <summary>Гравитационная постоянная, м³/(кг·с²); CODATA 2022</summary>
         public const double GravitationalConstant = 6.67430e-11;
 
@@ -169,7 +172,7 @@ public static class PhysicalConstants
         public static Measurement NeutronMass { get; } = new(new Quantity(1.67492750056e-27, Dimension.MassDim), 0.00000000085e-27);
 
         /// <summary>Атомная единица массы</summary>
-        public static Measurement AtomicMassUnit { get; } = new(new Quantity(1.66053906892e-27, Dimension.MassDim), 0.00000000052e-27);
+        public static Measurement AtomicMassUnit { get; } = new(new Quantity(Values.AtomicMassConstant, Dimension.MassDim), 0.00000000052e-27);
 
         /// <summary>Постоянная тонкой структуры</summary>
         public static Measurement FineStructureConstant { get; } = new(Quantity.Dimensionless(7.2973525643e-3), 0.0000000011e-3);

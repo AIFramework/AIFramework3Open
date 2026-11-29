@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AI.Distances;
 
 namespace AI.NLP.Similarity;
 
@@ -81,12 +82,7 @@ public sealed class MinHash
     /// <summary>Точный коэффициент Жаккара двух множеств: для проверки оценки и для малых множеств</summary>
     public static double Jaccard<T>(IReadOnlySet<T> a, IReadOnlySet<T> b)
     {
-        if (a is null) throw new ArgumentNullException(nameof(a));
-        if (b is null) throw new ArgumentNullException(nameof(b));
-        if (a.Count == 0 && b.Count == 0) return 0;
-
-        int common = a.Count(b.Contains);
-        return (double)common / (a.Count + b.Count - common);
+        return BaseDist.JaccardCoef(a, b);
     }
 
     /// <summary>64-битный хеш строки (FNV-1a)</summary>

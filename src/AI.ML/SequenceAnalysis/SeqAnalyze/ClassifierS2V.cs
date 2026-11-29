@@ -2,6 +2,7 @@ using AI.DataStructs.Algebraic;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AI.HighLevelFunctions;
 
 namespace AI.ML.SequenceAnalysis.SeqAnalyze;
 
@@ -150,17 +151,10 @@ public class ClassifierS2V
     }
 
     // Активация
-    private Vector SoftMax(Vector inp)
-    {
-        Vector outp = inp.Transform(Math.Exp);
-        return outp / outp.Sum();
-    }
+    private static Vector SoftMax(Vector inp) => ActivationFunctions.Softmax(inp);
 
     // Активация
-    private Vector Sigmoid(Vector inp)
-    {
-        return inp.Transform(x => 1.0 / (1 + Math.Exp(-x)));
-    }
+    private static Vector Sigmoid(Vector inp) => ActivationFunctions.Sigmoid(inp);
 
     /// <summary>
     /// Добавление правила для классификатора

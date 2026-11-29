@@ -13,7 +13,6 @@ namespace AI.Earth.Geodesy;
 /// </remarks>
 public static class SphericalGeometry
 {
-    private const double Degree = Math.PI / 180.0;
 
     /// <summary>
     /// Угол сферического треугольника abc при вершине b: угол между дугами больших кругов из b в a и из b в c.
@@ -33,7 +32,7 @@ public static class SphericalGeometry
             return double.NaN;
 
         var normal = Cross(toA, toC);
-        return Math.Atan2(Math.Sqrt(Dot(normal, normal)), Dot(toA, toC)) / Degree;
+        return Math.Atan2(Math.Sqrt(Dot(normal, normal)), Dot(toA, toC)) * Angles.DegreesPerRadian;
     }
 
     /// <summary>

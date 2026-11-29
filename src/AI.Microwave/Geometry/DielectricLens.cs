@@ -1,6 +1,7 @@
 ﻿using AI.Microwave.Models;
 using AI.Solvers.Math.Core.Numerics;
 using AI.Solvers.Math.Core.Solvers;
+using AI.Units;
 
 namespace AI.Microwave.Geometry;
 
@@ -89,7 +90,7 @@ public sealed class DielectricLens
 
         double radius = diameterM / 2.0;
         double thetaMax = ThetaForRadius(radius);
-        RimHalfAngleDeg = thetaMax * 180.0 / Math.PI;
+        RimHalfAngleDeg = thetaMax * Angles.DegreesPerRadian;
 
         CenterThicknessM = AxialAt(thetaMax) - focalLengthM + edgeThicknessM;
 

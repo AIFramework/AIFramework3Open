@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using AI.DataStructs.Algebraic;
+using AI.Units;
 using Vector = AI.DataStructs.Algebraic.Vector;
 
 namespace AI.DSP.Multirate;
@@ -81,7 +82,7 @@ public static class CicDesign
     public static double StageAliasAttenuation(int factor, double bandRatio)
     {
         double x = Math.PI * (1 - bandRatio);
-        return -20 * Math.Log10(Math.Abs(Math.Sin(x) / (factor * Math.Sin(x / factor))));
+        return -Decibels.FromAmplitudeRatio(Math.Abs(Math.Sin(x) / (factor * Math.Sin(x / factor))));
     }
 
     /// <summary>
@@ -100,7 +101,7 @@ public static class CicDesign
     /// <param name="bandEdge">ω_b — граница полосы сигнала, рад/отсчёт на частоте ИГФ.</param>
     /// <param name="droopDb">Допустимый спад δ_пр, дБ.</param>
     public static int MaximumStages(int length, double bandEdge, double droopDb)
-        => (int)Math.Floor(droopDb / (-20 * Math.Log10(StageAmplitude(bandEdge, length))));
+        => (int)Math.Floor(droopDb / (-Decibels.FromAmplitudeRatio(StageAmplitude(bandEdge, length))));
 
     /// <summary>
     /// Проверка параметров ИГФ: 64-битного накопителя должно хватать на рост K·log₂R разрядов.

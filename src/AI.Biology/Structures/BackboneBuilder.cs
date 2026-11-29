@@ -1,6 +1,7 @@
 using AI.Biology.Sequences;
 using AI.Geometry.Primitives;
 using AI.Solvers.Chem.Structures;
+using AI.Units;
 
 namespace AI.Biology.Structures;
 
@@ -84,7 +85,7 @@ public static class BackboneBuilder
         nitrogen[0] = Vector3.Zero;
         alpha[0] = new Vector3(NitrogenAlpha, 0, 0);
 
-        double inner = (180 - AngleNitrogenAlphaCarbon) * Math.PI / 180;
+        double inner = (180 - AngleNitrogenAlphaCarbon) * Angles.RadiansPerDegree;
         carbon[0] = alpha[0] + (new Vector3(Math.Cos(inner), Math.Sin(inner), 0) * AlphaCarbon);
 
         for (int i = 0; i + 1 < n; i++)
@@ -137,8 +138,8 @@ public static class BackboneBuilder
         Vector3 normal = (b - a).Cross(bc).Normalized;
         Vector3 inPlane = normal.Cross(bc);
 
-        double theta = angle * Math.PI / 180;
-        double tau = torsion * Math.PI / 180;
+        double theta = angle * Angles.RadiansPerDegree;
+        double tau = torsion * Angles.RadiansPerDegree;
 
         return c
             + (bc * (-bond * Math.Cos(theta)))

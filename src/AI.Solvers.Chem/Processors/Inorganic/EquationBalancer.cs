@@ -322,20 +322,8 @@ public class EquationBalancer
         return null;
     }
 
-    private static long Gcd(long a, long b)
-    {
-        a = Math.Abs(a);
-        b = Math.Abs(b);
-
-        while (b != 0)
-        {
-            long temp = b;
-            b = a % b;
-            a = temp;
-        }
-
-        return a == 0 ? 1 : a;
-    }
+    // НОД(0, 0) здесь 1: строка из нулей не делится
+    private static long Gcd(long a, long b) => IntegerMath.Gcd(a, b) is var g && g != 0 ? g : 1;
 
     private static string FormatBalancedEquation(List<MolecularFormula> reactants,
                                                  List<MolecularFormula> products,

@@ -106,10 +106,10 @@ public sealed class UnitCell
         Beta = beta;
         Gamma = gamma;
 
-        double cosAlpha = Math.Cos(alpha * Math.PI / 180);
-        double cosBeta = Math.Cos(beta * Math.PI / 180);
-        double cosGamma = Math.Cos(gamma * Math.PI / 180);
-        double sinGamma = Math.Sin(gamma * Math.PI / 180);
+        double cosAlpha = Math.Cos(alpha * Angles.RadiansPerDegree);
+        double cosBeta = Math.Cos(beta * Angles.RadiansPerDegree);
+        double cosGamma = Math.Cos(gamma * Angles.RadiansPerDegree);
+        double sinGamma = Math.Sin(gamma * Angles.RadiansPerDegree);
 
         double factor = 1 - (cosAlpha * cosAlpha) - (cosBeta * cosBeta) - (cosGamma * cosGamma)
             + (2 * cosAlpha * cosBeta * cosGamma);
@@ -226,7 +226,7 @@ public sealed class UnitCell
         double d = InterplanarSpacing(h, k, l);
         double sine = wavelength / (2 * d);
 
-        return sine is > 1 or <= 0 ? double.NaN : Math.Asin(sine) * 180 / Math.PI;
+        return sine is > 1 or <= 0 ? double.NaN : Math.Asin(sine) * Angles.DegreesPerRadian;
     }
 
     /// <summary>

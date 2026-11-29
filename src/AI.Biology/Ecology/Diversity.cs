@@ -1,3 +1,6 @@
+using AI.Statistics;
+using AI.Distances;
+
 namespace AI.Biology.Ecology;
 
 /// <summary>
@@ -35,19 +38,9 @@ public static class Diversity
     /// </remarks>
     public static double Shannon(IReadOnlyList<int> abundances)
     {
-        double total = Total(abundances);
-        double sum = 0;
+        Total(abundances);
 
-        foreach (int count in abundances)
-        {
-            if (count <= 0)
-                continue;
-
-            double share = count / total;
-            sum -= share * Math.Log(share);
-        }
-
-        return sum;
+        return Statistic.Entropy(abundances.Select(count => (double)count).ToArray());
     }
 
     /// <summary>
@@ -110,13 +103,8 @@ public static class Diversity
     /// <param name="second">Виды второго сообщества</param>
     public static double Jaccard(IReadOnlySet<string> first, IReadOnlySet<string> second)
     {
-        ArgumentNullException.ThrowIfNull(first);
-        ArgumentNullException.ThrowIfNull(second);
-
-        int shared = first.Count(second.Contains);
-        int union = first.Count + second.Count - shared;
-
-        return union == 0 ? 1.0 : (double)shared / union;
+        // Экологическое соглашение: два пустых сообщества тождественны — 1 (канон по умолчанию даёт 0)
+        return BaseDist.JaccardCoef(first, second, bothEmpty: 1.0);
     }
 
     /// <summary>

@@ -41,9 +41,9 @@ public static class WebMercator
     /// <param name="point">Географическая точка</param>
     public static PlanarPoint Project(GeoPoint point)
     {
-        double latitude = Math.Clamp(point.Latitude, -MaxLatitude, MaxLatitude) * Math.PI / 180;
+        double latitude = Math.Clamp(point.Latitude, -MaxLatitude, MaxLatitude) * Angles.RadiansPerDegree;
 
-        double easting = Radius * point.Longitude * Math.PI / 180;
+        double easting = Radius * point.Longitude * Angles.RadiansPerDegree;
         double northing = Radius * Math.Log(Math.Tan((Math.PI / 4) + (latitude / 2)));
 
         return new PlanarPoint(easting, northing);
@@ -53,8 +53,8 @@ public static class WebMercator
     /// <param name="point">Точка проекции</param>
     public static GeoPoint Unproject(PlanarPoint point)
     {
-        double longitude = point.Easting / Radius * 180 / Math.PI;
-        double latitude = ((2 * Math.Atan(Math.Exp(point.Northing / Radius))) - (Math.PI / 2)) * 180 / Math.PI;
+        double longitude = point.Easting / Radius * Angles.DegreesPerRadian;
+        double latitude = ((2 * Math.Atan(Math.Exp(point.Northing / Radius))) - (Math.PI / 2)) * Angles.DegreesPerRadian;
 
         return new GeoPoint(latitude, GeoPoint.Normalize(longitude));
     }
@@ -66,7 +66,7 @@ public static class WebMercator
     {
         ArgumentOutOfRangeException.ThrowIfNegative(zoom);
 
-        double latitude = Math.Clamp(point.Latitude, -MaxLatitude, MaxLatitude) * Math.PI / 180;
+        double latitude = Math.Clamp(point.Latitude, -MaxLatitude, MaxLatitude) * Angles.RadiansPerDegree;
         int count = 1 << zoom;
 
         int x = (int)Math.Floor((point.Longitude + 180) / 360 * count);
@@ -84,7 +84,7 @@ public static class WebMercator
 
         double longitude = ((double)tile.X / count * 360) - 180;
         double n = Math.PI - (2 * Math.PI * tile.Y / count);
-        double latitude = 180 / Math.PI * Math.Atan(Math.Sinh(n));
+        double latitude = Angles.DegreesPerRadian * Math.Atan(Math.Sinh(n));
 
         return new GeoPoint(latitude, longitude);
     }
@@ -101,7 +101,7 @@ public static class WebMercator
     /// поэтому Гренландия и выглядит с Африку.
     /// </remarks>
     public static double GroundResolution(double latitude, int zoom, int tileSize = 256)
-        => Math.Cos(latitude * Math.PI / 180) * 2 * Math.PI * Radius / (tileSize * (1 << zoom));
+        => Math.Cos(latitude * Angles.RadiansPerDegree) * 2 * Math.PI * Radius / (tileSize * (1 << zoom));
 }
 
 /// <summary>Координаты в проекции Гаусса — Крюгера с номером зоны</summary>
@@ -154,7 +154,7 @@ public static class Utm
         Ellipsoid model = ellipsoid.SemiMajorAxis <= 0 ? Ellipsoid.Wgs84 : ellipsoid;
 
         int zone = ZoneFor(point.Longitude);
-        double lambda0 = CentralMeridian(zone) * Math.PI / 180;
+        double lambda0 = CentralMeridian(zone) * Angles.RadiansPerDegree;
 
         double a = model.SemiMajorAxis;
         double e2 = model.EccentricitySquared;
@@ -229,7 +229,7 @@ public static class Utm
             + ((5 - (2 * c1) + (28 * t1) - (3 * c1 * c1) + (8 * ep2) + (24 * t1 * t1)) * Math.Pow(d, 5) / 120)) / cosPhi1;
 
         return new GeoPoint(
-            latitude * 180 / Math.PI,
-            GeoPoint.Normalize((CentralMeridian(point.Zone) * Math.PI / 180 + longitude) * 180 / Math.PI));
+            latitude * Angles.DegreesPerRadian,
+            GeoPoint.Normalize((CentralMeridian(point.Zone) * Angles.RadiansPerDegree + longitude) * Angles.DegreesPerRadian));
     }
 }

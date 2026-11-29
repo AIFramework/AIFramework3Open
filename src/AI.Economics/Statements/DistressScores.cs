@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AI.Insights;
+using AI.Statistics;
 
 namespace AI.Economics.Statements;
 
@@ -345,7 +346,7 @@ public static class DistressScores
         };
 
         double o = components.Sum(c => c.Contribution);
-        double probability = 1.0 / (1.0 + Math.Exp(-o));
+        double probability = StatUtils.Logistic(o);
 
         return new DistressScore
         {

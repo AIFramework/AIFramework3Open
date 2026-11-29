@@ -4,6 +4,7 @@ using AI.Script.Binding;
 using AI.Script.Runtime;
 using AI.Script.Semantics;
 using AI.Statistics;
+using AI.Units;
 
 namespace AI.Script.Std;
 
@@ -386,7 +387,7 @@ public static partial class StatModule
 
         if (noise == 0) return double.PositiveInfinity;
 
-        return 10 * Math.Log10(power / noise);
+        return Decibels.FromPowerRatio(power / noise);
     }
 
     private static Vector Require(Vector v, string name) =>

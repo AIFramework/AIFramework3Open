@@ -1,4 +1,5 @@
 using AI.DataStructs.Algebraic;
+using AI.Units;
 
 namespace AI.Physics.Acoustics;
 
@@ -34,9 +35,9 @@ public static class OctaveBands
 
         double energy = 0;
         foreach (double level in levels)
-            energy += Math.Pow(10.0, level / 10.0);
+            energy += Decibels.ToPowerRatio(level);
 
-        return 10.0 * Math.Log10(energy);
+        return Decibels.FromPowerRatio(energy);
     }
 
     /// <summary>Уровень звука с коррекцией А по октавному спектру, дБА</summary>

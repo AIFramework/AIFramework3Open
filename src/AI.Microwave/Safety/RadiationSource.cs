@@ -88,14 +88,14 @@ public class RadiationSource
 
     /// <summary>Мощность, подведённая к антенне с учётом фидера и режима работы, Вт.</summary>
     public double RadiatedPowerW
-        => TransmitPowerW * MicrowavePhysics.FromDb(-FeederLossDb)
+        => TransmitPowerW * Decibels.ToPowerRatio(-FeederLossDb)
            * Math.Clamp(DutyCycle, 0, 1) * Math.Clamp(PowerReductionFactor, 0, 1);
 
     /// <summary>Эквивалентная изотропно излучаемая мощность, Вт.</summary>
-    public double EirpW => RadiatedPowerW * MicrowavePhysics.FromDb(GainDbi);
+    public double EirpW => RadiatedPowerW * Decibels.ToPowerRatio(GainDbi);
 
     /// <summary>ЭИИМ в дБм.</summary>
-    public double EirpDbm => 10.0 * Math.Log10(EirpW * 1000.0);
+    public double EirpDbm => Decibels.FromPowerRatio(EirpW * 1000.0);
 
     /// <summary>Эквивалентный диаметр раскрыва равной площади, м.</summary>
     public double EquivalentApertureDiameterM
@@ -151,9 +151,9 @@ public class RadiationSource
         double ground = Math.Sqrt(dx * dx + dy * dy);
         double range = Math.Sqrt(ground * ground + dz * dz);
 
-        double bearing = Math.Atan2(dx, dy) * 180.0 / Math.PI;
+        double bearing = Math.Atan2(dx, dy) * Angles.DegreesPerRadian;
         double elevation = ground > 0 || dz != 0
-            ? Math.Atan2(dz, ground) * 180.0 / Math.PI
+            ? Math.Atan2(dz, ground) * Angles.DegreesPerRadian
             : 0.0;
 
         // Наклон вниз опускает луч, поэтому цель ниже горизонта оказывается

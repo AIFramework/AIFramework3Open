@@ -198,7 +198,7 @@ public class MixtureModel : IDistributionWithoutParams, ISamplableDistribution
         if (!anyFinite) return _weights.Clone();
 
         double[] target = new double[logs.Length];
-        StatUtils.LogSoftmax(logs, target);
+        StatUtils.Softmax(logs, target);
         return new Vector(target);
     }
 
@@ -226,7 +226,7 @@ public class MixtureModel : IDistributionWithoutParams, ISamplableDistribution
         if (!anyFinite) return _weights.Clone();
 
         double[] target = new double[logs.Length];
-        StatUtils.LogSoftmax(logs, target);
+        StatUtils.Softmax(logs, target);
         return new Vector(target);
     }
 

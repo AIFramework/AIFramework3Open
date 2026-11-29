@@ -39,8 +39,8 @@ public static class CueCombination
 
         foreach ((double estimate, double sd) in cues)
         {
-            Numerics.RequireFinite(estimate, nameof(cues));
-            Numerics.RequirePositive(sd, nameof(cues));
+            Require.Finite(estimate, nameof(cues));
+            Require.Positive(sd, nameof(cues));
 
             precision += 1 / (sd * sd);
             weighted += estimate / (sd * sd);

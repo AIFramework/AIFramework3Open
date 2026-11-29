@@ -1,4 +1,6 @@
-﻿namespace AI.Microwave.Geometry;
+﻿using AI.Units;
+
+namespace AI.Microwave.Geometry;
 
 /// <summary>
 /// Параболоид вращения z = r^2 / (4f): зеркало осесимметричной антенны.
@@ -35,7 +37,7 @@ public sealed class Paraboloid
     /// половину нужного угла, и от этой половины назначал ДН облучателя.
     /// </remarks>
     public double RimHalfAngleDeg
-        => 2.0 * Math.Atan(DiameterM / (4.0 * FocalLengthM)) * 180.0 / Math.PI;
+        => 2.0 * Math.Atan(DiameterM / (4.0 * FocalLengthM)) * Angles.DegreesPerRadian;
 
     /// <summary>
     /// Площадь отражающей поверхности, м^2:

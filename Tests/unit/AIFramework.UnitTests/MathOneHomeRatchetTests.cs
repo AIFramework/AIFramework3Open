@@ -67,10 +67,10 @@ public sealed partial class MathOneHomeRatchetTests
     /// </summary>
     private static readonly Dictionary<string, int> s_constantLiterals = new(StringComparer.Ordinal)
     {
-        // Таблицы: PhysicalConstants (Values и неопределённости), EarthConstants, определения единиц в Si
-        ["src/AI/Units/PhysicalConstants.cs"] = 13,
+        // Таблицы: PhysicalConstants (Values и неопределённости), EarthConstants. Si берёт числа из таблиц
+        // (атмосфера, электронвольт, дальтон, 0 °C — прежде записаны второй раз)
+        ["src/AI/Units/PhysicalConstants.cs"] = 15,
         ["src/AI/Units/EarthConstants.cs"] = 5,
-        ["src/AI/Units/Si.cs"] = 2,
         // Стандартная атмосфера 1976 года: R* = 8.31432 — число стандарта, а не CODATA;
         // с другим значением давления расходятся с таблицами стандарта
         ["src/AI.Physics/Fluids/StandardAtmosphere.cs"] = 1,
@@ -78,7 +78,11 @@ public sealed partial class MathOneHomeRatchetTests
         ["src/AI.Microwave/Propagation/ItuP1812.cs"] = 1,
         // Примеры вызова в справке AI-скрипта: числа пишет человек в своём скрипте
         ["src/AI.Script.Science/PhysModule.cs"] = 1,
-        ["src/AI.Script.Science/PhysModule.Matter.cs"] = 1,
+        ["src/AI.Script.Science/PhysModule.Matter.cs"] = 2,
+        // Подписи формул в текстовых ответах калькуляторов («t½ = 0.693/k»): само вычисление — Math.Log(2)
+        ["src/AI.Solvers.Chem/Core/HelpSystem.cs"] = 1,
+        ["src/AI.Solvers.Chem/Processors/Medical/PharmacokineticCalculator.cs"] = 2,
+        ["src/AI.Solvers.Chem/Processors/Physical/KineticsCalculator.cs"] = 1,
     };
 
     [Fact]
@@ -290,7 +294,7 @@ public sealed partial class MathOneHomeRatchetTests
         // деление отрезка интегрирования
         ["src/AI.Solvers.Math/Core/Numerics/Quadrature.cs"] = 2,
         // минимум по Бренту шаг в шаг как scipy.optimize.fminbound — другое понятие
-        ["src/AI.DSP/IIR/Brent.cs"] = 2,
+        ["src/AI/HighLevelFunctions/ScalarMinimizer.cs"] = 2,
         // двоичный поиск по упорядоченному массиву
         ["src/AI.Economics/Cohorts/RetentionFitter.cs"] = 1,
         ["src/AI.Script/Syntax/SourceText.cs"] = 1,
@@ -298,6 +302,144 @@ public sealed partial class MathOneHomeRatchetTests
         ["src/AI.ML/Classification/LinearModelTools/NonIterative.cs"] = 1,
         ["src/AI.ClassicMath/Calculator/Libs/Algebra/EquationLib.cs"] = 1,
     };
+
+    /// <summary>
+    /// Энтропия по формуле p·log p. Было 3 копии вне NWaves (Biology Shannon, Psychology Хик) и два логарифма
+    /// правдоподобия модели с константой; канон — <c>Statistic.Entropy</c> (как scipy.stats.entropy).
+    /// </summary>
+    private static readonly Dictionary<string, int> s_entropy = new(StringComparer.Ordinal)
+    {
+        ["src/AI/Statistics/Statistic.Entropy.cs"] = 1,
+    };
+
+    [Fact]
+    public void Entropy_IsDefinedInOneHome() => AssertRatchet(
+        "энтропия Шеннона — AI.Statistics.Statistic.Entropy",
+        new Regex(@"(\b\w+)\s*\*\s*Math\.Log2?\(\s*\1\s*\)"),
+        s_entropy);
+
+    /// <summary>
+    /// НОД алгоритмом Евклида (шаг b = a mod b). Было 7 копий в 5 сборках; канон — <c>IntegerMath.Gcd</c>,
+    /// для BigInteger — BCL <c>BigInteger.GreatestCommonDivisor</c>. Вставленный NWaves (<c>m = n % (n = m)</c>)
+    /// уходит вместе с ним.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_gcd = new(StringComparer.Ordinal)
+    {
+        ["src/AI/HighLevelFunctions/IntegerMath.cs"] = 1,
+        ["src/AI.DSP/BackEnds/DSP/NWaves/Utils/MathUtils.cs"] = 1,
+    };
+
+    [Fact]
+    public void Gcd_IsDefinedInOneHome() => AssertRatchet(
+        "НОД — AI.HighLevelFunctions.IntegerMath.Gcd",
+        new Regex(@"\(\s*a\s*,\s*b\s*\)\s*=\s*\(\s*b\s*,\s*a\s*%\s*b\s*\)|\bb\s*=\s*a\s*%\s*b\s*;|\bm\s*=\s*n\s*%\s*\(\s*n\s*=\s*m\s*\)"),
+        s_gcd);
+
+    /// <summary>
+    /// Логистическая функция по формуле 1 / (1 + e^(−x)). Было около 15 копий (Econometrics, Economics, Psychology,
+    /// Fuzzy, AI.ML, ClassifierS2V); канон — <c>StatUtils.Logistic</c>. AI.ImageEditor не ссылается на ядро.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_logistic = new(StringComparer.Ordinal)
+    {
+        ["src/AI/Statistics/StatUtils.cs"] = 1,
+        // контраст изображения; сборка без ссылки на ядро AI
+        ["src/AI.ImageEditor/Filters/PointFilters.cs"] = 1,
+    };
+
+    [Fact]
+    public void Logistic_IsDefinedInOneHome() => AssertRatchet(
+        "логистическая функция — AI.Statistics.StatUtils.Logistic",
+        new Regex(@"1(?:\.0)?\s*/\s*\(\s*1(?:\.0)?\s*\+\s*Math\.Exp\("),
+        s_logistic);
+
+    /// <summary>
+    /// Softmax и log-sum-exp по формуле exp(x − max). Было около 10 копий (MultinomialLogit, ChoiceRules, ItemResponse,
+    /// ActivationFunctions, ClassifierS2V без вычитания максимума, ClassifierWithLLM без вычитания, Script.Nn,
+    /// смеси распределений ядра); канон — <c>StatUtils.Softmax</c> и <c>LogSumExp</c>.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_softmax = new(StringComparer.Ordinal)
+    {
+        // LogSumExp и Softmax
+        ["src/AI/Statistics/StatUtils.cs"] = 2,
+    };
+
+    [Fact]
+    public void Softmax_IsDefinedInOneHome() => AssertRatchet(
+        "softmax и log-sum-exp — AI.Statistics.StatUtils.Softmax / LogSumExp",
+        new Regex(@"Math\.Exp\([^()]*-\s*max\w*\s*\)"),
+        s_softmax);
+
+    /// <summary>
+    /// Приведение угла остатком от деления на 360. Было 12 копий в AI.Earth, AI.Microwave, AI.Charts с разными
+    /// границами; канон — <c>CircularStatistics.WrapDegrees</c> [0; 360) и <c>WrapDegrees180</c> (−180; 180].
+    /// Остаток — целые индексы таблицы диаграммы и сумма положительных углов.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_angleWrap = new(StringComparer.Ordinal)
+    {
+        // азимут сектора: сумма положительных слагаемых
+        ["src/AI.Microwave/Coverage/CoverageScene.cs"] = 1,
+        // целые индексы таблицы диаграммы направленности с шагом 1°
+        ["src/AI.Microwave/Safety/AntennaPattern.cs"] = 4,
+    };
+
+    [Fact]
+    public void AngleWrap_IsDefinedInOneHome() => AssertRatchet(
+        "приведение угла — AI.Statistics.CircularStatistics.WrapDegrees / WrapDegrees180",
+        new Regex(@"%\s*360(?:\.0)?\b"),
+        s_angleWrap);
+
+    /// <summary>
+    /// Градусы ↔ радианы по формуле π/180 и 180/π. Было около 80 записей в строке в 12 сборках и три
+    /// <c>const Degree</c> в AI.Earth; осталась одна — <c>AI.Units.Angles</c>.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_degreeFactor = new(StringComparer.Ordinal)
+    {
+        ["src/AI/Units/Angles.cs"] = 2,
+    };
+
+    [Fact]
+    public void DegreeRadianFactor_IsWrittenOnce() => AssertRatchet(
+        "перевод градусов и радиан — AI.Units.Angles",
+        new Regex(@"Math\.PI\s*/\s*180|180(?:\.0)?\s*/\s*Math\.PI"),
+        s_degreeFactor);
+
+    /// <summary>
+    /// Децибелы по формуле: 10·lg, 20·lg и обратные 10^(x/10), 10^(x/20). Было около 70 записей в строке
+    /// (Microwave, DSP, Physics, ядро, скрипт) и два помощника в AI.Microwave; осталась одна — <c>AI.Units.Decibels</c>.
+    /// Остаток — вставленный код NWaves, уходит вместе с ним.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_decibels = new(StringComparer.Ordinal)
+    {
+        ["src/AI/Units/Decibels.cs"] = 4,
+        ["src/AI.DSP/BackEnds/DSP/NWaves/Filters/ChebyshevI/PrototypeChebyshevI.cs"] = 1,
+        ["src/AI.DSP/BackEnds/DSP/NWaves/Filters/ChebyshevII/PrototypeChebyshevII.cs"] = 1,
+        ["src/AI.DSP/BackEnds/DSP/NWaves/Filters/Elliptic/PrototypeElliptic.cs"] = 4,
+        ["src/AI.DSP/BackEnds/DSP/NWaves/Filters/Fda/Remez.cs"] = 2,
+        ["src/AI.DSP/BackEnds/DSP/NWaves/Operations/SpectralSubtractor.cs"] = 1,
+        ["src/AI.DSP/BackEnds/DSP/NWaves/Utils/Scale.cs"] = 7,
+    };
+
+    [Fact]
+    public void Decibels_AreWrittenOnce() => AssertRatchet(
+        "децибелы — AI.Units.Decibels",
+        new Regex(@"(?<![\w.])(?:10|20)(?:\.0)?\s*\*\s*Math\.Log10|Math\.Pow\(\s*10(?:\.0)?\s*,[^;]{0,40}/\s*(?:10|20)(?:\.0)?\s*\)"),
+        s_decibels);
+
+    /// <summary>
+    /// Минимум функции одной переменной: золотое сечение по формуле — (3 − √5)/2, (√5 − 1)/2 или 0,618…
+    /// Было 3 копии (AI.DSP Brent internal, AI.Biology TreeLikelihood, AI.Physics DecayChain), стала одна —
+    /// <c>AI.HighLevelFunctions.ScalarMinimizer</c>.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_goldenSection = new(StringComparer.Ordinal)
+    {
+        ["src/AI/HighLevelFunctions/ScalarMinimizer.cs"] = 1,
+    };
+
+    [Fact]
+    public void ScalarMinimum_IsDefinedInOneHome() => AssertRatchet(
+        "минимум функции одной переменной — AI.HighLevelFunctions.ScalarMinimizer (Брент, как scipy fminbound)",
+        new Regex(@"0\.618033988|0\.381966|3(?:\.0)?\s*-\s*Math\.Sqrt\(\s*5|Math\.Sqrt\(\s*5(?:\.0)?\s*\)\s*-\s*1"),
+        s_goldenSection);
 
     [Fact]
     public void RootSearch_IsDefinedInOneHome() => AssertRatchet(
@@ -604,7 +746,8 @@ public sealed partial class MathOneHomeRatchetTests
     [GeneratedRegex(@"676\.5203681218851|0\.254829592|1\.061405429|0\.3275911|LanczosCoefficients")]
     private static partial Regex HandRolledApproximation();
 
-    // c, h, e, k, N_A, R, F, σ, g, атмосфера, G, ε₀, μ₀; радиусы и масса Земли, сжатие WGS 84
-    [GeneratedRegex(@"(?<![\w.])(?:299_?792_?458|6\.626\d*e-34|1\.602\d*e-19|1\.380\d*e-23|6\.022\d*e\+?23|8\.314\d*|96_?485(?:\.\d+)?|5\.670\d*e-0?8|9\.80665|101_?325(?:\.0)?|6\.67\d*e-11|8\.854\d*e-12|1\.2566\d*e-0?6|6_?371(?:_?\d{3})?(?:\.\d+)?(?:e\d)?|6\.371e6|6_?378_?137(?:\.0)?|6_?378_?245(?:\.0)?|298\.257\d*|5\.972\d*e24|0\.0821\d*|0\.08206\d*|376\.73\d*|4e-7 \* Math\.PI)(?![\w.]*\d)")]
+    // c, h, e, k, N_A, R, F, σ, g, атмосфера, G, ε₀, μ₀; радиусы и масса Земли, сжатие WGS 84; 0 °C в кельвинах,
+    // округлённый ln 2 (0,693), атомная единица массы, hc в эВ·нм
+    [GeneratedRegex(@"(?<![\w.])(?:299_?792_?458|6\.626\d*e-34|1\.602\d*e-19|1\.380\d*e-23|6\.022\d*e\+?23|8\.314\d*|96_?485(?:\.\d+)?|5\.670\d*e-0?8|9\.80665|101_?325(?:\.0)?|6\.67\d*e-11|8\.854\d*e-12|1\.2566\d*e-0?6|6_?371(?:_?\d{3})?(?:\.\d+)?(?:e\d)?|6\.371e6|6_?378_?137(?:\.0)?|6_?378_?245(?:\.0)?|298\.257\d*|5\.972\d*e24|0\.0821\d*|0\.08206\d*|376\.73\d*|4e-7 \* Math\.PI|273\.15|0\.693\b|1\.660539\d*e-27|1239\.84\d*)(?![\w.]*\d)")]
     private static partial Regex ConstantLiteral();
 }

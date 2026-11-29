@@ -177,7 +177,7 @@ public static class GasDynamics
         double k = Math.Sqrt((gamma + 1) / (gamma - 1));
         double s = Math.Sqrt((mach * mach) - 1);
 
-        return ((k * Math.Atan(s / k)) - Math.Atan(s)) * 180 / Math.PI;
+        return ((k * Math.Atan(s / k)) - Math.Atan(s)) * Angles.DegreesPerRadian;
     }
 
     /// <summary>Число Маха по углу Прандтля — Майера</summary>

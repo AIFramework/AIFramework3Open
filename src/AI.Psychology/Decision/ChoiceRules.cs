@@ -1,4 +1,5 @@
 using AI.Psychology.Internal;
+using AI.Statistics;
 
 namespace AI.Psychology.Decision;
 
@@ -34,13 +35,9 @@ public static class ChoiceRules
             throw new ArgumentOutOfRangeException(nameof(inverseTemperature), "Обратная температура — конечное неотрицательное число");
 
         foreach (double v in values)
-            Numerics.RequireFinite(v, nameof(values));
+            Require.Finite(v, nameof(values));
 
-        double max = values.Max();
-        double[] exp = values.Select(v => Math.Exp(inverseTemperature * (v - max))).ToArray();
-        double sum = exp.Sum();
-
-        return exp.Select(e => e / sum).ToArray();
+        return StatUtils.Softmax(values.ToArray(), inverseTemperature);
     }
 
     /// <summary>Правило Люса: pᵢ = sᵢ/Σsⱼ</summary>
@@ -53,7 +50,7 @@ public static class ChoiceRules
             throw new ArgumentException("Нужен хотя бы один вариант", nameof(strengths));
 
         foreach (double s in strengths)
-            Numerics.RequirePositive(s, nameof(strengths));
+            Require.Positive(s, nameof(strengths));
 
         double sum = strengths.Sum();
 

@@ -1,5 +1,6 @@
 using AI.DataStructs.Algebraic;
 using System;
+using AI.Units;
 
 namespace AI.DSP.DSPCore;
 
@@ -81,7 +82,7 @@ public class AmplitudeSpectr : ISpectr
     {
         IsDbScale = isDbScale;
         Freq = channel.Freq();
-        Data = IsDbScale ? channel.GetSpectr().Transform(x => 20 * Math.Log10(Math.Max(x, 1e-30))) : channel.GetSpectr();
+        Data = IsDbScale ? channel.GetSpectr().Transform(x => Decibels.FromAmplitudeRatio(Math.Max(x, 1e-30))) : channel.GetSpectr();
         Name = "Спектр [\"" + channel.Name + "\"]";
         XLabel = "Частота [Гц]";
         YLabel = "Амплитуда " + (IsDbScale ? "[db]" : channel.YName());
@@ -97,7 +98,7 @@ public class AmplitudeSpectr : ISpectr
     {
         IsDbScale = isDbScale;
         Freq = channel.Freq();
-        Data = IsDbScale ? channel.GetSpectr(windowWFunc).Transform(x => 20 * Math.Log10(Math.Max(x, 1e-30))) : channel.GetSpectr(windowWFunc);
+        Data = IsDbScale ? channel.GetSpectr(windowWFunc).Transform(x => Decibels.FromAmplitudeRatio(Math.Max(x, 1e-30))) : channel.GetSpectr(windowWFunc);
         Name = "Спектр [\"" + channel.Name + "\"]";
         XLabel = "Частота [Гц]";
         YLabel = "Амплитуда " + (IsDbScale ? "[db]" : channel.YName());

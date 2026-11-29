@@ -1,4 +1,5 @@
 using System.Numerics;
+using AI.Units;
 
 namespace AI.Microwave.Propagation;
 
@@ -62,9 +63,9 @@ public sealed class TappedDelayLineModel
                 return double.NaN;
 
             double delay = los[0].NormalizedDelay;
-            double scattered = _taps.Where(t => !t.LineOfSight && Math.Abs(t.NormalizedDelay - delay) < 1e-12).Sum(t => FromDb(t.PowerDb));
+            double scattered = _taps.Where(t => !t.LineOfSight && Math.Abs(t.NormalizedDelay - delay) < 1e-12).Sum(t => Decibels.ToPowerRatio(t.PowerDb));
 
-            return scattered == 0 ? double.PositiveInfinity : 10 * Math.Log10(los.Sum(t => FromDb(t.PowerDb)) / scattered);
+            return scattered == 0 ? double.PositiveInfinity : Decibels.FromPowerRatio(los.Sum(t => Decibels.ToPowerRatio(t.PowerDb)) / scattered);
         }
     }
 
@@ -117,13 +118,13 @@ public sealed class TappedDelayLineModel
     /// <param name="delaySpreadSeconds">Нужный разброс задержек, с</param>
     public MultipathChannel AveragePowerDelayProfile(double delaySpreadSeconds)
     {
-        Wave.RequirePositive(delaySpreadSeconds, nameof(delaySpreadSeconds));
+        Require.Positive(delaySpreadSeconds, nameof(delaySpreadSeconds));
 
-        double total = _taps.Sum(t => FromDb(t.PowerDb));
+        double total = _taps.Sum(t => Decibels.ToPowerRatio(t.PowerDb));
 
         return new MultipathChannel(_taps.Select(t => new PropagationPath(
             t.NormalizedDelay * delaySpreadSeconds,
-            Math.Sqrt(FromDb(t.PowerDb) / total),
+            Math.Sqrt(Decibels.ToPowerRatio(t.PowerDb) / total),
             0,
             t.LineOfSight ? PathKind.LineOfSight : PathKind.Scattered)));
     }
@@ -137,10 +138,10 @@ public sealed class TappedDelayLineModel
     public TappedDelayLineChannel Realize(
         double delaySpreadSeconds, double maxDopplerHz, Random random, int sinusoids = 32, double losDopplerRatio = 0.7)
     {
-        Wave.RequirePositive(delaySpreadSeconds, nameof(delaySpreadSeconds));
+        Require.Positive(delaySpreadSeconds, nameof(delaySpreadSeconds));
         ArgumentNullException.ThrowIfNull(random);
 
-        double total = _taps.Sum(t => FromDb(t.PowerDb));
+        double total = _taps.Sum(t => Decibels.ToPowerRatio(t.PowerDb));
         var delays = new double[_taps.Length];
         var amplitudes = new double[_taps.Length];
         var processes = new FadingProcess[_taps.Length];
@@ -148,7 +149,7 @@ public sealed class TappedDelayLineModel
         for (int i = 0; i < _taps.Length; i++)
         {
             delays[i] = _taps[i].NormalizedDelay * delaySpreadSeconds;
-            amplitudes[i] = Math.Sqrt(FromDb(_taps[i].PowerDb) / total);
+            amplitudes[i] = Math.Sqrt(Decibels.ToPowerRatio(_taps[i].PowerDb) / total);
             processes[i] = _taps[i].LineOfSight
                 ? FadingProcess.LineOfSight(losDopplerRatio * maxDopplerHz, random)
                 : FadingProcess.Rayleigh(maxDopplerHz, random, sinusoids);
@@ -166,7 +167,6 @@ public sealed class TappedDelayLineModel
     private static TappedDelayLineModel Los(string name, double[] delays, double[] powers)
         => new(name, delays.Select((d, i) => new DelayTap(d, powers[i], i == 0)).ToArray());
 
-    private static double FromDb(double db) => Math.Pow(10, db / 10);
 }
 
 /// <summary>Реализация канала с дискретными задержками: у каждого отвода свой процесс замираний</summary>
@@ -206,7 +206,7 @@ public sealed class TappedDelayLineChannel
     public Complex[] Apply(IReadOnlyList<Complex> input, double sampleRate, double startTimeSeconds = 0)
     {
         ArgumentNullException.ThrowIfNull(input);
-        Wave.RequirePositive(sampleRate, nameof(sampleRate));
+        Require.Positive(sampleRate, nameof(sampleRate));
 
         double[] delaysInSamples = _delays.Select(d => d * sampleRate).ToArray();
 

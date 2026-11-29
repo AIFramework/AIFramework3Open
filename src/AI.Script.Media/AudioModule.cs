@@ -3,6 +3,7 @@ using AI.Script.Binding;
 using AI.Script.Hosting;
 using AI.Script.Runtime;
 using AI.Script.Semantics;
+using AI.Units;
 
 namespace AI.Script.Media;
 
@@ -81,7 +82,7 @@ public sealed class AudioModule(IScriptAudioDecoder? decoder)
 
         double rms = Math.Sqrt(power / samples.Length);
 
-        return rms <= 0 ? Silence : Math.Max(Silence, 20 * Math.Log10(rms));
+        return rms <= 0 ? Silence : Math.Max(Silence, Decibels.FromAmplitudeRatio(rms));
     }
 
     /// <summary>Запись звука: каналы сведены в один.</summary>

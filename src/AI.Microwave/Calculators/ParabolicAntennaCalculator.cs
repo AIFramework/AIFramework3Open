@@ -1,6 +1,7 @@
 ﻿using AI.Microwave.Geometry;
 using AI.Microwave.Models;
 using AI.Microwave.Physics;
+using AI.Units;
 
 namespace AI.Microwave.Calculators;
 
@@ -118,7 +119,7 @@ public class ParabolicAntennaCalculator : AntennaCalculatorBase
         double sigma = param.Material.Conductivity;
         double feedLossDb = wg.AttenuationDbPerM(freqHz, sigma) * feed.AxialLengthM;
         double reflectorEfficiency = 1.0 - MicrowavePhysics.MetalAbsorptance(freqHz, sigma);
-        double conductorEfficiency = MicrowavePhysics.FromDb(-feedLossDb) * reflectorEfficiency;
+        double conductorEfficiency = Decibels.ToPowerRatio(-feedLossDb) * reflectorEfficiency;
 
         result.SpecificParameters["BlockageRatio"] = blockageRatio;
         result.SpecificParameters["TaperEfficiency"] = taperEfficiency;
@@ -132,8 +133,8 @@ public class ParabolicAntennaCalculator : AntennaCalculatorBase
 
         // -- Усиление и ДН -------------------------------------------------------
         result.GainLinear = MicrowavePhysics.ApertureGain(dish.ApertureAreaM2, result.Efficiency, lambda);
-        result.GainDbi = MicrowavePhysics.ToDb(result.GainLinear);
-        result.DirectivityDbi = MicrowavePhysics.ToDb(
+        result.GainDbi = Decibels.FromPowerRatio(result.GainLinear);
+        result.DirectivityDbi = Decibels.FromPowerRatio(
             MicrowavePhysics.ApertureGain(dish.ApertureAreaM2, patternEfficiency, lambda));
 
         result.BeamwidthEPlane = beamFactor * lambda / diameter;
@@ -194,7 +195,7 @@ public class ParabolicAntennaCalculator : AntennaCalculatorBase
 
         result.Recommendations.Add(
             $"Точность поверхности зеркала: СКО не хуже lambda/20 = {lambda * 1000.0 / 20.0:F2} мм " +
-            $"(при заданных {param.SurfaceToleranceMm:F2} мм потери Рузе {MicrowavePhysics.ToDb(ruzeEfficiency):F2} дБ)");
+            $"(при заданных {param.SurfaceToleranceMm:F2} мм потери Рузе {Decibels.FromPowerRatio(ruzeEfficiency):F2} дБ)");
         result.Recommendations.Add("Сотовая или рёберная конструкция для жёсткости");
         result.Recommendations.Add("Радиопрозрачный обтекатель облучателя");
         result.Recommendations.Add("Юстировка облучателя по трём осям в пределах нескольких миллиметров");

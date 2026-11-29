@@ -19,10 +19,4 @@ internal static class Wave
         => Complex.FromPolarCoordinates(
             wavelengthMetres / (4 * Math.PI * lengthMetres),
             -2 * Math.PI * (lengthMetres / wavelengthMetres % 1.0));
-
-    public static void RequirePositive(double value, string name)
-    {
-        if (!(value > 0) || double.IsInfinity(value))
-            throw new ArgumentOutOfRangeException(name, value, "Значение должно быть конечным и положительным");
-    }
 }

@@ -5,6 +5,7 @@ using SkiaSharp;
 using System;
 using System.IO;
 using System.Linq;
+using AI.Units;
 using Matrix = AI.DataStructs.Algebraic.Matrix;
 
 namespace AI.ComputerVision;
@@ -322,7 +323,7 @@ public static class ImageMatrixConverter
     /// <param name="angleRotate">Угол поворота (в градусах)</param>
     public static SKBitmap RotateBitmap(SKBitmap bmp, float angleRotate)
     {
-        float radians = angleRotate * (float)Math.PI / 180f;
+        float radians = angleRotate * (float)Angles.RadiansPerDegree;
         float sin = (float)Math.Abs(Math.Sin(radians));
         float cos = (float)Math.Abs(Math.Cos(radians));
         int newW = (int)Math.Ceiling(sin * bmp.Height + cos * bmp.Width);

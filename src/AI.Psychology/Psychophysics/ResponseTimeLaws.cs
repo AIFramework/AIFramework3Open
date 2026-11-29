@@ -1,4 +1,5 @@
 using AI.Psychology.Internal;
+using AI.Statistics;
 
 namespace AI.Psychology.Psychophysics;
 
@@ -41,12 +42,12 @@ public static class ResponseTimeLaws
             throw new ArgumentException("Нужен хотя бы один вариант", nameof(probabilities));
 
         foreach (double p in probabilities)
-            Numerics.RequireProbability(p, nameof(probabilities));
+            Require.Probability(p, nameof(probabilities));
 
         if (Math.Abs(probabilities.Sum() - 1) > 1e-9)
             throw new ArgumentException("Вероятности вариантов должны в сумме давать единицу", nameof(probabilities));
 
-        return probabilities.Where(p => p > 0).Sum(p => -p * Math.Log2(p));
+        return Statistic.Entropy(probabilities.ToArray(), logBase: 2);
     }
 
     /// <summary>Время выбора по закону Хика — Хаймана: a + b·H</summary>
@@ -55,8 +56,8 @@ public static class ResponseTimeLaws
     /// <param name="bits">Информация в стимуле H, бит</param>
     public static double ChoiceTime(double intercept, double slope, double bits)
     {
-        Numerics.RequireFinite(intercept, nameof(intercept));
-        Numerics.RequireFinite(slope, nameof(slope));
+        Require.Finite(intercept, nameof(intercept));
+        Require.Finite(slope, nameof(slope));
 
         if (!(bits >= 0) || double.IsInfinity(bits))
             throw new ArgumentOutOfRangeException(nameof(bits), "Информация — конечное неотрицательное число");
@@ -72,7 +73,7 @@ public static class ResponseTimeLaws
         if (!(distance >= 0) || double.IsInfinity(distance))
             throw new ArgumentOutOfRangeException(nameof(distance), "Расстояние — конечное неотрицательное число");
 
-        Numerics.RequirePositive(width, nameof(width));
+        Require.Positive(width, nameof(width));
 
         return Math.Log2((distance / width) + 1);
     }
@@ -89,7 +90,7 @@ public static class ResponseTimeLaws
     /// <param name="endpointStandardDeviation">СКО точек попадания вдоль направления движения</param>
     public static double EffectiveWidth(double endpointStandardDeviation)
     {
-        Numerics.RequirePositive(endpointStandardDeviation, nameof(endpointStandardDeviation));
+        Require.Positive(endpointStandardDeviation, nameof(endpointStandardDeviation));
 
         return EffectiveWidthFactor * endpointStandardDeviation;
     }
@@ -100,7 +101,7 @@ public static class ResponseTimeLaws
     /// <param name="movementTime">Среднее время движения, с</param>
     public static double Throughput(double distance, double width, double movementTime)
     {
-        Numerics.RequirePositive(movementTime, nameof(movementTime));
+        Require.Positive(movementTime, nameof(movementTime));
 
         return IndexOfDifficulty(distance, width) / movementTime;
     }

@@ -331,7 +331,7 @@ public sealed class Tr38901Channel : IInterpretable
         Vector3 link = terminal - BaseStation;
         Distance2DM = Math.Sqrt((link.X * link.X) + (link.Y * link.Y));
         Distance3DM = link.Length;
-        Wave.RequirePositive(Distance3DM, nameof(terminal));
+        Require.Positive(Distance3DM, nameof(terminal));
 
         EnvironmentHeightM = Scenario.SampleEnvironmentHeight(Distance2DM, terminal.Z, rng);
         PathLossDb = Scenario.PathLossDb(lineOfSight, Distance2DM, BaseStation.Z, terminal.Z, CarrierFrequencyHz, EnvironmentHeightM);
@@ -411,7 +411,7 @@ public sealed class Tr38901Channel : IInterpretable
 
         Vector3 terminal = TerminalAt(timeSeconds);
         double wavelength = WavelengthM;
-        double scale = Math.Pow(10, PathGainDb / 20);
+        double scale = Decibels.ToAmplitudeRatio(PathGainDb);
         int receivers = TerminalArray.ElementCount, transmitters = BaseStationArray.ElementCount;
         var txTheta = new double[transmitters];
         var txPhi = new double[transmitters];
@@ -529,7 +529,7 @@ public sealed class Tr38901Channel : IInterpretable
     {
         Complex[,] h = ChannelMatrix(frequencyOffsetHz, timeSeconds);
         int receivers = h.GetLength(0), transmitters = h.GetLength(1);
-        double scale = Math.Pow(10, (snrDb - PathGainDb) / 10) / transmitters;
+        double scale = Decibels.ToPowerRatio(snrDb - PathGainDb) / transmitters;
 
         // det(I + c·H·Hᴴ) = det(I + c·Hᴴ·H): берётся меньшая из двух матриц Грама
         bool byColumns = receivers > transmitters;
@@ -636,7 +636,7 @@ public sealed class Tr38901Channel : IInterpretable
         // Поправки на прямую видимость — полиномы по K в дБ. Это аппроксимации: ниже −10 дБ поправка C_θ проходит
         // через ноль, поэтому K для них ограничен снизу −5 дБ, где прямая составляющая уже мала
         double k = IsLineOfSight ? Math.Max(LargeScale.KFactorDb, -5) : 0;
-        double kLinear = IsLineOfSight ? Math.Pow(10, LargeScale.KFactorDb / 10) : 0;
+        double kLinear = IsLineOfSight ? Decibels.ToPowerRatio(LargeScale.KFactorDb) : 0;
 
         // Шаг 5: задержки кластеров — экспоненциальные с масштабом r_τ·DS, от нуля по возрастанию
         var delays = new double[count];
@@ -657,7 +657,7 @@ public sealed class Tr38901Channel : IInterpretable
         for (int n = 0; n < count; n++)
         {
             powers[n] = Math.Exp(-delays[n] * (scaling - 1) / (scaling * spread))
-                * Math.Pow(10, -RandomEngine.NextGaussian(rng, 0, p.ClusterShadowingDb) / 10);
+                * Decibels.ToPowerRatio(-RandomEngine.NextGaussian(rng, 0, p.ClusterShadowingDb));
         }
 
         double total = powers.Sum();
@@ -749,7 +749,7 @@ public sealed class Tr38901Channel : IInterpretable
                         aod[n] + (p.ClusterAzimuthSpreadDepartureDeg * RayOffsets[aodOrder[i]]));
 
                     // Шаги 9–10: кроссполяризационное отношение κ и четыре случайные фазы; √(1/κ) = 10^(−X/20)
-                    double crossPolar = Math.Pow(10, -RandomEngine.NextGaussian(rng, p.CrossPolarizationMeanDb, p.CrossPolarizationSigmaDb) / 20);
+                    double crossPolar = Decibels.ToAmplitudeRatio(-RandomEngine.NextGaussian(rng, p.CrossPolarizationMeanDb, p.CrossPolarizationSigmaDb));
                     double distance = ScattererDistance(length, arrival, toBase);
 
                     result.Add(new Ray

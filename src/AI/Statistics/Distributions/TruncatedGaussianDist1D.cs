@@ -141,7 +141,7 @@ public sealed class TruncatedGaussianDist1D : SimpleDist1DBase
     /// <summary>ln(1 − eᵈ) при d ≤ 0 без потери точности у нуля (приём Мехлера)</summary>
     private static double LogOneMinusExp(double d)
     {
-        if (d > -0.6931471805599453)
+        if (d > -Math.Log(2))
             return Math.Log(-(Math.Abs(d) < 1e-5 ? d + (0.5 * d * d) : Math.Exp(d) - 1.0));
 
         return Math.Log(1.0 - Math.Exp(d));

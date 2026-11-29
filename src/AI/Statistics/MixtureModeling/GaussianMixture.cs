@@ -180,7 +180,7 @@ public sealed class GaussianMixture : IDistributionWithoutParams, ISamplableDist
             logs[k] = StatUtils.SafeLog(Weights[k]) + ComponentLogProb(k, x);
 
         double[] target = new double[K];
-        StatUtils.LogSoftmax(logs, target);
+        StatUtils.Softmax(logs, target);
         return new Vector(target);
     }
 

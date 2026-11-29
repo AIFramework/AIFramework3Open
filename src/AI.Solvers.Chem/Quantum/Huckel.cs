@@ -2,6 +2,7 @@ using AI.ClassicMath.MatrixUtils;
 using AI.DataStructs.Algebraic;
 using System.Globalization;
 using System.Text;
+using AI.Units;
 
 namespace AI.Solvers.Chem.Quantum;
 
@@ -157,8 +158,10 @@ public sealed partial class HuckelSolution
     {
         double energy = ExcitationEnergy(beta);
 
-        // Соотношение lambda[нм] = 1239.84 / E[эВ]
-        return energy > 0 ? 1239.84195 / energy : double.NaN;
+        // λ[нм] = hc / E: hc = h·c/e·10⁹ ≈ 1239,841984 эВ·нм из констант AI.Units (прежде вписано 1239,84195)
+        const double hcElectronVoltNanometre = PhysicalConstants.Values.PlanckConstant * PhysicalConstants.Values.SpeedOfLight
+            / PhysicalConstants.Values.ElementaryCharge * 1e9;
+        return energy > 0 ? hcElectronVoltNanometre / energy : double.NaN;
     }
 
     /// <summary>Абсолютная жёсткость по Пирсону, эВ</summary>

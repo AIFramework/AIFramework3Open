@@ -31,9 +31,9 @@ public static class KnifeEdgeDiffraction
     /// <param name="frequencyHz">Частота, Гц</param>
     public static double FresnelParameter(double clearanceM, double d1, double d2, double frequencyHz)
     {
-        Wave.RequirePositive(d1, nameof(d1));
-        Wave.RequirePositive(d2, nameof(d2));
-        Wave.RequirePositive(frequencyHz, nameof(frequencyHz));
+        Require.Positive(d1, nameof(d1));
+        Require.Positive(d2, nameof(d2));
+        Require.Positive(frequencyHz, nameof(frequencyHz));
 
         double wavelength = PhysicalConstants.Values.SpeedOfLight / frequencyHz;
 
@@ -51,12 +51,12 @@ public static class KnifeEdgeDiffraction
 
     /// <summary>Ослабление за краем относительно свободного пространства, дБ</summary>
     /// <param name="nu">Параметр Френеля — Кирхгофа</param>
-    public static double LossDb(double nu) => -20 * Math.Log10(Coefficient(nu).Magnitude);
+    public static double LossDb(double nu) => -Decibels.FromAmplitudeRatio(Coefficient(nu).Magnitude);
 
     /// <summary>Приближение ITU-R P.526 для ослабления, дБ; ноль при ν ≤ −0,78</summary>
     /// <param name="nu">Параметр Френеля — Кирхгофа</param>
     public static double ItuApproximationLossDb(double nu)
-        => nu <= -0.78 ? 0 : 6.9 + (20 * Math.Log10(Math.Sqrt(((nu - 0.1) * (nu - 0.1)) + 1) + nu - 0.1));
+        => nu <= -0.78 ? 0 : 6.9 + (Decibels.FromAmplitudeRatio(Math.Sqrt(((nu - 0.1) * (nu - 0.1)) + 1) + nu - 0.1));
 
     /// <summary>
     /// Путь через край для многолучевого канала: амплитуда прямого луча, умноженная на F(ν)
@@ -74,9 +74,9 @@ public static class KnifeEdgeDiffraction
     /// </remarks>
     public static PropagationPath Path(double txHeightM, double rxHeightM, double edgeHeightM, double d1, double d2, double frequencyHz)
     {
-        Wave.RequirePositive(d1, nameof(d1));
-        Wave.RequirePositive(d2, nameof(d2));
-        Wave.RequirePositive(frequencyHz, nameof(frequencyHz));
+        Require.Positive(d1, nameof(d1));
+        Require.Positive(d2, nameof(d2));
+        Require.Positive(frequencyHz, nameof(frequencyHz));
 
         double wavelength = PhysicalConstants.Values.SpeedOfLight / frequencyHz;
         double lineHeight = txHeightM + ((rxHeightM - txHeightM) * d1 / (d1 + d2));
@@ -90,9 +90,9 @@ public static class KnifeEdgeDiffraction
             LengthMetres = viaEdge,
             Order = 1,
             AzimuthOfDepartureDeg = 0,
-            ElevationOfDepartureDeg = Math.Atan2(edgeHeightM - txHeightM, d1) * 180 / Math.PI,
+            ElevationOfDepartureDeg = Math.Atan2(edgeHeightM - txHeightM, d1) * Angles.DegreesPerRadian,
             AzimuthOfArrivalDeg = 180,
-            ElevationOfArrivalDeg = Math.Atan2(edgeHeightM - rxHeightM, d2) * 180 / Math.PI
+            ElevationOfArrivalDeg = Math.Atan2(edgeHeightM - rxHeightM, d2) * Angles.DegreesPerRadian
         };
     }
 }

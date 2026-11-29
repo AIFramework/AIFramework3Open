@@ -1,5 +1,7 @@
 using System;
 using SkiaSharp;
+using AI.Units;
+using AI.Statistics;
 
 namespace AI.Charts.Rendering;
 
@@ -18,7 +20,7 @@ public sealed class Camera3D
     public double Azimuth
     {
         get => _azimuth;
-        set => _azimuth = ((value % 360) + 360) % 360;
+        set => _azimuth = CircularStatistics.WrapDegrees(value);
     }
 
     /// <summary>Vertical tilt (degrees, clamped to -89..89).</summary>
@@ -59,8 +61,8 @@ public sealed class Camera3D
         double dy = (wy - CenterY) / ExtentY;
         double dz = (wz - CenterZ) / ExtentZ;
 
-        double az = _azimuth * Math.PI / 180.0;
-        double el = _elevation * Math.PI / 180.0;
+        double az = _azimuth * Angles.RadiansPerDegree;
+        double el = _elevation * Angles.RadiansPerDegree;
 
         double cosA = Math.Cos(az), sinA = Math.Sin(az);
         double cosE = Math.Cos(el), sinE = Math.Sin(el);

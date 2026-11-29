@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using AI.DataStructs.Algebraic;
+using AI.Units;
 
 namespace AI.DSP.IIR;
 
@@ -80,13 +81,13 @@ public sealed class IirSpecification
     /// <summary>Неравномерность в дБ по линейному отклонению: −20 lg(1 − δ₁).</summary>
     public static double RippleFromLinear(double passbandDeviation)
         => passbandDeviation is > 0 and < 1
-            ? -20 * Math.Log10(1 - passbandDeviation)
+            ? -Decibels.FromAmplitudeRatio(1 - passbandDeviation)
             : throw new ArgumentOutOfRangeException(nameof(passbandDeviation), "Отклонение δ₁ должно лежать в (0; 1).");
 
     /// <summary>Затухание в дБ по линейному уровню: −20 lg δ₂.</summary>
     public static double AttenuationFromLinear(double stopbandLevel)
         => stopbandLevel is > 0 and < 1
-            ? -20 * Math.Log10(stopbandLevel)
+            ? -Decibels.FromAmplitudeRatio(stopbandLevel)
             : throw new ArgumentOutOfRangeException(nameof(stopbandLevel), "Уровень δ₂ должен лежать в (0; 1).");
 
     private void Validate()

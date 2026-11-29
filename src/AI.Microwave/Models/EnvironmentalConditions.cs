@@ -1,4 +1,6 @@
-﻿namespace AI.Microwave.Models;
+﻿using AI.Units;
+
+namespace AI.Microwave.Models;
 
 /// <summary>
 /// Условия окружающей среды, определяющие порог СВЧ-пробоя воздуха.
@@ -50,7 +52,7 @@ public class EnvironmentalConditions
     /// </remarks>
     public double GetBreakdownFieldStrength()
     {
-        double kelvin = Math.Max(273.15 + Temperature, 1.0);
+        double kelvin = Math.Max(PhysicalConstants.Values.Icepoint + Temperature, 1.0);
         double densityFactor = GetAbsolutePressureAtm() * 293.15 / kelvin;
         double humidityFactor = 1.0 + 0.02 * Math.Clamp(Humidity, 0.0, 100.0) / 100.0;
         return DryAirBreakdownAtSeaLevel * densityFactor * humidityFactor;

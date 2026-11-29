@@ -35,8 +35,8 @@ public static class SoundPropagation
         double d = RequirePositiveLength(distance, nameof(distance));
 
         return geometry == SourceGeometry.Line
-            ? 10.0 * Math.Log10(2.0 * Math.PI * d)
-            : 10.0 * Math.Log10(4.0 * Math.PI * d * d);
+            ? Decibels.FromPowerRatio(2.0 * Math.PI * d)
+            : Decibels.FromPowerRatio(4.0 * Math.PI * d * d);
     }
 
     /// <summary>

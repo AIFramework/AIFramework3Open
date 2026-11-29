@@ -178,8 +178,8 @@ public static class SignalDetection
     /// <param name="falseAlarmRate">Доля ложных тревог</param>
     public static SignalDetectionResult FromRates(double hitRate, double falseAlarmRate)
     {
-        Numerics.RequireProbability(hitRate, nameof(hitRate));
-        Numerics.RequireProbability(falseAlarmRate, nameof(falseAlarmRate));
+        Require.Probability(hitRate, nameof(hitRate));
+        Require.Probability(falseAlarmRate, nameof(falseAlarmRate));
 
         return new SignalDetectionResult(hitRate, falseAlarmRate, RateCorrection.None, false);
     }
@@ -191,7 +191,7 @@ public static class SignalDetection
     /// <param name="points">Число внутренних точек</param>
     public static IReadOnlyList<(double FalseAlarmRate, double HitRate)> RocCurve(double sensitivity, int points = 101)
     {
-        Numerics.RequireFinite(sensitivity, nameof(sensitivity));
+        Require.Finite(sensitivity, nameof(sensitivity));
         ArgumentOutOfRangeException.ThrowIfLessThan(points, 2);
 
         double span = Math.Abs(sensitivity / 2) + 8;

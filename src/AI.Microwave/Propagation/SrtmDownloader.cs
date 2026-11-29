@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Net;
 using AI.Earth.Geodesy;
+using AI.Units;
 
 namespace AI.Microwave.Propagation;
 
@@ -101,12 +102,12 @@ public sealed class SrtmDownloader
     /// <param name="halfSizeM">Половина стороны, м</param>
     public static IReadOnlyList<(int Latitude, int Longitude)> TilesAround(GeoPoint origin, double halfSizeM)
     {
-        Guard.RequirePositive(halfSizeM, nameof(halfSizeM));
+        Require.Positive(halfSizeM, nameof(halfSizeM));
 
         // Угол квадрата лежит на половине диагонали; запас — на поворот сетки UTM и сжатие градуса долготы
         double reach = halfSizeM * Math.Sqrt(2) * 1.1;
         double latitudeSpan = reach / 110_574 + 0.01;
-        double longitudeSpan = reach / (111_320 * Math.Max(Math.Cos(origin.Latitude * Math.PI / 180), 0.01)) + 0.01;
+        double longitudeSpan = reach / (111_320 * Math.Max(Math.Cos(origin.Latitude * Angles.RadiansPerDegree), 0.01)) + 0.01;
 
         int south = (int)Math.Floor(Math.Max(origin.Latitude - latitudeSpan, -90));
         int north = (int)Math.Floor(Math.Min(origin.Latitude + latitudeSpan, 89.999999));

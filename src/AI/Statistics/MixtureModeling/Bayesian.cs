@@ -135,7 +135,7 @@ public class Bayesian
         if (!anyFinite) return _apriori.Clone();
 
         double[] target = new double[k];
-        StatUtils.LogSoftmax(logs, target);
+        StatUtils.Softmax(logs, target);
         return new Vector(target);
     }
 
@@ -163,7 +163,7 @@ public class Bayesian
         if (!anyFinite) return _apriori.Clone();
 
         double[] target = new double[k];
-        StatUtils.LogSoftmax(logs, target);
+        StatUtils.Softmax(logs, target);
         return new Vector(target);
     }
 
@@ -245,14 +245,8 @@ public class Bayesian
             return posterior;
         }
 
-        // Устойчивый softmax: вычитаем максимум перед экспонентой
-        double total = 0;
-        for (int i = 0; i < n; i++)
-        {
-            posterior[i] = Math.Exp(logs[i] - max);
-            total += posterior[i];
-        }
-        for (int i = 0; i < n; i++) posterior[i] /= total;
+        StatUtils.Softmax(logs, logs);
+        for (int i = 0; i < n; i++) posterior[i] = logs[i];
         return posterior;
     }
 

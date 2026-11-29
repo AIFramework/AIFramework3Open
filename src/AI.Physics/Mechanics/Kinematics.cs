@@ -86,8 +86,8 @@ public readonly record struct TrajectoryResult(
 
         // Угол восстанавливается по форме траектории: H/R = tg θ / 4, а доля
         // от наибольшей дальности при той же скорости равна sin 2θ
-        double angle = range > 0 ? Math.Atan(4 * height / range) * 180.0 / Math.PI : 90.0;
-        double share = Math.Sin(2 * angle * Math.PI / 180.0);
+        double angle = range > 0 ? Math.Atan(4 * height / range) * Angles.DegreesPerRadian : 90.0;
+        double share = Math.Sin(2 * angle * Angles.RadiansPerDegree);
         bool optimal = Math.Abs(angle - 45.0) < 0.5;
 
         return new InterpretationBuilder("Бросок в однородном поле тяжести")
@@ -130,7 +130,7 @@ public static class Projectile
     {
         double v = speed.RequireSi(Dimension.Velocity, nameof(speed));
         double g = Kinematics.Gravity(gravity);
-        double angle = angleDegrees * Math.PI / 180.0;
+        double angle = angleDegrees * Angles.RadiansPerDegree;
 
         double vertical = v * Math.Sin(angle);
         double horizontal = v * Math.Cos(angle);
@@ -160,7 +160,7 @@ public static class Projectile
         double v = speed.RequireSi(Dimension.Velocity, nameof(speed));
         double x = distance.RequireSi(Dimension.LengthDim, nameof(distance));
         double g = Kinematics.Gravity(gravity);
-        double angle = angleDegrees * Math.PI / 180.0;
+        double angle = angleDegrees * Angles.RadiansPerDegree;
 
         double cosine = Math.Cos(angle);
         double height = (x * Math.Tan(angle)) - (g * x * x / (2 * v * v * cosine * cosine));

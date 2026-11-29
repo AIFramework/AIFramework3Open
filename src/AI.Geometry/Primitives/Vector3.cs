@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using AI.Units;
 using Vector = AI.DataStructs.Algebraic.Vector;
 
 namespace AI.Geometry.Primitives;
@@ -75,7 +76,7 @@ public readonly record struct Vector3(double X, double Y, double Z)
         if (lengths <= 0)
             return double.NaN;
 
-        return Math.Acos(Math.Clamp(Dot(other) / lengths, -1, 1)) * 180 / Math.PI;
+        return Math.Acos(Math.Clamp(Dot(other) / lengths, -1, 1)) * Angles.DegreesPerRadian;
     }
 
     /// <summary>Покомпонентное произведение</summary>

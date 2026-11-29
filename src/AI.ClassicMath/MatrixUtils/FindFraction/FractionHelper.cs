@@ -56,15 +56,6 @@ public static class FractionHelper
         }
     }
 
-    private static BigInteger GCD(BigInteger a, BigInteger b)
-    {
-        while (b != 0)
-        {
-            BigInteger temp = b;
-            b = a % b;
-            a = temp;
-        }
-        return a;
-    }
+    private static BigInteger GCD(BigInteger a, BigInteger b) => BigInteger.GreatestCommonDivisor(a, b);
 }
 

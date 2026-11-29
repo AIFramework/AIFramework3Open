@@ -1,6 +1,7 @@
 ﻿using AI.Microwave.Geometry;
 using AI.Microwave.Models;
 using AI.Microwave.Physics;
+using AI.Units;
 
 namespace AI.Microwave.Calculators;
 
@@ -97,7 +98,7 @@ public class HornAntennaCalculator : AntennaCalculatorBase
         // скин-слой и поверхностное сопротивление никуда не использовались.
         double sigma = param.Material.Conductivity;
         double attenuationDb = wg.AttenuationDbPerM(freqHz, sigma) * horn.AxialLengthM;
-        double conductorEfficiency = MicrowavePhysics.FromDb(-attenuationDb);
+        double conductorEfficiency = Decibels.ToPowerRatio(-attenuationDb);
         double mismatchEfficiency = MicrowavePhysics.MismatchEfficiency(vswr);
 
         result.SpecificParameters["SkinDepth_um"] = MicrowavePhysics.SkinDepth(freqHz, sigma) * 1e6;
@@ -112,8 +113,8 @@ public class HornAntennaCalculator : AntennaCalculatorBase
         result.Efficiency = PyramidalHorn.OptimalApertureEfficiency
                           * conductorEfficiency * mismatchEfficiency;
         result.GainLinear = MicrowavePhysics.ApertureGain(apertureArea, result.Efficiency, lambda);
-        result.GainDbi = MicrowavePhysics.ToDb(result.GainLinear);
-        result.DirectivityDbi = MicrowavePhysics.ToDb(MicrowavePhysics.ApertureGain(
+        result.GainDbi = Decibels.FromPowerRatio(result.GainLinear);
+        result.DirectivityDbi = Decibels.FromPowerRatio(MicrowavePhysics.ApertureGain(
             apertureArea, PyramidalHorn.OptimalApertureEfficiency, lambda));
 
         // -- Диаграмма направленности -------------------------------------------

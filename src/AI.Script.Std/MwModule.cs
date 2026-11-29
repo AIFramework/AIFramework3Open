@@ -6,6 +6,7 @@ using AI.Microwave.Safety;
 using AI.Script.Binding;
 using AI.Script.Runtime;
 using AI.Script.Semantics;
+using AI.Units;
 
 namespace AI.Script.Std;
 
@@ -103,7 +104,7 @@ public static class MwModule
 
         double gain = MicrowavePhysics.ApertureGain(area, efficiency, MicrowavePhysics.Wavelength(frequency));
 
-        return MicrowavePhysics.ToDb(gain);
+        return Decibels.FromPowerRatio(gain);
     }
 
     /// <summary>

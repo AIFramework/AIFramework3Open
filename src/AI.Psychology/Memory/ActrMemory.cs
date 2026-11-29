@@ -1,4 +1,5 @@
 using AI.Psychology.Internal;
+using AI.Statistics;
 
 namespace AI.Psychology.Memory;
 
@@ -34,13 +35,13 @@ public static class ActrMemory
     public static double BaseLevelActivation(IEnumerable<double> ages, double decay = StandardDecay)
     {
         ArgumentNullException.ThrowIfNull(ages);
-        Numerics.RequirePositive(decay, nameof(decay));
+        Require.Positive(decay, nameof(decay));
 
         double sum = 0;
 
         foreach (double age in ages)
         {
-            Numerics.RequirePositive(age, nameof(ages));
+            Require.Positive(age, nameof(ages));
             sum += Math.Pow(age, -decay);
         }
 
@@ -53,10 +54,10 @@ public static class ActrMemory
     /// <param name="noise">Шум активации s</param>
     public static double RetrievalProbability(double activation, double threshold, double noise)
     {
-        Numerics.RequireFinite(threshold, nameof(threshold));
-        Numerics.RequirePositive(noise, nameof(noise));
+        Require.Finite(threshold, nameof(threshold));
+        Require.Positive(noise, nameof(noise));
 
-        return double.IsNegativeInfinity(activation) ? 0 : Numerics.Logistic((activation - threshold) / noise);
+        return double.IsNegativeInfinity(activation) ? 0 : StatUtils.Logistic((activation - threshold) / noise);
     }
 
     /// <summary>Время извлечения: F·e^(−B)</summary>
@@ -64,7 +65,7 @@ public static class ActrMemory
     /// <param name="latencyFactor">Множитель времени F, с</param>
     public static double RetrievalLatency(double activation, double latencyFactor)
     {
-        Numerics.RequirePositive(latencyFactor, nameof(latencyFactor));
+        Require.Positive(latencyFactor, nameof(latencyFactor));
 
         return latencyFactor * Math.Exp(-activation);
     }
@@ -84,7 +85,7 @@ public static class ActrMemory
         if (!(decayScale >= 0) || double.IsInfinity(decayScale))
             throw new ArgumentOutOfRangeException(nameof(decayScale), "c — конечное неотрицательное число");
 
-        Numerics.RequirePositive(decayIntercept, nameof(decayIntercept));
+        Require.Positive(decayIntercept, nameof(decayIntercept));
 
         int n = presentationTimes.Count;
         var decays = new double[n];

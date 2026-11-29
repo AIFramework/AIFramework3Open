@@ -119,7 +119,7 @@ public class KineticsCalculator
                     break;
                 case 1:
                     // t1/2 = ln(2) / k = 0.693 / k
-                    t_half = 0.693 / k;
+                    t_half = Math.Log(2) / k;
                     formula = "t₁/₂ = 0.693/k";
                     break;
                 case 2:
@@ -189,7 +189,7 @@ public class KineticsCalculator
                     result.Steps.Add("Arrhenius Equation: k = A·exp(-Ea/RT)");
                     result.Steps.Add($"Pre-exponential factor A = {A:E3}");
                     result.Steps.Add($"Activation energy Ea = {Ea} kJ/mol");
-                    result.Steps.Add($"Temperature T = {T} K ({T - 273.15:F1}°C)");
+                    result.Steps.Add($"Temperature T = {T} K ({T - PhysicalConstants.Values.Icepoint:F1}°C)");
                     result.Steps.Add($"Gas constant R = {R:F3} J/(mol·K)");
                     result.Steps.Add($"\nk = {A:E3}·exp(-{Ea * 1000}/{R}·{T})");
                     result.Steps.Add($"k = {k:E3}");

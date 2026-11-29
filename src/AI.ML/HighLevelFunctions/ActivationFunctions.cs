@@ -1,5 +1,6 @@
 using AI.DataStructs.Algebraic;
 using System;
+using AI.Statistics;
 
 namespace AI.HighLevelFunctions;
 
@@ -10,21 +11,13 @@ namespace AI.HighLevelFunctions;
 public static class ActivationFunctions
 {
     /// <summary>
-    /// Softmax (с численной стабильностью)
+    /// Softmax — канон ядра <see cref="StatUtils.Softmax(System.ReadOnlySpan{double}, System.Span{double})"/>
     /// </summary>
     public static Vector Softmax(Vector inp)
     {
-        // Вычитаем максимум для численной стабильности (предотвращение overflow)
-        double max = inp.Max();
-        Vector shifted = inp - max;
-        Vector exp = shifted.Transform(Math.Exp);
-        double sum = exp.Sum();
-        
-        // Защита от деления на ноль (хотя sum exp всегда > 0)
-        if (sum < double.Epsilon)
-            sum = double.Epsilon;
-            
-        return exp / sum;
+        double[] probabilities = inp.ToArray();
+        StatUtils.Softmax(probabilities, probabilities);
+        return new Vector(probabilities);
     }
 
     /// <summary>
@@ -34,7 +27,7 @@ public static class ActivationFunctions
     /// <param name="betta">Угол наклона</param>
     public static Vector Sigmoid(Vector Inp, double betta = 1)
     {
-        return 1.0 / (1 + FunctionsForEachElements.Exp(Inp * (-betta)));
+        return Inp.Transform(x => StatUtils.Logistic(betta * x));
     }
     /// <summary>
     /// Сигмоидальная однополярная активационная функция
@@ -43,7 +36,7 @@ public static class ActivationFunctions
     /// <param name="betta">Угол наклона</param>
     public static double Sigmoid(double x, double betta = 1)
     {
-        return 1.0 / (1 + Math.Exp(x * (-betta)));
+        return StatUtils.Logistic(betta * x);
     }
     /// <summary>
     /// Сигмоидальная однополярная активационная функция
@@ -168,7 +161,7 @@ public static class ActivationFunctions
     /// <returns></returns>
     public static Matrix Sigmoid(Matrix Inp, double betta = 1)
     {
-        return 1.0 / (1 + FunctionsForEachElements.Exp(Inp * (-betta)));
+        return Inp.Transform(x => StatUtils.Logistic(betta * x));
     }
     /// <summary>
     /// Сигмоида

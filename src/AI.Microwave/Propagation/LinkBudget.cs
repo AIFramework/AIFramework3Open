@@ -26,10 +26,10 @@ public static class LinkBudget
     /// <param name="temperatureK">Шумовая температура, К; 290 К — стандартная</param>
     public static double ThermalNoiseDbm(double bandwidthHz, double noiseFigureDb = 0.0, double temperatureK = 290.0)
     {
-        Guard.RequirePositive(bandwidthHz, nameof(bandwidthHz));
-        Guard.RequirePositive(temperatureK, nameof(temperatureK));
+        Require.Positive(bandwidthHz, nameof(bandwidthHz));
+        Require.Positive(temperatureK, nameof(temperatureK));
 
-        return (10.0 * Math.Log10(PhysicalConstants.BoltzmannConstant.SiValue * temperatureK * bandwidthHz * 1000.0)) + noiseFigureDb;
+        return (Decibels.FromPowerRatio(PhysicalConstants.BoltzmannConstant.SiValue * temperatureK * bandwidthHz * 1000.0)) + noiseFigureDb;
     }
 
     /// <summary>

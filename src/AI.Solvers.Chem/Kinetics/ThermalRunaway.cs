@@ -89,7 +89,7 @@ public sealed class RunawayResult
         text.AppendLine("Адиабатический разгон");
         text.AppendLine(string.Format(culture, "  Адиабатический подъём: {0:F1} K", AdiabaticTemperatureRise));
         text.AppendLine(string.Format(culture, "  Максимальная температура: {0:F1} K ({1:F1} C)",
-            MaximumTemperature, MaximumTemperature - 273.15));
+            MaximumTemperature, MaximumTemperature - PhysicalConstants.Values.Icepoint));
 
         if (RunawayWithinWindow)
         {

@@ -137,7 +137,7 @@ public static class YieldCriteria
             throw new ArgumentOutOfRangeException(nameof(frictionAngleDegrees), "Нужны c ≥ 0 и 0 ≤ φ < 90°");
 
         PrincipalValues p = stress.Principal();
-        double phi = frictionAngleDegrees * Math.PI / 180;
+        double phi = frictionAngleDegrees * Angles.RadiansPerDegree;
         double radius = (p.First.SiValue - p.Third.SiValue) / 2;
         double center = (p.First.SiValue + p.Third.SiValue) / 2;
 

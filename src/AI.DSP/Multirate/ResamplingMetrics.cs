@@ -1,6 +1,7 @@
 using System;
 using AI.DataStructs.Algebraic;
 using AI.Statistics;
+using AI.Units;
 
 namespace AI.DSP.Multirate;
 
@@ -46,7 +47,7 @@ public static class ResamplingMetrics
     /// <summary>
     /// Эквивалентное ОСШ по коэффициенту корреляции, (2.23): 10 lg (Q² / (1 − Q²)), дБ.
     /// </summary>
-    public static double SnrFromCorrelation(double q) => q >= 1 ? double.PositiveInfinity : 10 * Math.Log10(q * q / (1 - (q * q)));
+    public static double SnrFromCorrelation(double q) => q >= 1 ? double.PositiveInfinity : Decibels.FromPowerRatio(q * q / (1 - (q * q)));
 
     /// <summary>
     /// Дисперсия шума квантования, (2.24) [(3.11)]: Σ (s⁽¹⁾ − s⁽²⁾)² / (N − 1).
@@ -74,6 +75,6 @@ public static class ResamplingMetrics
     public static double QuantizationSnr(Vector fixedPoint, Vector floatingPoint)
     {
         double power = StatUtils.MeanAndVariance(floatingPoint.ToArray(), skipNaN: false).variance;
-        return 10 * Math.Log10(power / QuantizationNoiseVariance(fixedPoint, floatingPoint));
+        return Decibels.FromPowerRatio(power / QuantizationNoiseVariance(fixedPoint, floatingPoint));
     }
 }

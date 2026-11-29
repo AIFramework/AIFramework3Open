@@ -11,6 +11,7 @@ using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 using SkiaSharp;
 using SkiaSharp.Views.Desktop;
+using AI.Units;
 
 namespace AI.Charts.WinForms;
 
@@ -175,7 +176,7 @@ public partial class ChartVisual
     /// </summary>
     public void AddRadialDegPlot(Vector x, Vector y, string name, Color color, int width = 2)
     {
-        AddRadialPlot(x / 180.0 * Math.PI, y, name, color, width);
+        AddRadialPlot(x * Angles.RadiansPerDegree, y, name, color, width);
     }
 
 

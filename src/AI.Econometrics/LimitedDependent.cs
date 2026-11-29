@@ -393,7 +393,7 @@ public static class LimitedDependent
         }
 
         double share = Math.Clamp(y.Average(), 1e-9, 1 - 1e-9);
-        double nullLogLikelihood = n * ((share * Math.Log(share)) + ((1 - share) * Math.Log(1 - share)));
+        double nullLogLikelihood = -n * Statistic.Entropy([share, 1 - share]);
 
         var effects = new List<(string, double)>();
         for (int j = 1; j < k; j++)

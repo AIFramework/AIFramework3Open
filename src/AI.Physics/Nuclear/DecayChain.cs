@@ -1,3 +1,4 @@
+using AI.HighLevelFunctions;
 using AI.Units;
 
 namespace AI.Physics.Nuclear;
@@ -207,33 +208,10 @@ public sealed class DecayChain
         double left = bestIndex == 0 ? 0 : grid[bestIndex - 1];
         double right = bestIndex == Points - 1 ? grid[bestIndex] : grid[bestIndex + 1];
 
-        const double Golden = 0.6180339887498949;
-        double x1 = right - (Golden * (right - left));
-        double x2 = left + (Golden * (right - left));
-        double f1 = Activity(x1);
-        double f2 = Activity(x2);
+        // Уточнение максимума между соседними узлами сетки: канон ScalarMinimizer (Брент, как scipy fminbound)
+        ScalarMinimum peak = ScalarMinimizer.Maximize(Activity, left, right, xatol: 1e-12 * right);
 
-        for (int iteration = 0; iteration < 200 && right - left > 1e-12 * right; iteration++)
-        {
-            if (f1 < f2)
-            {
-                left = x1;
-                x1 = x2;
-                f1 = f2;
-                x2 = left + (Golden * (right - left));
-                f2 = Activity(x2);
-            }
-            else
-            {
-                right = x2;
-                x2 = x1;
-                f2 = f1;
-                x1 = right - (Golden * (right - left));
-                f1 = Activity(x1);
-            }
-        }
-
-        return new Quantity(0.5 * (left + right), Dimension.TimeDim);
+        return new Quantity(peak.X, Dimension.TimeDim);
     }
 
     /// <summary>Момент наибольшей активности, если в начале был только родительский нуклид</summary>
