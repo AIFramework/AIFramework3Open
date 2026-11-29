@@ -85,7 +85,7 @@ public class IDAStarSearch<T> where T : BaseEdge, new()
 
         foreach (T e in _graph.AdjEW(node))
         {
-            int neighbor = e.EndV;
+            int neighbor = e.Other(node);
             if (visited.Contains(neighbor)) continue;
 
             path.Add(neighbor);

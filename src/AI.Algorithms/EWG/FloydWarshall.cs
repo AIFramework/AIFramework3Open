@@ -42,7 +42,7 @@ public class FloydWarshall<T> where T : BaseEdge, new()
         {
             foreach (T e in graph.AdjEW(v))
             {
-                int u = e.StartV, w = e.EndV;
+                int u = v, w = e.Other(v);
                 if (e.W < Dist[u, w])
                 {
                     Dist[u, w] = e.W;

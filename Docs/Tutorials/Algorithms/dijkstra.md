@@ -52,7 +52,9 @@ Dijkstra(G, s):
 | `.Distances` | `double[]`: расстояния; `double.MaxValue` — недостижима |
 | `.Edges` | `Edge[]`: ребро, по которому пришли в вершину (`null` для источника) |
 
-Путь восстанавливается обратным ходом по `Edges` — готового `GetPath` у класса нет.
+Путь восстанавливается обратным ходом по `Edges` — готового `GetPath` у класса нет. Предок вершины `v` —
+`Edges[v].Other(v)`, а не `StartV`: неориентированное ребро проходится в обе стороны, и по ребру `AddEdge(2, 1, 2)`
+можно прийти как в 1 из 2, так и в 2 из 1.
 
 Исходник: `src/AI.Algorithms/EWG/Dijkstra.cs`.
 
@@ -76,7 +78,7 @@ for (int v = 0; v < g.V; v++)
 
 // Восстановление пути 0 -> 4 обратным ходом по Edges
 var path = new List<int>();
-for (int v = 4; ; v = dijkstra.Edges[v].StartV)
+for (int v = 4; ; v = dijkstra.Edges[v].Other(v))
 {
     path.Insert(0, v);
     if (v == 0 || dijkstra.Edges[v] == null) break;

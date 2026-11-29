@@ -140,22 +140,30 @@ public static class Mendel
             throw new ArgumentException("Число классов должно совпадать", nameof(expectedRatio));
 
         int total = observed.Sum();
-        double chi = 0;
+        var counts = new List<double>(observed.Count);
+        var expected = new List<double>(observed.Count);
 
         for (int i = 0; i < observed.Count; i++)
         {
-            double expected = expectedRatio[i] * total;
-
-            if (expected <= 0)
-                continue;
-
-            chi += (observed[i] - expected) * (observed[i] - expected) / expected;
+            if (expectedRatio[i] > 0)
+            {
+                counts.Add(observed[i]);
+                expected.Add(expectedRatio[i] * total);
+            }
+            else if (observed[i] > 0)
+            {
+                // Класса по гипотезе нет, а особи в нём есть: гипотеза опровергнута наблюдением, критерий не нужен.
+                // Прежде класс молча выбрасывался, и выходило «согласуется» (χ² 0,556, p 0,757 при 5 особях в нём)
+                throw new ArgumentException(
+                    $"В классе {i + 1} наблюдено {observed[i]} особей, а по ожидаемому расщеплению его доля равна нулю: " +
+                    "расщепление не согласуется с наблюдениями.", nameof(observed));
+            }
         }
 
-        int degrees = observed.Count - 1;
-        double pValue = StatInference.ChiSquaredSf(chi, degrees);
+        // Классы с нулевой долей и без наблюдений в критерий не входят; степени свободы — по оставшимся
+        StatInference.TestResult test = StatInference.PearsonChiSquareGoodnessOfFit([.. counts], [.. expected], 0, alpha);
 
-        return (chi, pValue, pValue > alpha);
+        return (test.Statistic, test.PValue, test.PValue > alpha);
     }
 
     /// <summary>

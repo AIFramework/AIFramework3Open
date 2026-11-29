@@ -1,4 +1,5 @@
 using AI.Biology.Sequences;
+using AI.Statistics;
 
 namespace AI.Biology.Phylogeny;
 
@@ -121,7 +122,10 @@ public static class SequenceEvolution
             model.Transition(node.BranchLength, matrix);
             var sequence = sequences[node.Parent].Select(site => (site.Column, Substitute(site.State, matrix, random))).ToList();
 
-            int events = Poisson(indelRate * node.BranchLength * sequence.Count, random);
+            // Канон RandomEngine.NextPoisson; прежний алгоритм Кнута с порогом e^(−λ) при λ > 745 упирался в
+            // наименьшее положительное число и давал в среднем 744 события при любом λ
+            double expected = indelRate * node.BranchLength * sequence.Count;
+            int events = expected > 0 ? RandomEngine.NextPoisson(random, expected) : 0;
 
             for (int e = 0; e < events; e++)
             {
@@ -191,21 +195,6 @@ public static class SequenceEvolution
         }
 
         return 3;
-    }
-
-    private static int Poisson(double mean, Random random)
-    {
-        double limit = Math.Exp(-mean);
-        double product = random.NextDouble();
-        int count = 0;
-
-        while (product > limit)
-        {
-            count++;
-            product *= random.NextDouble();
-        }
-
-        return count;
     }
 
     private static int GeometricLength(double mean, Random random)

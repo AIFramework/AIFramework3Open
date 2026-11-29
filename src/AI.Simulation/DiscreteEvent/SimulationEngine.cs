@@ -215,10 +215,14 @@ public sealed class SimulationEngine
 
     /// <summary>Выполняет все запланированные события</summary>
     /// <param name="eventLimit">Предел числа событий</param>
+    /// <remarks>
+    /// Предел проверяется до извлечения события из календаря: прежде событие, на котором срабатывал предел, извлекалось
+    /// и терялось, и продолжение прогона его не выполняло (5 событий, предел 2, продолжение — выполнены 1, 2, 4, 5)
+    /// </remarks>
     public void RunToCompletion(long eventLimit = long.MaxValue)
     {
-        while (_calendar.TryDequeue(out Action? action, out (double Time, long Order) key)
-            && ProcessedEvents < eventLimit)
+        while (ProcessedEvents < eventLimit
+            && _calendar.TryDequeue(out Action? action, out (double Time, long Order) key))
         {
             Now = key.Time;
             ProcessedEvents++;

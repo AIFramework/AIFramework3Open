@@ -54,14 +54,16 @@ public class DijkstraSPath<T> where T : BaseEdge, new()
             int v = minPQ.DelMinGetIndex();
 
             foreach (T e in graph.AdjEW(v))
-                Upd(e);
+                Upd(e, v);
         }
     }
 
-    // Обновление (ослабление связи)
-    private void Upd(T e)
+    // Обновление (ослабление связи). Ребро читается от вершины v: у дуги — к её концу, у неориентированного
+    // ребра (AddEdge кладёт его в списки обоих концов) — к другому концу. Прежде бралось StartV → EndV, и путь по
+    // ребру, заданному «против» обхода, считался недостижимым
+    private void Upd(T e, int v)
     {
-        int v_in = e.StartV, v_out = e.EndV;
+        int v_in = v, v_out = e.Other(v);
         double w = _distace[v_in] + e.W;
 
         if (_distace[v_out] > w)

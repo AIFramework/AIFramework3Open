@@ -81,7 +81,7 @@ public class AStarSearch<T> where T : BaseEdge, new()
 
             foreach (T e in graph.AdjEW(current))
             {
-                int neighbor = e.EndV;
+                int neighbor = e.Other(current);
                 double tentativeG = GScore[current] + e.W;
 
                 // Закрытая вершина переоткрывается, если к ней нашёлся путь короче: с допустимой,
@@ -116,7 +116,7 @@ public class AStarSearch<T> where T : BaseEdge, new()
         while (CameFrom[current] != null)
         {
             path.Insert(0, current);
-            current = CameFrom[current].StartV;
+            current = CameFrom[current].Other(current);
         }
 
         path.Insert(0, current);

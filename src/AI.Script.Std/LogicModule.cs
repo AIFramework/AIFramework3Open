@@ -76,6 +76,15 @@ public static class LogicModule
             evidence[name] = Probability(likelihoods.Values[i], $"logic.bayes: правдоподобие '{name}'");
         }
 
+        string[] missing = [.. priors.Keys.Where(name => !evidence.ContainsKey(name))];
+        if (missing.Length > 0)
+        {
+            throw new ScriptError(
+                DiagnosticCodes.UnknownArgument,
+                $"logic.bayes: не задано правдоподобие для гипотез {string.Join(", ", missing)}",
+                "без правдоподобия каждой гипотезы апостериорные вероятности не определены; задайте P(данные | гипотеза) для всех");
+        }
+
         var inference = new BayesianInference();
 
         inference.UpdateProbabilities(evidence, hypotheses);

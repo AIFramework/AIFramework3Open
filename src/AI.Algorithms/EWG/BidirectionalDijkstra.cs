@@ -63,12 +63,20 @@ public class BidirectionalDijkstra<T> where T : BaseEdge, new()
         distF[start] = 0;
         distB[goal] = 0;
 
-        List<T>[] revAdj = new List<T>[V];
+        // Обратные дуги: из списка v ребро ведёт к e.Other(v), обратная — оттуда в v
+        List<int>[] revAdj = new List<int>[V];
+        List<double>[] revW = new List<double>[V];
         for (int i = 0; i < V; i++)
-            revAdj[i] = new List<T>();
+        {
+            revAdj[i] = new List<int>();
+            revW[i] = new List<double>();
+        }
         for (int v = 0; v < V; v++)
             foreach (T e in graph.AdjEW(v))
-                revAdj[e.EndV].Add(e);
+            {
+                revAdj[e.Other(v)].Add(v);
+                revW[e.Other(v)].Add(e.W);
+            }
 
         var pqF = new IndexPriorityQueueMin<double>(V);
         var pqB = new IndexPriorityQueueMin<double>(V);
@@ -104,7 +112,7 @@ public class BidirectionalDijkstra<T> where T : BaseEdge, new()
 
                     foreach (T e in graph.AdjEW(vf))
                     {
-                        int w = e.EndV;
+                        int w = e.Other(vf);
                         if (settledF[w]) continue;
                         double newDist = distF[vf] + e.W;
                         if (newDist < distF[w])
@@ -141,11 +149,11 @@ public class BidirectionalDijkstra<T> where T : BaseEdge, new()
                         _meetVertex = vb;
                     }
 
-                    foreach (T e in revAdj[vb])
+                    for (int r = 0; r < revAdj[vb].Count; r++)
                     {
-                        int w = e.StartV;
+                        int w = revAdj[vb][r];
                         if (settledB[w]) continue;
-                        double newDist = distB[vb] + e.W;
+                        double newDist = distB[vb] + revW[vb][r];
                         if (newDist < distB[w])
                         {
                             distB[w] = newDist;

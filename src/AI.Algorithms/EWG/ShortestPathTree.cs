@@ -45,8 +45,13 @@ public class ShortestPathTree<T> where T : BaseEdge, new()
     {
         Stack<T> path = new Stack<T>();
 
-        for (T e = _eds[endV]; e != null; e = _eds[e.StartV])
+        // Предок — другой конец ребра, а не StartV: неориентированное ребро могло быть пройдено от EndV к StartV
+        int v = endV;
+        for (T e = _eds[v]; e != null; e = _eds[v])
+        {
             path.Push(e);
+            v = e.Other(v);
+        }
 
         return path.ToArray();
     }

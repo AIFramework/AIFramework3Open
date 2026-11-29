@@ -83,7 +83,7 @@ public class FringeSearch<T> where T : BaseEdge, new()
                 var insertAfter = current;
                 foreach (T e in graph.AdjEW(v))
                 {
-                    int w = e.EndV;
+                    int w = e.Other(v);
                     double gNew = g[v] + e.W;
 
                     if (gNew >= g[w]) continue;

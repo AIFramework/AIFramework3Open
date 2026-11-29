@@ -49,7 +49,7 @@ public class BellmanFordSP<T> where T : BaseEdge, new()
 
                 foreach (T e in graph.AdjEW(v))
                 {
-                    int u = e.StartV, w = e.EndV;
+                    int u = v, w = e.Other(v);
                     double newDist = Distances[u] + e.W;
 
                     if (Distances[u] < double.MaxValue && newDist < Distances[w])
@@ -66,7 +66,7 @@ public class BellmanFordSP<T> where T : BaseEdge, new()
         {
             foreach (T e in graph.AdjEW(v))
             {
-                int u = e.StartV, w = e.EndV;
+                int u = v, w = e.Other(v);
                 if (Distances[u] < double.MaxValue && Distances[u] + e.W < Distances[w])
                 {
                     HasNegativeCycle = true;
@@ -89,9 +89,11 @@ public class BellmanFordSP<T> where T : BaseEdge, new()
         if (Distances[v] >= double.MaxValue) return null;
 
         Stack<T> path = new Stack<T>();
-        for (T e = Edges[v]; e != null; e = Edges[e.StartV])
+        int current = v;
+        for (T e = Edges[current]; e != null; e = Edges[current])
         {
             path.Push(e);
+            current = e.Other(current);
 
             if (path.Count > Distances.Length)
                 return null;

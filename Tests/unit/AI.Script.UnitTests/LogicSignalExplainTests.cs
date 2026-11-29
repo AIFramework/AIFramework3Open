@@ -90,6 +90,60 @@ public sealed class LogicSignalExplainTests
         Assert.Equal(true, result.Emitted["есть_вывод"]);
     }
 
+    /// <summary>
+    /// Л1, правила RDFS: из «Dog subClassOf Animal» и «tom type Dog» — «tom type Animal». Прежде выводились
+    /// «rex type Dog» (тип подкласса из типа надкласса) и «tom subClassOf Animal».
+    /// </summary>
+    [Fact]
+    public void Logic_Ontology_InfersSuperclassType_LikeRdfs()
+    {
+        RunResult result = Script.RunOk("""
+            let о = logic.ontology(table.of({
+                subject: ["Dog", "tom", "rex"],
+                predicate: ["rdfs:subClassOf", "rdf:type", "rdf:type"],
+                object: ["Animal", "Dog", "Animal"]
+            }))
+            let выведено = о.infer()
+
+            emit всего = len(выведено)
+            emit том_животное = len(выведено |> table.filter(t => t.subject == "tom" && t.predicate == "rdf:type" && t.object == "Animal"))
+            emit рекс_собака = len(выведено |> table.filter(t => t.subject == "rex" && t.object == "Dog"))
+            emit том_подкласс = len(выведено |> table.filter(t => t.subject == "tom" && t.predicate == "rdfs:subClassOf"))
+            """);
+
+        Assert.Equal(1.0, result.Emitted["всего"]);
+        Assert.Equal(1.0, result.Emitted["том_животное"]);
+        Assert.Equal(0.0, result.Emitted["рекс_собака"]);
+        Assert.Equal(0.0, result.Emitted["том_подкласс"]);
+    }
+
+    /// <summary>Л2: правдоподобие не для всех гипотез — явная ошибка (прежде сумма апостериорных 1,4).</summary>
+    [Fact]
+    public void Logic_Bayes_IncompleteLikelihood_IsAnError()
+    {
+        Diagnostic error = Script.FailsWith("""
+            emit r = logic.bayes(priors: { a: 0.4, b: 0.6 }, likelihoods: { a: 0.9 })
+            """);
+
+        Assert.Contains("b", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Л3: плечо треугольника и трапеции — принадлежность в вершине 1 (прежде 0).</summary>
+    [Fact]
+    public void Fuzzy_Shoulders_HaveFullMembershipAtTheEdge()
+    {
+        RunResult result = Script.RunOk("""
+            let u = fuzzy.universe(0, 10, n: 11)
+            emit left = fuzzy.triangle(u, a: 0, b: 0, c: 10)
+            emit right = fuzzy.triangle(u, a: 0, b: 10, c: 10)
+            emit plateau = fuzzy.trapezoid(u, a: 0, b: 0, c: 4, d: 8)
+            """);
+
+        Assert.Equal(1.0, ((IEnumerable<double>)result.Emitted["left"]!).First());
+        Assert.Equal(1.0, ((IEnumerable<double>)result.Emitted["right"]!).Last());
+        Assert.Equal(1.0, ((IEnumerable<double>)result.Emitted["plateau"]!).First());
+    }
+
     [Fact]
     public void Logic_Ontology_MissingColumn_IsReported()
     {

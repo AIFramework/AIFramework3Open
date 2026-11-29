@@ -30,10 +30,10 @@ public class JohnsonAllPairs<T> where T : BaseEdge, new()
 
         GraphW<T> augmented = new GraphW<T>(V + 1);
 
+        // Каждое ребро — дуга от вершины, в чьём списке оно лежит, к другому концу: неориентированное даёт две дуги
         for (int v = 0; v < V; v++)
             foreach (T e in graph.AdjEW(v))
-                if (e.StartV == v)
-                    augmented.AddArceW(e);
+                augmented.AddArce(v, e.Other(v), e.W);
 
         for (int v = 0; v < V; v++)
             augmented.AddArce(V, v, 0);
@@ -53,12 +53,12 @@ public class JohnsonAllPairs<T> where T : BaseEdge, new()
         var original = new Dictionary<T, T>(ReferenceEqualityComparer.Instance);
         for (int v = 0; v < V; v++)
             foreach (T e in graph.AdjEW(v))
-                if (e.StartV == v)
-                {
-                    T shifted = new T() { StartV = e.StartV, EndV = e.EndV, W = e.W + h[e.StartV] - h[e.EndV] };
-                    reweighted.AddArceW(shifted);
-                    original[shifted] = e;
-                }
+            {
+                int w = e.Other(v);
+                T shifted = new T() { StartV = v, EndV = w, W = e.W + h[v] - h[w] };
+                reweighted.AddArceW(shifted);
+                original[shifted] = e;
+            }
 
         Trees = new ShortestPathTree<T>[V];
         for (int s = 0; s < V; s++)

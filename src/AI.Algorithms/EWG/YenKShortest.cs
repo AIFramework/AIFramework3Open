@@ -90,7 +90,7 @@ public class YenKShortestPaths<T> where T : BaseEdge, new()
                         double lightest = double.MaxValue;
                         foreach (T e in graph.AdjEW(prevPath[j]))
                         {
-                            if (e.StartV == prevPath[j] && e.EndV == prevPath[j + 1] && e.W < lightest)
+                            if (e.Other(prevPath[j]) == prevPath[j + 1] && e.W < lightest)
                                 lightest = e.W;
                         }
 
@@ -168,10 +168,10 @@ public class YenKShortestPaths<T> where T : BaseEdge, new()
 
             foreach (T e in graph.AdjEW(v))
             {
-                int w = e.EndV;
+                int w = e.Other(v);
                 if (excludedVertices.Contains(w)) continue;
 
-                long edgeKey = (long)e.StartV * V + e.EndV;
+                long edgeKey = (long)v * V + w;
                 if (excludedEdges.Contains(edgeKey)) continue;
 
                 double newDist = dist[v] + e.W;
