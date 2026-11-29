@@ -50,14 +50,7 @@ public static partial class StatInference
         double grandMean = grandSum / nTotal;
 
         double ssWithin = 0;
-        for (int i = 0; i < k; i++)
-        {
-            for (int j = 0; j < nPerGroup; j++)
-            {
-                double d = groups[i][j] - means[i];
-                ssWithin += d * d;
-            }
-        }
+        for (int i = 0; i < k; i++) ssWithin += Statistic.SumOfSquaredDeviations([.. groups[i]]);
 
         int dfWithin = nTotal - k;
         double msWithin = ssWithin / dfWithin;
@@ -101,14 +94,7 @@ public static partial class StatInference
 
         double grandMean = grandSum / nTotal;
         double ssWithin = 0;
-        for (int i = 0; i < k; i++)
-        {
-            for (int j = 0; j < sizes[i]; j++)
-            {
-                double d = groups[i][j] - means[i];
-                ssWithin += d * d;
-            }
-        }
+        for (int i = 0; i < k; i++) ssWithin += Statistic.SumOfSquaredDeviations([.. groups[i]]);
 
         int dfWithin = nTotal - k;
         double msWithin = ssWithin / dfWithin;

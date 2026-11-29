@@ -239,12 +239,10 @@ public static class DemandElasticity
         Coefficient price = iv.Coefficients[parameters - 1];
         CoefficientEstimate row = CoefficientEstimate.Table([price.Estimate], [price.StandardError], n - parameters)[0];
 
-        double mean = y.Mean(), rss = 0, tss = 0;
-        for (int i = 0; i < n; i++)
-        {
-            rss += iv.Residuals[i] * iv.Residuals[i];
-            tss += (y[i] - mean) * (y[i] - mean);
-        }
+        double rss = 0;
+        for (int i = 0; i < n; i++) rss += iv.Residuals[i] * iv.Residuals[i];
+
+        double tss = Statistic.SumOfSquaredDeviations((double[])y);
 
         return FromRow(ElasticityEstimator.InstrumentalVariables, row, tss > 0 ? 1 - (rss / tss) : 0, n) with
         {

@@ -214,7 +214,7 @@ public static class CausalForest
         for (int i = 0; i < n; i++) effects[i] = counts[i] > 0 ? totals[i] / counts[i] : 0;
 
         double average = effects.Average();
-        double spread = Math.Sqrt(effects.Sum(e => (e - average) * (e - average)) / Math.Max(1, n - 1));
+        double spread = n > 1 ? Statistic.CalcStd(effects) : 0;
 
         IReadOnlyList<EffectGroup> groups = BuildGroups(effects, treatment, outcome, 5);
 
@@ -399,17 +399,12 @@ public static class CausalForest
     {
         if (groups.Count < 2) return 0;
 
-        double meanPredicted = groups.Average(g => g.PredictedEffect);
-        double meanActual = groups.Average(g => g.ActualEffect);
+        double[] predicted = [.. groups.Select(g => g.PredictedEffect)];
+        double[] actual = [.. groups.Select(g => g.ActualEffect)];
 
-        double covariance = 0, variance = 0;
-        foreach (EffectGroup group in groups)
-        {
-            double deviation = group.PredictedEffect - meanPredicted;
-            covariance += deviation * (group.ActualEffect - meanActual);
-            variance += deviation * deviation;
-        }
+        // Наклон калибровки — cov/var; порог вырожденности прежний, на сумму квадратов
+        double variance = Statistic.CalcVariance(predicted);
 
-        return variance > 1e-18 ? covariance / variance : 0;
+        return variance * (groups.Count - 1) > 1e-18 ? Statistic.Cov(predicted, actual) / variance : 0;
     }
 }

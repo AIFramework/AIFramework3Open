@@ -313,7 +313,7 @@ public static class LongstaffSchwartz
         for (int p = 0; p < paths; p++) cashFlow[p] *= discount;
 
         double mean = cashFlow.Average();
-        double variance = cashFlow.Sum(v => (v - mean) * (v - mean)) / Math.Max(1, paths - 1);
+        double variance = paths > 1 ? Statistic.CalcVariance(cashFlow) : 0;
 
         int exercised = exerciseStep.Count(s => s > 0);
         double averageTime = exercised > 0

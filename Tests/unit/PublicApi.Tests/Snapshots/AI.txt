@@ -1499,6 +1499,17 @@ namespace AI.Statistics
         public double Ridge { get; init; }
         public double Score { get; init; }
     }
+    public sealed class RunningMoments
+    {
+        public RunningMoments() { }
+        public long Count { get; }
+        public double Mean { get; }
+        public double PopulationVariance { get; }
+        public double SampleVariance { get; }
+        public double SumOfSquaredDeviations { get; }
+        public void Add(double value) { }
+        public void Reset() { }
+    }
     public sealed class SobolSequence
     {
         public const int MaxDimension = 21;
@@ -1718,6 +1729,7 @@ namespace AI.Statistics
         public static AI.DataStructs.Algebraic.Vector RandNormP(int n, System.Random rng, int iter = 100) { }
         public static double SimpleMeanFreq(AI.DataStructs.Algebraic.Vector signal) { }
         public static double Skewness(System.ReadOnlySpan<double> data, bool biasCorrected = false) { }
+        public static double SumOfSquaredDeviations(System.ReadOnlySpan<double> data) { }
         public static AI.DataStructs.Algebraic.Vector UniformDistribution(int n) { }
         public static AI.DataStructs.Algebraic.Matrix UniformDistribution(short n) { }
         public static AI.DataStructs.Algebraic.Matrix UniformDistribution(int m, int n) { }

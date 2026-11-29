@@ -484,6 +484,71 @@ public sealed partial class MathOneHomeRatchetTests
         "AIC/BIC — StatInference.InformationCriteria",
         new Regex(@"-2\s*\*\s*\w*[lL]og[lL]ikelihood\w*\)?\s*\+\s*\(?\s*2\s*\*"), s_informationCriteria);
 
+    // --- встроенные подсчёты дисперсии и ковариации (№ 140) ---
+
+    /// <summary>
+    /// Места, где сумма квадратов или произведений отклонений от среднего пишется формулой внутри расчёта.
+    /// </summary>
+    /// <remarks>
+    /// Храповик по формуле, а не по имени метода: <c>(x − m)·(x − m)</c> и <c>(x − m)·(y − my)</c>,
+    /// <c>Math.Pow(x − m, 2)</c>, отклонение в переменной и её квадрат, шаг Уэлфорда <c>+= δ·(x − m)</c>,
+    /// наивная формула <c>Σx² − (Σx)²/n</c>. Такие три строки внутри метода храповик по определениям не видел:
+    /// так жили 31 копия дисперсии в финансах, химии и эконометрике и наивный накопитель имитационной модели.
+    /// </remarks>
+    private static readonly Dictionary<string, int> s_inlineVariance = new(StringComparer.Ordinal)
+    {
+        // Дома: два прохода с поправкой (MeanAndVariance), потоковый Уэлфорд со сдвигом, ковариация и Пирсон
+        ["src/AI/Statistics/StatUtils.cs"] = 2,
+        ["src/AI/Statistics/RunningMoments.cs"] = 1,
+        ["src/AI/Statistics/Statistic.Descriptive.cs"] = 1,
+        // Взвешенные формулы: взвешенная дисперсия, взвешенная полная сумма в каноне МНК, взвешенная прямая градуировки
+        ["src/AI/Statistics/WeightedStatistics.cs"] = 1,
+        ["src/AI/Statistics/OrdinaryLeastSquares.cs"] = 1,
+        ["src/AI.Solvers.Chem/Metrology/LinearFit.cs"] = 1,
+        // Оценки максимального правдоподобия распределений (делитель n, многомерная ковариация) — другое определение
+        ["src/AI/Statistics/Distributions/SimpleDist1D.cs"] = 3,
+        ["src/AI/Statistics/Distributions/TruncatedGaussianDist1D.cs"] = 1,
+        // Отклонение от заданного центра: Tensor.Dispersion(mean), разброс коэффициентов вокруг μ иерархии
+        // и логарифм нормальной плотности в иерархическом байесе
+        ["src/AI/DataStructs/Algebraic/Tensor.Methods.cs"] = 1,
+        ["src/AI.Economics/Pricing/HierarchicalBayesConjoint.cs"] = 2,
+        // Автокорреляция (числитель с лагом и знаменатель одним циклом) — понятие Д6, сводится отдельно
+        ["src/AI.Econometrics/StateSpace.cs"] = 1,
+        ["src/AI.Economics/Forecasting/Arima.cs"] = 2,
+        ["src/AI.Economics/Forecasting/ExponentialSmoothing.cs"] = 2,
+        ["src/AI.Economics/Forecasting/ThetaMethod.cs"] = 4,
+        ["src/AI.Solvers.Chem/Dynamics/TrajectoryAnalysis.cs"] = 1,
+        // Формулы плотности и принадлежности Гаусса: (x − m)² — показатель экспоненты, а не выборка
+        ["src/AI.ML/HighLevelFunctions/DistributionFunctions.cs"] = 2,
+        ["src/AI.Script.Std/FuzzyModule.cs"] = 1,
+        // Нормировочные слои нейросети (прямой и обратный проход на тензорах, ядро GPU) — вне области
+        ["src/AI.NeuralNetworks/V2/Nn/BatchNorm.cs"] = 1,
+        ["src/AI.NeuralNetworks/V2/Nn/GroupNorm.cs"] = 1,
+        ["src/AI.NeuralNetworks/V2/Nn/LayerNorm.cs"] = 1,
+        ["src/AI.NeuralNetworks.Gpu/V2/V2Kernels.MatMulReduction.cs"] = 1,
+        // Член формулы неопределённости градуировки (отклик пробы от среднего отклика) и межгрупповая сумма
+        // дисперсионного анализа (средние серий от общего, с весом размера серии)
+        ["src/AI.Solvers.Chem/Metrology/AnalyticalCalibration.cs"] = 1,
+        ["src/AI.Solvers.Chem/Metrology/MethodValidation.cs"] = 1,
+        // Совпадение шаблона: разность центров двух окружностей
+        ["src/AI.Geometry/Intersections/CircleCircleIntersection.cs"] = 1,
+    };
+
+    private const string Operand = @"[\w.]+(?:\[[^\]\n]*\])*";
+    private const string Centre = @"[\w.]*(?:[mM]ean|[aA]vg|[aA]verage|\bmu\w*|\bm\b|\bmx\b|\bmy\b|\bxm\b|\bym\b|[xy]bar|[cC]ent(?:er|re)\w*)[\w.]*(?:\[[^\]\n]*\])*";
+
+    [Fact]
+    public void InlineVariance_IsComputedByCanon() => AssertRatchet(
+        "сумма квадратов отклонений внутри расчёта — Statistic.CalcVariance / Cov / SumOfSquaredDeviations, поток — RunningMoments",
+        new Regex(
+            $@"\(\s*{Operand}\s*-\s*{Centre}\s*\)\s*\*\s*\(\s*{Operand}\s*-\s*{Centre}\s*\)"
+            + $@"|Math\.Pow\(\s*{Operand}\s*-\s*{Centre}\s*,\s*2(?:\.0)?\s*\)"
+            + $@"|\b(?<d>\w+)\s*=\s*{Operand}\s*-\s*{Centre}\s*;[^{{}}]*?(?:\b\k<d>\s*\*\s*\k<d>\b|Math\.Pow\(\s*\k<d>\s*,\s*2)"
+            + $@"|\+=\s*\w+\s*\*\s*\(\s*{Operand}\s*-\s*{Centre}\s*\)"
+            + @"|\w*(?:[sS]quares?|Sq|Sq2|Sum2|sum2)\w*\s*-\s*\(?\s*(?<s>\w+)\s*\*\s*\k<s>\s*/"
+            + @"|\w*(?:[sS]quares?|Sq|Sq2|Sum2|sum2)\w*\s*/\s*\w+\s*-\s*(?<t>\w+)\s*\*\s*\k<t>\b"),
+        s_inlineVariance);
+
     // --- механика храповика ---
 
     private static void AssertRatchet(string concept, Regex pattern, IReadOnlyDictionary<string, int> allowed)

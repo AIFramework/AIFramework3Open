@@ -80,7 +80,7 @@ public static class MethodValidation
         foreach (var group in valid)
         {
             double mean = group.Average();
-            withinSum += group.Sum(v => (v - mean) * (v - mean));
+            withinSum += Statistic.SumOfSquaredDeviations(group);
             betweenSum += group.Length * (mean - grandMean) * (mean - grandMean);
         }
 
@@ -140,8 +140,8 @@ public static class MethodValidation
         }
 
         int n = recoveries.Length;
-        double mean = recoveries.Average();
-        double std = Math.Sqrt(recoveries.Sum(r => (r - mean) * (r - mean)) / (n - 1));
+        var (mean, variance, _) = StatUtils.MeanAndVariance(recoveries);
+        double std = Math.Sqrt(variance);
         double t = StatInference.TQuantile(1 - ((1 - confidence) / 2), n - 1);
         double delta = t * std / Math.Sqrt(n);
 
@@ -170,8 +170,7 @@ public static class MethodValidation
         if (Math.Abs(slope) < 1e-15)
             throw new ArgumentException("Slope must be non-zero");
 
-        double mean = blankSignals.Average();
-        double std = Math.Sqrt(blankSignals.Sum(v => (v - mean) * (v - mean)) / (blankSignals.Length - 1));
+        double std = Statistic.CalcStd(blankSignals);
 
         return k * std / Math.Abs(slope);
     }

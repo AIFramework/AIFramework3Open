@@ -153,22 +153,12 @@ public static class Cuped
         double[] allPost = [.. controlPost, .. treatmentPost];
 
         double preMean = allPre.Average();
-        double postMean = allPost.Average();
 
-        double covariance = 0, variance = 0, postVariance = 0;
-        for (int i = 0; i < allPre.Length; i++)
-        {
-            double dx = allPre[i] - preMean;
-            double dy = allPost[i] - postMean;
-            covariance += dx * dy;
-            variance += dx * dx;
-            postVariance += dy * dy;
-        }
+        double variance = Statistic.CalcVariance(allPre);
+        double postVariance = Statistic.CalcVariance(allPost);
 
-        double theta = variance > 0 ? covariance / variance : 0;
-        double correlation = variance > 0 && postVariance > 0
-            ? covariance / Math.Sqrt(variance * postVariance)
-            : 0;
+        double theta = variance > 0 ? Statistic.Cov(allPre, allPost) / variance : 0;
+        double correlation = variance > 0 && postVariance > 0 ? Statistic.Pearson(allPre, allPost) : 0;
 
         double[] controlAdjusted = Adjust(controlPost, controlPre, theta, preMean);
         double[] treatmentAdjusted = Adjust(treatmentPost, treatmentPre, theta, preMean);

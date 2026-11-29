@@ -3,6 +3,7 @@ using AI.Solvers.Chem.Metrology;
 using AI.Solvers.Chem.Structures;
 using System.Globalization;
 using System.Text;
+using AI.Statistics;
 
 namespace AI.Solvers.Chem.Dynamics;
 
@@ -279,7 +280,7 @@ public static class TrajectoryAnalysis
         maxLag = Math.Min(maxLag, values.Count - 1);
 
         double mean = values.Average();
-        double variance = values.Sum(v => (v - mean) * (v - mean));
+        double variance = Statistic.SumOfSquaredDeviations([.. values]);
 
         var result = new double[maxLag + 1];
 

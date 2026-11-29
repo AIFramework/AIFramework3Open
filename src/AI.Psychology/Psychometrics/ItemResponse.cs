@@ -1,5 +1,6 @@
 using AI.Insights;
 using AI.Psychology.Internal;
+using AI.Statistics;
 
 namespace AI.Psychology.Psychometrics;
 
@@ -245,16 +246,8 @@ public static class ItemResponse
 
         double max = log.Max();
         double[] weight = log.Select(l => Math.Exp(l - max)).ToArray();
-        double total = weight.Sum();
-        double mean = 0;
-
-        for (int k = 0; k < nodes; k++)
-            mean += weight[k] * theta[k] / total;
-
-        double variance = 0;
-
-        for (int k = 0; k < nodes; k++)
-            variance += weight[k] * (theta[k] - mean) * (theta[k] - mean) / total;
+        double mean = WeightedStatistics.Mean(theta, weight);
+        double variance = WeightedStatistics.Variance(theta, weight);
 
         return new AbilityEstimate(mean, Math.Sqrt(variance), AbilityMethod.ExpectedAPosteriori, true);
     }

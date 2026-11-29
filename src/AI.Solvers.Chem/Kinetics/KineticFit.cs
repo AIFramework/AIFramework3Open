@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using AI.Statistics;
 
 namespace AI.Solvers.Chem.Kinetics;
 
@@ -291,8 +292,6 @@ public static class KineticFit
         if (values.Length < 2)
             return 0;
 
-        double mean = values.Average();
-
-        return values.Sum(v => (v - mean) * (v - mean));
+        return Statistic.SumOfSquaredDeviations(values);
     }
 }

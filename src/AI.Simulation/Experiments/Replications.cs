@@ -110,8 +110,7 @@ public static class Replications
             throw new ArgumentOutOfRangeException(nameof(confidence),
                 "Доверительная вероятность лежит строго между нулём и единицей");
 
-        double mean = observations.Average();
-        double variance = observations.Sum(x => (x - mean) * (x - mean)) / (observations.Count - 1);
+        var (mean, variance, _) = StatUtils.MeanAndVariance([.. observations]);
         double deviation = Math.Sqrt(variance);
 
         (double lower, double upper) = StatInference.ConfidenceIntervalT(mean, deviation, observations.Count, confidence);

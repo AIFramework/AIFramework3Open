@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Economics.Forecasting;
 
@@ -126,14 +127,9 @@ public static class ThetaMethod
         double meanT = (n - 1) / 2.0;
         double meanY = y.Average();
 
-        double covariance = 0, variance = 0;
-        for (int t = 0; t < n; t++)
-        {
-            covariance += (t - meanT) * (y[t] - meanY);
-            variance += (t - meanT) * (t - meanT);
-        }
-
-        double slope = variance > 0 ? covariance / variance : 0;
+        double[] time = [.. Enumerable.Range(0, n).Select(t => (double)t)];
+        double variance = Statistic.CalcVariance(time);
+        double slope = variance > 0 ? Statistic.Cov(time, y) / variance : 0;
         return (meanY - (slope * meanT), slope);
     }
 

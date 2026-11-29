@@ -1,6 +1,7 @@
 using AI.Script.Binding;
 using AI.Script.Runtime;
 using AI.Script.Semantics;
+using AI.Statistics;
 
 namespace AI.Script.Std;
 
@@ -140,8 +141,7 @@ public static partial class ExpModule
 
             if (values.Count < 2) return false;
 
-            double mean = values.Average();
-            double variance = values.Sum(v => (v - mean) * (v - mean)) / (values.Count - 1);
+            double variance = Statistic.CalcVariance([.. values]);
 
             if (2 * Z95 * Math.Sqrt(variance / values.Count) > width) return false;
         }

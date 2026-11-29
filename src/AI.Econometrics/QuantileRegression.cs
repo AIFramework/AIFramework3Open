@@ -389,9 +389,7 @@ public static class QuantileRegression
         var errors = new double[k];
         for (int j = 0; j < k; j++)
         {
-            double mean = draws.Average(d => d[j]);
-            double variance = draws.Sum(d => (d[j] - mean) * (d[j] - mean)) / (draws.Count - 1);
-            errors[j] = Math.Sqrt(Math.Max(variance, 0));
+            errors[j] = Statistic.CalcStd([.. draws.Select(d => d[j])]);
         }
 
         return errors;

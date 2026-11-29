@@ -82,8 +82,7 @@ public sealed class UncertaintyComponent
         if (values.Length < 2)
             throw new ArgumentException("A type A estimate requires at least two measurements");
 
-        double mean = values.Average();
-        double variance = values.Sum(v => (v - mean) * (v - mean)) / (values.Length - 1);
+        var (mean, variance, _) = StatUtils.MeanAndVariance(values);
 
         return new UncertaintyComponent
         {

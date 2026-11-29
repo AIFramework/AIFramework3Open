@@ -4,6 +4,7 @@ using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
 using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Economics.Forecasting;
 
@@ -184,9 +185,7 @@ public static class IntermittentDemand
         double[] sizes = [.. y.Where(v => v > 0)];
         double zeroShare = y.Count(v => v <= 0) / (double)n;
         double averageSize = sizes.Average();
-        double sizeVariance = sizes.Length > 1
-            ? sizes.Sum(v => (v - averageSize) * (v - averageSize)) / (sizes.Length - 1)
-            : 0;
+        double sizeVariance = sizes.Length > 1 ? Statistic.CalcVariance(sizes) : 0;
         double cv2 = averageSize > 1e-9 ? sizeVariance / (averageSize * averageSize) : 0;
 
         double averageInterval = sizes.Length > 0 ? (double)n / sizes.Length : n;

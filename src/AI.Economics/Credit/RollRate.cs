@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
+using AI.Statistics;
 
 namespace AI.Economics.Credit;
 
@@ -177,9 +178,7 @@ public static class RollRate
             }
 
             double average = observed.Count > 0 ? observed.Average() : 0;
-            double variance = observed.Count > 1
-                ? observed.Sum(v => (v - average) * (v - average)) / (observed.Count - 1)
-                : 0;
+            double variance = observed.Count > 1 ? Statistic.CalcVariance([.. observed]) : 0;
 
             steps.Add(new RollRateStep(
                 buckets[i], buckets[i + 1], average, Math.Sqrt(variance),

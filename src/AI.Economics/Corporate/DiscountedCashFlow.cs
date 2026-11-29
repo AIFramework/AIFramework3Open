@@ -482,9 +482,7 @@ public static class DiscountedCashFlow
         for (int i = 0; i < sorted.Length; i++) distribution[i] = sorted[i];
 
         double mean = sorted.Length > 0 ? sorted.Average() : 0;
-        double variance = sorted.Length > 1
-            ? sorted.Sum(v => (v - mean) * (v - mean)) / (sorted.Length - 1)
-            : 0;
+        double variance = sorted.Length > 1 ? Statistic.CalcVariance(sorted) : 0;
 
         return new DcfSimulationResult
         {

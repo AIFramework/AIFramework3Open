@@ -2,6 +2,7 @@ using AI.DataStructs.Algebraic;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AI.Statistics;
 
 namespace AI.ClassicMath.AlgorithmAnalysis;
 
@@ -208,21 +209,15 @@ public static class MetricsForRegression
     {
         RequireSameLength(target, output);
 
-        double mean = 0;
-
-        for (int i = 0; i < target.Length; i++) mean += target[i];
-
-        mean /= target.Length;
-
-        double residual = 0, total = 0;
+        double residual = 0;
 
         for (int i = 0; i < target.Length; i++)
         {
-            double error = target[i] - output[i], deviation = target[i] - mean;
-
+            double error = target[i] - output[i];
             residual += error * error;
-            total += deviation * deviation;
         }
+
+        double total = Statistic.SumOfSquaredDeviations(target);
 
         if (total == 0) return residual == 0 ? 1.0 : 0.0;
 

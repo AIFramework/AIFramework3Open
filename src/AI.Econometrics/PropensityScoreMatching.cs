@@ -4,6 +4,7 @@ using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
 using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Econometrics;
 
@@ -199,8 +200,7 @@ public static class PropensityScoreMatching
             logit[i] = Math.Log(p / (1 - p));
         }
 
-        double logitMean = logit.Average();
-        double logitSd = Math.Sqrt(logit.Sum(v => (v - logitMean) * (v - logitMean)) / Math.Max(1, n - 1));
+        double logitSd = n > 1 ? Statistic.CalcStd(logit) : 0;
         double caliper = caliperFactor * logitSd;
 
         var matchedTreated = new List<int>();
@@ -269,10 +269,10 @@ public static class PropensityScoreMatching
             double controlMean = controls.Average(i => covariates[i, j]);
 
             double treatedVariance = treated.Count > 1
-                ? treated.Sum(i => Math.Pow(covariates[i, j] - treatedMean, 2)) / (treated.Count - 1)
+                ? Statistic.CalcVariance([.. treated.Select(i => covariates[i, j])])
                 : 0;
             double controlVariance = controls.Count > 1
-                ? controls.Sum(i => Math.Pow(covariates[i, j] - controlMean, 2)) / (controls.Count - 1)
+                ? Statistic.CalcVariance([.. controls.Select(i => covariates[i, j])])
                 : 0;
 
             double pooled = Math.Sqrt(Math.Max((treatedVariance + controlVariance) / 2, 1e-18));

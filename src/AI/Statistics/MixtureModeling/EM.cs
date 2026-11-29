@@ -345,25 +345,12 @@ public static class EM
     // моментов в E/M-шагах (численная устойчивость дисперсии)
     private static Vector ComputeGlobalStd(IReadOnlyList<Vector> data, out Vector mean)
     {
-        int dim = data[0].Count, n = data.Count;
-        // поэлементно через Welford
-        mean = new Vector(dim);
-        Vector m2 = new Vector(dim);
-        for (int i = 0; i < n; i++)
-        {
-            Vector x = data[i];
-            double invN = 1.0 / (i + 1);
-            for (int d = 0; d < dim; d++)
-            {
-                double delta = x[d] - mean[d];
-                mean[d] += delta * invN;
-                m2[d] += delta * (x[d] - mean[d]);
-            }
-        }
-        Vector std = new Vector(dim);
-        double denom = n > 1 ? (n - 1) : 1;
-        for (int d = 0; d < dim; d++)
-            std[d] = Math.Max(Math.Sqrt(m2[d] / denom), 1e-3);
+        // Покомпонентно каноном: два прохода с поправкой (делитель n − 1); нижняя граница 1e-3 — правило EM
+        mean = Statistic.MeanVector(data);
+        Vector variance = Statistic.EnsembleDispersion(data);
+        Vector std = new Vector(variance.Count);
+        for (int d = 0; d < variance.Count; d++)
+            std[d] = Math.Max(Math.Sqrt(variance[d]), 1e-3);
         return std;
     }
 

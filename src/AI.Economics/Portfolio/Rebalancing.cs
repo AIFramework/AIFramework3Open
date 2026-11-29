@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
+using AI.Statistics;
 
 namespace AI.Economics.Portfolio;
 
@@ -307,8 +308,7 @@ public static class Rebalancing
         double netReturn = years > 0 ? Math.Pow(Math.Max(finalValue, 1e-9), 1 / years) - 1 : 0;
         double grossReturn = years > 0 ? Math.Pow(Math.Max(gross, 1e-9), 1 / years) - 1 : 0;
 
-        double mean = portfolioReturns.Average();
-        double variance = portfolioReturns.Sum(r => (r - mean) * (r - mean)) / Math.Max(1, t - 1);
+        double variance = t > 1 ? Statistic.CalcVariance(portfolioReturns) : 0;
 
         var final = new Vector(n);
         for (int i = 0; i < n; i++) final[i] = finalValue > 0 ? positions[i] / finalValue : 0;

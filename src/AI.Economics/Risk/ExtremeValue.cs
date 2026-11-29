@@ -4,6 +4,7 @@ using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
 using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Economics.Risk;
 
@@ -276,7 +277,7 @@ public static class ExtremeValue
     private static (double Shape, double Scale, double LogLikelihood) FitGeneralizedPareto(double[] excesses)
     {
         double mean = excesses.Average();
-        double variance = excesses.Sum(e => (e - mean) * (e - mean)) / Math.Max(1, excesses.Length - 1);
+        double variance = excesses.Length > 1 ? Statistic.CalcVariance(excesses) : 0;
 
         // Метод моментов даёт начальное приближение
         double startShape = variance > 0 ? 0.5 * (1 - (mean * mean / variance)) : 0.1;

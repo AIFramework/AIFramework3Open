@@ -439,7 +439,7 @@ public static class StateSpace
         if (lags < 1 || n <= lags + 2) { pValue = 1; return 0; }
 
         double mean = innovations.Average();
-        double variance = innovations.Sum(v => (v - mean) * (v - mean));
+        double variance = Statistic.SumOfSquaredDeviations(innovations);
 
         if (variance <= 0) { pValue = 1; return 0; }
 

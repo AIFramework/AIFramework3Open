@@ -230,10 +230,7 @@ public static class LiquidityRisk
             : 0;
 
         double[] net = [.. Enumerable.Range(0, inflows.Count).Select(t => inflows[t] - outflows[t])];
-        double netMean = net.Average();
-        double netVariance = net.Length > 1
-            ? net.Sum(v => (v - netMean) * (v - netMean)) / (net.Length - 1)
-            : 0;
+        double netVariance = net.Length > 1 ? Statistic.CalcVariance(net) : 0;
 
         double spread = interestRate > 0
             ? Math.Pow(3 * transactionCost * netVariance / (4 * interestRate), 1.0 / 3.0)

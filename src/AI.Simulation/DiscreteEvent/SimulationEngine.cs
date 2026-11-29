@@ -1,3 +1,5 @@
+using AI.Statistics;
+
 namespace AI.Simulation.DiscreteEvent;
 
 /// <summary>
@@ -9,16 +11,15 @@ namespace AI.Simulation.DiscreteEvent;
 /// </remarks>
 public sealed class Tally
 {
-    private double _sum;
-    private double _sumOfSquares;
+    private readonly RunningMoments _moments = new();
     private double _minimum = double.PositiveInfinity;
     private double _maximum = double.NegativeInfinity;
 
     /// <summary>Число наблюдений</summary>
-    public int Count { get; private set; }
+    public int Count => (int)_moments.Count;
 
-    /// <summary>Среднее значение</summary>
-    public double Mean => Count == 0 ? 0 : _sum / Count;
+    /// <summary>Среднее значение; без наблюдений — 0</summary>
+    public double Mean => Count == 0 ? 0 : _moments.Mean;
 
     /// <summary>Наименьшее значение</summary>
     public double Minimum => Count == 0 ? 0 : _minimum;
@@ -26,27 +27,18 @@ public sealed class Tally
     /// <summary>Наибольшее значение</summary>
     public double Maximum => Count == 0 ? 0 : _maximum;
 
-    /// <summary>Выборочное стандартное отклонение</summary>
-    public double StandardDeviation
-    {
-        get
-        {
-            if (Count < 2)
-                return 0;
-
-            double variance = (_sumOfSquares - (_sum * _sum / Count)) / (Count - 1);
-
-            return variance <= 0 ? 0 : Math.Sqrt(variance);
-        }
-    }
+    /// <summary>Выборочное стандартное отклонение (делитель n − 1); меньше двух наблюдений — 0</summary>
+    /// <remarks>
+    /// Потоковый канон <see cref="RunningMoments"/>. Прежде — наивная формула (Σx² − (Σx)²/n)/(n − 1): на значениях
+    /// уровня 1e9 с разбросом 0,3 она давала 15,08 (на уровне 1e8 — 0)
+    /// </remarks>
+    public double StandardDeviation => Count < 2 ? 0 : Math.Sqrt(_moments.SampleVariance);
 
     /// <summary>Добавляет наблюдение</summary>
     /// <param name="value">Значение</param>
     public void Observe(double value)
     {
-        Count++;
-        _sum += value;
-        _sumOfSquares += value * value;
+        _moments.Add(value);
         _minimum = Math.Min(_minimum, value);
         _maximum = Math.Max(_maximum, value);
     }
@@ -54,9 +46,7 @@ public sealed class Tally
     /// <summary>Забывает все наблюдения — например, накопленные за разгонный участок</summary>
     public void Reset()
     {
-        Count = 0;
-        _sum = 0;
-        _sumOfSquares = 0;
+        _moments.Reset();
         _minimum = double.PositiveInfinity;
         _maximum = double.NegativeInfinity;
     }

@@ -352,8 +352,7 @@ public static class ValueAtRisk
 
         if (sigma <= 0)
         {
-            double variance = returns.Sum(r => (r - mean) * (r - mean)) / Math.Max(1, returns.Count - 1);
-            sigma = Math.Sqrt(Math.Max(variance, 0));
+            sigma = returns.Count > 1 ? Statistic.CalcStd(returns) : 0;
         }
 
         // Стандартизованные исторические остатки сохраняют форму хвостов

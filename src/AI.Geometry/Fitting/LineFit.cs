@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using AI.Statistics;
 using Matrix = AI.DataStructs.Algebraic.Matrix;
 using Vector = AI.DataStructs.Algebraic.Vector;
@@ -46,20 +47,14 @@ public static class LineFit
     /// </summary>
     public static (Vector direction, Vector point) Tls(Vector[] points)
     {
-        int n = points.Length;
-        double mx = 0, my = 0;
-        for (int i = 0; i < n; i++) { mx += points[i][0]; my += points[i][1]; }
-        mx /= n; my /= n;
+        double[] xs = [.. points.Select(p => p[0])];
+        double[] ys = [.. points.Select(p => p[1])];
+        double mx = xs.Average(), my = ys.Average();
 
-        double cxx = 0, cxy = 0, cyy = 0;
-        for (int i = 0; i < n; i++)
-        {
-            double dx = points[i][0] - mx;
-            double dy = points[i][1] - my;
-            cxx += dx * dx;
-            cxy += dx * dy;
-            cyy += dy * dy;
-        }
+        // Ковариационная матрица 2×2 (общий делитель на направление не влияет)
+        double cxx = Statistic.CalcVariance(xs);
+        double cxy = Statistic.Cov(xs, ys);
+        double cyy = Statistic.CalcVariance(ys);
 
         // Собственный вектор для наибольшего собственного значения матрицы [[cxx,cxy],[cxy,cyy]]
         double trace = cxx + cyy;

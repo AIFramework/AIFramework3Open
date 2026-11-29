@@ -4,6 +4,7 @@ using AI.Solvers.Chem.Structures;
 using AI.Units;
 using System.Globalization;
 using System.Text;
+using AI.Statistics;
 
 namespace AI.Solvers.Chem.Crystallography;
 
@@ -289,8 +290,7 @@ public static class PowderAnalysis
             return result;
         }
 
-        double mean = lines.Average(l => l.TwoTheta);
-        double variance = lines.Sum(l => (l.TwoTheta - mean) * (l.TwoTheta - mean));
+        double variance = Statistic.SumOfSquaredDeviations([.. lines.Select(l => l.TwoTheta)]);
 
         // Метрика решётки уже известна с точностью долей процента, и глобальный поиск
         // отжигом здесь только увёл бы решение из физичной области

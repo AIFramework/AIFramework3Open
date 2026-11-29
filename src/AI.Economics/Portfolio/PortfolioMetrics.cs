@@ -4,6 +4,7 @@ using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
 using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Economics.Portfolio;
 
@@ -204,7 +205,7 @@ public static class PortfolioMetrics
 
         int n = returns.Count;
         double mean = returns.Average();
-        double variance = returns.Sum(r => (r - mean) * (r - mean)) / (n - 1);
+        double variance = Statistic.CalcVariance(returns);
         double sigma = Math.Sqrt(Math.Max(variance, 0));
 
         double downside = Math.Sqrt(
@@ -229,20 +230,15 @@ public static class PortfolioMetrics
             for (int i = 0; i < n; i++) active[i] = returns[i] - benchmark![i];
 
             double activeMean = active.Average();
-            double activeVariance = active.Sum(a => (a - activeMean) * (a - activeMean)) / Math.Max(1, n - 1);
+            double activeVariance = Statistic.CalcVariance(active);
 
             trackingError = Math.Sqrt(Math.Max(activeVariance, 0)) * Math.Sqrt(periodsPerYear);
             informationRatio = trackingError > 0 ? activeMean * periodsPerYear / trackingError : 0;
 
             Vector reference = benchmark!;
             double benchmarkMean = reference.Average();
-            double covariance = 0, benchmarkVariance = 0;
-
-            for (int i = 0; i < n; i++)
-            {
-                covariance += (returns[i] - mean) * (reference[i] - benchmarkMean);
-                benchmarkVariance += (reference[i] - benchmarkMean) * (reference[i] - benchmarkMean);
-            }
+            double covariance = Statistic.Cov(returns, reference);
+            double benchmarkVariance = Statistic.CalcVariance(reference);
 
             beta = benchmarkVariance > 0 ? covariance / benchmarkVariance : 0;
             alpha = (mean - riskFreeRate - (beta * (benchmarkMean - riskFreeRate))) * periodsPerYear;

@@ -4,6 +4,7 @@ using AI.DataStructs.Algebraic;
 using AI.ML.Regression;
 using System.Globalization;
 using System.Text;
+using AI.Statistics;
 
 namespace AI.Solvers.Chem.Qsar;
 
@@ -317,21 +318,7 @@ public sealed partial class QsarModel
             if (requested != null && !requested.Contains(MolecularDescriptors.Names[column]))
                 continue;
 
-            double mean = 0;
-
-            foreach (DescriptorSet set in descriptors)
-                mean += set.Values[column];
-
-            mean /= descriptors.Count;
-            double variance = 0;
-
-            foreach (DescriptorSet set in descriptors)
-            {
-                double delta = set.Values[column] - mean;
-                variance += delta * delta;
-            }
-
-            variance /= descriptors.Count;
+            double variance = Statistic.CalcVariance([.. descriptors.Select(set => set.Values[column])], population: true);
 
             if (variance > options.VarianceThreshold)
                 columns.Add(column);

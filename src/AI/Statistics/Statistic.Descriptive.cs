@@ -136,6 +136,21 @@ public partial class Statistic
     public static double CalcStd(ReadOnlySpan<double> data, bool population = false)
         => Math.Sqrt(CalcVariance(data, population));
 
+    /// <summary>
+    /// Сумма квадратов отклонений от среднего <c>Σ(x − x̄)²</c> — полная сумма квадратов в R², знаменатель
+    /// автокорреляции, внутригрупповая сумма дисперсионного анализа.
+    /// </summary>
+    /// <remarks>
+    /// Тот же расчёт, что у дисперсии (два прохода с поправкой), без деления. Пустая выборка — 0 (сумма пустого
+    /// набора); <c>NaN</c> — по <see cref="NaNPolicy"/>.
+    /// </remarks>
+    /// <param name="data">Выборка.</param>
+    public static double SumOfSquaredDeviations(ReadOnlySpan<double> data)
+    {
+        var (_, variance, count) = StatUtils.MeanAndVariance(data, unbiased: false);
+        return count == 0 ? 0.0 : variance * count;
+    }
+
     #endregion
 
     #region Ковариация и корреляция
