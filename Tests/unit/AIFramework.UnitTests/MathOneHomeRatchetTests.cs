@@ -431,8 +431,6 @@ public sealed partial class MathOneHomeRatchetTests
         ["src/AI.Economics/Forecasting/HierarchicalReconciliation.cs"] = 1,
         // точность взглядов PᵀΩ⁻¹P в формуле Блэка — Литтермана
         ["src/AI.Economics/Portfolio/BlackLitterman.cs"] = 1,
-        // точная система DLT по четырём парам точек
-        ["src/AI.Geometry/Transforms/Homography.cs"] = 1,
     };
 
     [Fact]
@@ -530,8 +528,10 @@ public sealed partial class MathOneHomeRatchetTests
         // дисперсионного анализа (средние серий от общего, с весом размера серии)
         ["src/AI.Solvers.Chem/Metrology/AnalyticalCalibration.cs"] = 1,
         ["src/AI.Solvers.Chem/Metrology/MethodValidation.cs"] = 1,
-        // Совпадение шаблона: разность центров двух окружностей
+        // Совпадение шаблона: разность центров двух окружностей; правая часть метода Касы u² + v² — квадрат расстояния
+        // точки от центра тяжести, а не сумма для дисперсии
         ["src/AI.Geometry/Intersections/CircleCircleIntersection.cs"] = 1,
+        ["src/AI.Geometry/Fitting/CircleFit.cs"] = 1,
     };
 
     private const string Operand = @"[\w.]+(?:\[[^\]\n]*\])*";

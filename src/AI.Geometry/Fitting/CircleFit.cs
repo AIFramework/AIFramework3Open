@@ -1,6 +1,7 @@
 using System;
 using AI.Geometry.Primitives;
-using AI.HighLevelFunctions;
+using AI.Statistics;
+using Matrix = AI.DataStructs.Algebraic.Matrix;
 using Vector = AI.DataStructs.Algebraic.Vector;
 
 namespace AI.Geometry.Fitting;
@@ -11,40 +12,42 @@ namespace AI.Geometry.Fitting;
 public static class CircleFit
 {
     /// <summary>
-    /// Алгебраический метод Kåsa (линейная система для x² + y² = ax + by + c).
+    /// Алгебраический метод Kåsa (линейная задача для x² + y² = ax + by + c).
     /// </summary>
+    /// <remarks>
+    /// Точки сначала центрируются, затем задача решается каноном МНК (<see cref="OrdinaryLeastSquares"/>, QR); три точки —
+    /// точная подгонка. Прежде нормальные уравнения из сумм x², x·z собирались в исходных координатах: на окружности
+    /// r = 5 со сдвигом 1e6 (координаты UTM) радиус выходил 40,29. Точки на одной прямой — <see cref="ArgumentException"/>.
+    /// </remarks>
     public static Circle AlgebraicFit(Vector[] points)
     {
+        ArgumentNullException.ThrowIfNull(points);
         int n = points.Length;
-        double sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
-        double sxz = 0, syz = 0;
+        if (n < 3) throw new ArgumentException("Для окружности нужно минимум три точки.", nameof(points));
 
+        double mx = 0, my = 0;
+        for (int i = 0; i < n; i++) { mx += points[i][0]; my += points[i][1]; }
+        mx /= n; my /= n;
+
+        var design = new Matrix(n, 3);
+        var response = new Vector(n);
         for (int i = 0; i < n; i++)
         {
-            double x = points[i][0], y = points[i][1];
-            double z = x * x + y * y;
-            sx += x; sy += y;
-            sxx += x * x; syy += y * y; sxy += x * y;
-            sxz += x * z; syz += y * z;
+            double u = points[i][0] - mx, v = points[i][1] - my;
+            design[i, 0] = u;
+            design[i, 1] = v;
+            design[i, 2] = 1;
+            response[i] = (u * u) + (v * v);
         }
 
-        // Решаем систему 3×3: [sxx sxy sx; sxy syy sy; sx sy n] * [a;b;c] = [sxz;syz;sz]
-        double sz = sxx + syy;
-        double[,] A = {
-            { sxx, sxy, sx },
-            { sxy, syy, sy },
-            { sx,  sy,  n  }
-        };
-        double[] rhs = { sxz, syz, sz };
+        LeastSquaresFit fit = OrdinaryLeastSquares.Fit(design, response);
+        if (fit.Rank < 3)
+            throw new ArgumentException("Точки лежат на одной прямой: окружность не определена.", nameof(points));
 
-        // Система 3×3 решается каноном LU ядра; вырожденная (точки на одной прямой) — исключение
-        Vector abc = LuDecomposition.Solve(A, rhs);
-        double a = abc[0], b = abc[1], c = abc[2];
-        double cx = a / 2.0;
-        double cy = b / 2.0;
-        double r = Math.Sqrt(c + cx * cx + cy * cy);
+        double a = fit.Coefficients[0] / 2.0, b = fit.Coefficients[1] / 2.0;
+        double r = Math.Sqrt(fit.Coefficients[2] + (a * a) + (b * b));
 
-        return new Circle(new Vector(new[] { cx, cy }), r);
+        return new Circle(new Vector(new[] { mx + a, my + b }), r);
     }
 
     /// <summary>

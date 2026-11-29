@@ -20,70 +20,58 @@ public static class AstronomicalTime
     /// <summary>Юлианская дата эпохи J2000.0 — полдень 1 января 2000 года</summary>
     public const double J2000 = 2451545.0;
 
+    /// <summary>Юлианская дата полуночи 1 января 1 года (пролептический григорианский календарь) — начало отсчёта DateTime</summary>
+    private const double JulianDateOfDateTimeZero = 1721425.5;
+
+    /// <summary>
+    /// Момент в шкале UTC: <see cref="DateTimeKind.Unspecified"/> считается UTC, <see cref="DateTimeKind.Local"/>
+    /// переводится из пояса машины. Одно правило для всех расчётов сборки.
+    /// </summary>
+    /// <remarks>
+    /// Прежде <c>Unspecified</c> переводился как местное время (результат зависел от пояса машины), а часовой угол брал
+    /// время суток момента как есть: момент вида <c>Local</c> на машине UTC+3 давал высоту Солнца 44,12° вместо 57,68°.
+    /// </remarks>
+    internal static DateTime AsUtc(DateTime moment) => moment.Kind switch
+    {
+        DateTimeKind.Utc => moment,
+        DateTimeKind.Local => moment.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(moment, DateTimeKind.Utc),
+    };
+
     /// <summary>Юлианская дата момента времени</summary>
-    /// <param name="moment">Момент в шкале UTC</param>
+    /// <param name="moment">Момент в шкале UTC (<see cref="DateTimeKind.Unspecified"/> считается UTC)</param>
+    /// <remarks>
+    /// Календарь — пролептический григорианский, как у <see cref="DateTime"/>: даты до 1582 года тоже григорианские.
+    /// Счёт идёт по тикам, без разложения на год, месяц и день.
+    /// </remarks>
     public static double JulianDate(DateTime moment)
     {
-        DateTime utc = moment.Kind == DateTimeKind.Utc ? moment : moment.ToUniversalTime();
+        long ticks = AsUtc(moment).Ticks;
+        long days = ticks / TimeSpan.TicksPerDay;
 
-        int year = utc.Year;
-        int month = utc.Month;
-
-        if (month <= 2)
-        {
-            year--;
-            month += 12;
-        }
-
-        int a = year / 100;
-        int b = 2 - a + (a / 4);
-
-        double day = utc.Day
-            + (utc.Hour / 24.0)
-            + (utc.Minute / 1440.0)
-            + ((utc.Second + (utc.Millisecond / 1000.0)) / 86400.0);
-
-        return Math.Floor(365.25 * (year + 4716))
-            + Math.Floor(30.6001 * (month + 1))
-            + day + b - 1524.5;
+        return JulianDateOfDateTimeZero + days + ((double)(ticks - (days * TimeSpan.TicksPerDay)) / TimeSpan.TicksPerDay);
     }
 
     /// <summary>Модифицированная юлианская дата: отсчёт от полуночи 17 ноября 1858 года</summary>
     /// <param name="moment">Момент в шкале UTC</param>
     public static double ModifiedJulianDate(DateTime moment) => JulianDate(moment) - 2400000.5;
 
-    /// <summary>Момент времени по юлианской дате</summary>
+    /// <summary>Момент времени по юлианской дате (UTC, пролептический григорианский календарь)</summary>
     /// <param name="julianDate">Юлианская дата</param>
+    /// <remarks>
+    /// Результат округляется до миллисекунды — точности юлианской даты в double (около 50 мкс). Прежде секунды
+    /// округлялись отдельно, 60 превращалось в 0 без переноса в минуты, и 704 момента суток из 86 400 возвращались на
+    /// минуту раньше (00:01:00 → 00:00:00); до 1582 года действовал юлианский календарь, а в <see cref="JulianDate"/> —
+    /// григорианский.
+    /// </remarks>
     public static DateTime ToDateTime(double julianDate)
     {
-        double shifted = julianDate + 0.5;
-        int integer = (int)Math.Floor(shifted);
-        double fraction = shifted - integer;
+        double days = julianDate - JulianDateOfDateTimeZero;
+        double whole = Math.Floor(days);
+        long milliseconds = (long)Math.Round((days - whole) * 86_400_000.0);
 
-        int a = integer;
-
-        if (integer >= 2299161)
-        {
-            int alpha = (int)Math.Floor((integer - 1867216.25) / 36524.25);
-            a = integer + 1 + alpha - (alpha / 4);
-        }
-
-        int b = a + 1524;
-        int c = (int)Math.Floor((b - 122.1) / 365.25);
-        int d = (int)Math.Floor(365.25 * c);
-        int e = (int)Math.Floor((b - d) / 30.6001);
-
-        int day = b - d - (int)Math.Floor(30.6001 * e);
-        int month = e < 14 ? e - 1 : e - 13;
-        int year = month > 2 ? c - 4716 : c - 4715;
-
-        double hours = fraction * 24;
-        int hour = (int)hours;
-        double minutes = (hours - hour) * 60;
-        int minute = (int)minutes;
-        double seconds = (minutes - minute) * 60;
-
-        return new DateTime(year, month, day, hour, minute, (int)Math.Round(seconds) % 60, DateTimeKind.Utc);
+        return new DateTime((long)whole * TimeSpan.TicksPerDay, DateTimeKind.Utc)
+            .AddTicks(milliseconds * TimeSpan.TicksPerMillisecond);
     }
 
     /// <summary>Число юлианских столетий от эпохи J2000.0</summary>

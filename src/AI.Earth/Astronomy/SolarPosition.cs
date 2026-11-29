@@ -191,9 +191,15 @@ public static class SolarPosition
     /// <summary>Часовой угол Солнца в градусах: нуль в истинный полдень</summary>
     /// <param name="moment">Момент в шкале UTC</param>
     /// <param name="longitude">Долгота наблюдателя</param>
+    /// <remarks>
+    /// Время суток берётся в UTC (<see cref="AstronomicalTime.AsUtc"/>), результат приведён к [−180°; 180°). Прежде время
+    /// суток момента вида <c>Local</c> бралось как есть, а остаток от деления отрицательного числа уводил угол за −180°.
+    /// </remarks>
     public static double HourAngle(DateTime moment, double longitude)
     {
-        double minutes = (moment.TimeOfDay.TotalMinutes + EquationOfTime(moment) + (4 * longitude)) % 1440;
+        DateTime utc = AstronomicalTime.AsUtc(moment);
+        double minutes = utc.TimeOfDay.TotalMinutes + EquationOfTime(utc) + (4 * longitude);
+        minutes = ((minutes % 1440) + 1440) % 1440;
 
         return (minutes / 4) - 180;
     }

@@ -32,21 +32,36 @@ public readonly record struct GeoBounds(double South, double West, double North,
             : point.Longitude >= West && point.Longitude <= East;
     }
 
-    /// <summary>Область вокруг точки заданного радиуса</summary>
+    /// <summary>Область вокруг точки заданного радиуса — наименьшая рамка, содержащая круг на сфере</summary>
     /// <param name="centre">Центр</param>
     /// <param name="radius">Радиус</param>
+    /// <remarks>
+    /// Угловой радиус δ = r / R по той же сфере, что и расстояние в <see cref="GeoIndex{T}.WithinRadius"/>; полуширина
+    /// по долготе — касательный меридиан asin(sin δ / cos φ); круг, накрывающий полюс, даёт рамку на все долготы.
+    /// Прежде рамка считалась по градусу экватора 111 320 м и r / cos φ без учёта полюса, и <c>WithinRadius</c> терял
+    /// точки: у полюса, у северного и южного края круга, у восточного и западного края на высоких широтах.
+    /// </remarks>
     public static GeoBounds Around(GeoPoint centre, Quantity radius)
     {
         double metres = radius.RequireSi(Dimension.LengthDim, nameof(radius));
-        double latitudeSpan = metres / 111320.0;
+        double angular = metres / EarthConstants.MeanRadius;
+        double latitudeSpan = angular * 180 / Math.PI;
 
-        double cosine = Math.Cos(centre.LatitudeRadians);
-        double longitudeSpan = Math.Abs(cosine) < 1e-9 ? 180 : metres / (111320.0 * cosine);
+        double south = centre.Latitude - latitudeSpan;
+        double north = centre.Latitude + latitudeSpan;
+
+        if (north >= 90 || south <= -90 || angular >= Math.PI / 2)
+            return new GeoBounds(Math.Max(south, -90), -180, Math.Min(north, 90), 180);
+
+        double ratio = Math.Sin(angular) / Math.Cos(centre.LatitudeRadians);
+        if (ratio >= 1) return new GeoBounds(south, -180, north, 180);
+
+        double longitudeSpan = Math.Asin(ratio) * 180 / Math.PI;
 
         return new GeoBounds(
-            centre.Latitude - latitudeSpan,
+            south,
             GeoPoint.Normalize(centre.Longitude - longitudeSpan),
-            centre.Latitude + latitudeSpan,
+            north,
             GeoPoint.Normalize(centre.Longitude + longitudeSpan));
     }
 }
@@ -103,16 +118,47 @@ public sealed class GeoIndex<T>
 
     /// <summary>Точки внутри области</summary>
     /// <param name="bounds">Область</param>
+    /// <remarks>
+    /// Просматриваются только ячейки, накрытые рамкой (прежде — все точки указателя, вопреки описанию класса). Если
+    /// рамка накрывает больше ячеек, чем занято, обходятся занятые: так дешевле.
+    /// </remarks>
     public IEnumerable<(GeoPoint Point, T Value)> Within(GeoBounds bounds)
     {
-        foreach (KeyValuePair<(int Row, int Column), List<(GeoPoint Point, T Value)>> cell in _cells)
+        int firstRow = (int)Math.Floor(bounds.South / _cellSize), lastRow = (int)Math.Floor(bounds.North / _cellSize);
+        var columns = new List<(int First, int Last)>();
+        if (bounds.CrossesAntimeridian)
         {
-            foreach ((GeoPoint point, T value) in cell.Value)
+            columns.Add(((int)Math.Floor(bounds.West / _cellSize), (int)Math.Floor(180 / _cellSize)));
+            columns.Add(((int)Math.Floor(-180 / _cellSize), (int)Math.Floor(bounds.East / _cellSize)));
+        }
+        else
+        {
+            columns.Add(((int)Math.Floor(bounds.West / _cellSize), (int)Math.Floor(bounds.East / _cellSize)));
+        }
+
+        double covered = (double)(lastRow - firstRow + 1) * columns.Sum(c => (double)(c.Last - c.First + 1));
+
+        IEnumerable<List<(GeoPoint Point, T Value)>> buckets = covered > _cells.Count
+            ? _cells.Values
+            : CoveredBuckets(firstRow, lastRow, columns);
+
+        foreach (List<(GeoPoint Point, T Value)> bucket in buckets)
+        {
+            foreach ((GeoPoint point, T value) in bucket)
             {
                 if (bounds.Contains(point))
                     yield return (point, value);
             }
         }
+    }
+
+    private IEnumerable<List<(GeoPoint Point, T Value)>> CoveredBuckets(int firstRow, int lastRow, List<(int First, int Last)> columns)
+    {
+        for (int row = firstRow; row <= lastRow; row++)
+            foreach ((int first, int last) in columns)
+                for (int column = first; column <= last; column++)
+                    if (_cells.TryGetValue((row, column), out List<(GeoPoint Point, T Value)>? bucket))
+                        yield return bucket;
     }
 
     /// <summary>
