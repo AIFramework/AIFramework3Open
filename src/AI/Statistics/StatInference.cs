@@ -142,6 +142,10 @@ public static partial class StatInference
     /// <summary>
     /// Двухвыборочный t-тест (Уэлча) H₀: μ₁ = μ₂.
     /// </summary>
+    /// <remarks>
+    /// Степени свободы Уэлча — Саттертуэйта дробные и в распределение Стьюдента идут без округления, как
+    /// <c>scipy.stats.ttest_ind(equal_var=False)</c>. Прежде они округлялись до целого.
+    /// </remarks>
     public static TestResult TTestTwoSample(
         double mean1, double std1, int n1,
         double mean2, double std2, int n2,
@@ -152,9 +156,8 @@ public static partial class StatInference
         // Степени свободы Уэлча-Саттертуэйта
         double v1 = std1 * std1 / n1, v2 = std2 * std2 / n2;
         double df = (v1 + v2) * (v1 + v2) / (v1 * v1 / (n1 - 1) + v2 * v2 / (n2 - 1));
-        int dfi = Math.Max(1, (int)Math.Round(df));
-        double pValue = 2.0 * TSf(Math.Abs(t), dfi);
-        double tCrit = TQuantile(1.0 - alpha / 2.0, dfi);
+        double pValue = 2.0 * TSf(Math.Abs(t), df);
+        double tCrit = TQuantile(1.0 - alpha / 2.0, df);
         return new TestResult
         {
             Statistic = t,

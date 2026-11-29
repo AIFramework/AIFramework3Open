@@ -127,6 +127,21 @@ public sealed record PanelResult : IInterpretable
     /// <summary>Остатки преобразованной регрессии.</summary>
     public Vector Residuals { get; init; } = new(0);
 
+    /// <summary>
+    /// Остаточные степени свободы: наблюдения минус коэффициенты минус поглощённые эффекты (для фиксированных
+    /// эффектов — число объектов, для двусторонних — объекты плюс периоды минус число связных частей панели).
+    /// </summary>
+    public double ResidualDegreesOfFreedom { get; init; }
+
+    /// <summary>Предупреждения оценивания: линейная зависимость регрессоров, несошедшееся двустороннее преобразование.</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+
+    /// <summary>Ковариация без множителя σ² по коэффициентам — для теста Хаусмана при общей σ.</summary>
+    internal Matrix NormalizedCovariance { get; init; } = new(0, 0);
+
+    /// <summary>Ранг преобразованной матрицы регрессоров; меньше числа коэффициентов — регрессоры зависимы.</summary>
+    internal int Rank { get; init; }
+
     /// <inheritdoc />
     public Interpretation Interpret()
     {
@@ -154,6 +169,8 @@ public sealed record PanelResult : IInterpretable
             builder.Metric("Тета", Theta, null,
                 "доля группового среднего, вычитаемая при преобразовании", MetricQuality.Neutral, 3);
         }
+
+        foreach (string warning in Warnings) builder.Warning(warning);
 
         foreach (Coefficient coefficient in Coefficients)
         {
@@ -336,19 +353,32 @@ public static class PanelData
     public static PanelResult Fit(
         PanelDataset dataset,
         PanelEstimator estimator = PanelEstimator.FixedEffects,
-        bool clusterByUnit = true)
+        bool clusterByUnit = true) =>
+        Fit(dataset, estimator, clusterByUnit ? RobustVariance.Clustered : RobustVariance.Hc1);
+
+    /// <summary>Оценивает панельную модель выбранным способом с заданной ковариацией коэффициентов.</summary>
+    /// <param name="dataset">Панельные данные.</param>
+    /// <param name="estimator">Способ учёта эффектов.</param>
+    /// <param name="variance">
+    /// Ковариация коэффициентов; <see cref="RobustVariance.Clustered"/> — кластеры по объектам. Межгрупповая
+    /// регрессия всегда считается с классической.
+    /// </param>
+    /// <returns>Коэффициенты и разложение дисперсии.</returns>
+    /// <exception cref="ArgumentNullException">Данные не заданы.</exception>
+    /// <exception cref="ArgumentException">Размерности несогласованы.</exception>
+    public static PanelResult Fit(PanelDataset dataset, PanelEstimator estimator, RobustVariance variance)
     {
         ArgumentNullException.ThrowIfNull(dataset);
         dataset.Validate();
 
         return estimator switch
         {
-            PanelEstimator.Pooled => FitPooled(dataset, clusterByUnit),
-            PanelEstimator.FirstDifference => FitDifference(dataset, clusterByUnit),
+            PanelEstimator.Pooled => FitPooled(dataset, variance),
+            PanelEstimator.FirstDifference => FitDifference(dataset, variance),
             PanelEstimator.BetweenEffects => FitBetween(dataset),
-            PanelEstimator.RandomEffects => FitRandom(dataset, clusterByUnit),
-            PanelEstimator.TwoWayFixedEffects => FitWithin(dataset, clusterByUnit, twoWay: true),
-            _ => FitWithin(dataset, clusterByUnit, twoWay: false),
+            PanelEstimator.RandomEffects => FitRandom(dataset, variance),
+            PanelEstimator.TwoWayFixedEffects => FitWithin(dataset, variance, twoWay: true),
+            _ => FitWithin(dataset, variance, twoWay: false),
         };
     }
 
@@ -362,13 +392,17 @@ public static class PanelData
         ArgumentNullException.ThrowIfNull(fixedEffects);
         ArgumentNullException.ThrowIfNull(randomEffects);
 
-        // Ковариации сравниваются при общей σ — от эффективной оценки, как sigmamore в Stata.
-        // Каждая со своей σ на конечной выборке они давали отрицательную разность дисперсий:
-        // коэффициент молча выпадал из статистики, а когда выпадали все, тест возвращал p = 1,
-        // то есть уверенное «случайные эффекты допустимы» там, где сравнивать было нечего.
-        double scale = fixedEffects.ResidualScale > 0 && randomEffects.ResidualScale > 0
-            ? (randomEffects.ResidualScale * randomEffects.ResidualScale)
-                / (fixedEffects.ResidualScale * fixedEffects.ResidualScale)
+        // Ковариации сравниваются при общей σ — от эффективной оценки, как sigmamore в Stata:
+        // V = σ²_RE·(XᵀX)⁻¹ у обеих оценок, с какими бы ошибками они ни были посчитаны (контраст Хаусмана
+        // предполагает эффективность случайных эффектов, робастные ковариации в него не подставляются).
+        // Каждая со своей σ на конечной выборке они давали отрицательную разность дисперсий: коэффициент
+        // молча выпадал из статистики, а когда выпадали все, тест возвращал p = 1.
+        double common = randomEffects.ResidualScale * randomEffects.ResidualScale;
+        bool normalized = common > 0 && HasNormalized(fixedEffects) && HasNormalized(randomEffects);
+
+        // Без ненормированных ковариаций (результат собран вручную) — приведение готовых ковариаций к общей σ
+        double scale = !normalized && fixedEffects.ResidualScale > 0 && randomEffects.ResidualScale > 0
+            ? common / (fixedEffects.ResidualScale * fixedEffects.ResidualScale)
             : 1;
 
         // Общие коэффициенты (без свободного члена): номера в обеих оценках
@@ -404,8 +438,12 @@ public static class PanelData
 
             for (int j = 0; j < m; j++)
             {
-                consistentCovariance[i, j] = scale * CovarianceOf(fixedEffects, pairs[i].Fixed, pairs[j].Fixed);
-                efficientCovariance[i, j] = CovarianceOf(randomEffects, pairs[i].Random, pairs[j].Random);
+                consistentCovariance[i, j] = normalized
+                    ? common * fixedEffects.NormalizedCovariance[pairs[i].Fixed, pairs[j].Fixed]
+                    : scale * CovarianceOf(fixedEffects, pairs[i].Fixed, pairs[j].Fixed);
+                efficientCovariance[i, j] = normalized
+                    ? common * randomEffects.NormalizedCovariance[pairs[i].Random, pairs[j].Random]
+                    : CovarianceOf(randomEffects, pairs[i].Random, pairs[j].Random);
             }
         }
 
@@ -432,6 +470,12 @@ public static class PanelData
         };
     }
 
+    /// <summary>Есть ли у результата ненормированная ковариация по всем коэффициентам.</summary>
+    private static bool HasNormalized(PanelResult result) =>
+        result.Coefficients.Count > 0
+        && result.NormalizedCovariance.Height == result.Coefficients.Count
+        && result.NormalizedCovariance.Width == result.Coefficients.Count;
+
     /// <summary>
     /// Ковариация двух коэффициентов оценки: из полной матрицы, а если её нет — диагональ из стандартных ошибок.
     /// </summary>
@@ -448,10 +492,10 @@ public static class PanelData
     }
 
     /// <summary>Объединённый МНК без учёта эффектов.</summary>
-    private static PanelResult FitPooled(PanelDataset dataset, bool cluster)
+    private static PanelResult FitPooled(PanelDataset dataset, RobustVariance variance)
     {
         RegressionResult fit = LinearRegression.Fit(
-            dataset.Regressors, dataset.Response, dataset.Names, Options(dataset, cluster));
+            dataset.Regressors, dataset.Response, dataset.Names, Options(dataset, variance));
 
         (double sigmaUnit, double sigmaError) = VarianceComponents(dataset, fit.Residuals);
 
@@ -468,39 +512,58 @@ public static class PanelData
             SigmaError = sigmaError,
             ResidualScale = fit.Sigma,
             Residuals = fit.Residuals,
+            ResidualDegreesOfFreedom = dataset.Observations - fit.Parameters,
+            Warnings = fit.Warnings,
+            NormalizedCovariance = fit.NormalizedCovariance,
         };
     }
 
     /// <summary>Внутригрупповое преобразование.</summary>
-    private static PanelResult FitWithin(PanelDataset dataset, bool cluster, bool twoWay)
+    /// <remarks>
+    /// <para>
+    /// Внутригрупповая регрессия совпадает с регрессией с фиктивными переменными (LSDV) по коэффициентам и остаткам,
+    /// но не по степеням свободы: поглощённые эффекты тоже оценены, поэтому σ² = RSS/(n − k − m), где m — число
+    /// объектов (у двусторонних — объекты плюс периоды минус число связных частей). Прежде m не вычиталось, и
+    /// стандартные ошибки выходили занижены (на стенде разведки на 8,8 %).
+    /// </para>
+    /// <para>
+    /// Двусторонние эффекты на несбалансированной панели одним проходом «по объектам, затем по периодам» не
+    /// снимаются: проходы повторяются до сходимости (попеременные проекции). Прежде делался один проход, а к
+    /// отклику прибавлялось общее среднее: на несбалансированной панели эластичность выходила −1,1025 вместо
+    /// −1,5013 (LSDV), а прибавленная константа попадала в остатки и раздувала некластерные ошибки в 12 раз.
+    /// </para>
+    /// </remarks>
+    private static PanelResult FitWithin(PanelDataset dataset, RobustVariance variance, bool twoWay)
     {
         int n = dataset.Observations, k = dataset.Regressors.Width;
 
         var x = new Matrix(n, k);
         var y = new Vector(n);
-
-        Demean(dataset.Regressors, dataset.Response, dataset.Units, x, y);
+        var warnings = new List<string>();
+        int absorbed;
 
         if (twoWay)
         {
-            var x2 = new Matrix(n, k);
-            var y2 = new Vector(n);
-            Demean(x, y, dataset.Periods, x2, y2);
+            bool converged = DemeanTwoWay(dataset, x, y);
+            absorbed = dataset.UnitCount + dataset.PeriodCount - ConnectedParts(dataset.Units, dataset.Periods);
 
-            // Двойное вычитание убирает общее среднее дважды: возвращаем его
-            double meanY = dataset.Response.Average();
-            for (int i = 0; i < n; i++)
+            if (!converged)
             {
-                y2[i] += meanY;
-                y[i] = y2[i];
-                for (int j = 0; j < k; j++) x[i, j] = x2[i, j];
+                warnings.Add("Двустороннее внутригрупповое преобразование не сошлось за отведённое число проходов: " +
+                    "эффекты объектов и периодов сняты не полностью, оценки приближённые.");
             }
         }
+        else
+        {
+            Demean(dataset.Regressors, dataset.Response, dataset.Units, x, y);
+            absorbed = dataset.UnitCount;
+        }
 
-        var options = Options(dataset, cluster) with { AddIntercept = false };
+        var options = Options(dataset, variance) with { AddIntercept = false, AbsorbedParameters = absorbed };
         RegressionResult fit = LinearRegression.Fit(x, y, dataset.Names, options);
+        warnings.AddRange(fit.Warnings);
 
-        (double sigmaUnit, double sigmaError) = VarianceComponents(dataset, fit.Residuals);
+        (double sigmaUnit, _) = VarianceComponents(dataset, fit.Residuals);
 
         return new PanelResult
         {
@@ -512,16 +575,119 @@ public static class PanelData
             Periods = dataset.PeriodCount,
             Observations = n,
             SigmaUnit = sigmaUnit,
-            SigmaError = sigmaError,
+            SigmaError = fit.Sigma,
             ResidualScale = fit.Sigma,
             Residuals = fit.Residuals,
+            ResidualDegreesOfFreedom = n - k - absorbed,
+            Warnings = warnings,
+            NormalizedCovariance = fit.NormalizedCovariance,
+            Rank = fit.Rank,
         };
     }
 
-    /// <summary>Модель случайных эффектов.</summary>
-    private static PanelResult FitRandom(PanelDataset dataset, bool cluster)
+    /// <summary>Наибольшее число проходов двустороннего преобразования.</summary>
+    private const int MaxDemeanPasses = 10_000;
+
+    /// <summary>
+    /// Снимает эффекты объектов и периодов попеременным вычитанием групповых средних до сходимости.
+    /// </summary>
+    /// <returns>Сошлось ли преобразование.</returns>
+    private static bool DemeanTwoWay(PanelDataset dataset, Matrix targetX, Vector targetY)
     {
-        PanelResult within = FitWithin(dataset, cluster, twoWay: false);
+        int n = dataset.Observations, k = dataset.Regressors.Width;
+        bool converged = true;
+
+        for (int j = 0; j <= k; j++)
+        {
+            var column = new double[n];
+            double size = 0;
+            for (int i = 0; i < n; i++)
+            {
+                column[i] = j < k ? dataset.Regressors[i, j] : dataset.Response[i];
+                size = Math.Max(size, Math.Abs(column[i]));
+            }
+
+            double tolerance = 1e-13 * size;
+            bool done = false;
+
+            // Сбалансированной панели хватает одного прохода; второй это подтверждает
+            for (int pass = 0; pass < MaxDemeanPasses && !done; pass++)
+            {
+                double change = SubtractGroupMeans(column, dataset.Units);
+                change = Math.Max(change, SubtractGroupMeans(column, dataset.Periods));
+                done = change <= tolerance;
+            }
+
+            converged &= done;
+
+            for (int i = 0; i < n; i++)
+            {
+                if (j < k) targetX[i, j] = column[i];
+                else targetY[i] = column[i];
+            }
+        }
+
+        return converged;
+    }
+
+    /// <summary>Вычитает групповые средние на месте; возвращает наибольшее по модулю вычтенное среднее.</summary>
+    private static double SubtractGroupMeans(double[] values, IReadOnlyList<int> groups)
+    {
+        var sums = new Dictionary<int, (double Sum, int Count)>();
+        for (int i = 0; i < values.Length; i++)
+        {
+            sums.TryGetValue(groups[i], out (double Sum, int Count) current);
+            sums[groups[i]] = (current.Sum + values[i], current.Count + 1);
+        }
+
+        double largest = 0;
+        foreach ((double sum, int count) in sums.Values) largest = Math.Max(largest, Math.Abs(sum / count));
+
+        for (int i = 0; i < values.Length; i++)
+        {
+            (double sum, int count) = sums[groups[i]];
+            values[i] -= sum / count;
+        }
+
+        return largest;
+    }
+
+    /// <summary>
+    /// Число связных частей двудольного графа «объект — период»: ранг фиктивных переменных двусторонних
+    /// эффектов равен объекты + периоды − это число.
+    /// </summary>
+    private static int ConnectedParts(IReadOnlyList<int> units, IReadOnlyList<int> periods)
+    {
+        var parent = new Dictionary<(bool Unit, int Id), (bool Unit, int Id)>();
+
+        (bool, int) Find((bool, int) node)
+        {
+            while (!parent[node].Equals(node))
+            {
+                parent[node] = parent[parent[node]];
+                node = parent[node];
+            }
+
+            return node;
+        }
+
+        for (int i = 0; i < units.Count; i++)
+        {
+            (bool, int) unit = (true, units[i]), period = (false, periods[i]);
+            parent.TryAdd(unit, unit);
+            parent.TryAdd(period, period);
+
+            (bool, int) a = Find(unit), b = Find(period);
+            if (!a.Equals(b)) parent[a] = b;
+        }
+
+        return parent.Keys.ToList().Count(node => Find(node).Equals(node));
+    }
+
+    /// <summary>Модель случайных эффектов.</summary>
+    private static PanelResult FitRandom(PanelDataset dataset, RobustVariance variance)
+    {
+        PanelResult within = FitWithin(dataset, variance, twoWay: false);
         PanelResult between = FitBetween(dataset);
 
         double sigmaError = within.SigmaError;
@@ -553,7 +719,7 @@ public static class PanelData
         for (int j = 0; j < k; j++)
             names.Add(j < dataset.Names.Count ? dataset.Names[j] : $"x{j + 1}");
 
-        var options = Options(dataset, cluster) with { AddIntercept = false };
+        var options = Options(dataset, variance) with { AddIntercept = false };
         RegressionResult fit = LinearRegression.Fit(x, y, names, options);
 
         return new PanelResult
@@ -570,11 +736,14 @@ public static class PanelData
             Theta = theta,
             ResidualScale = fit.Sigma,
             Residuals = fit.Residuals,
+            ResidualDegreesOfFreedom = n - (k + 1),
+            Warnings = fit.Warnings,
+            NormalizedCovariance = fit.NormalizedCovariance,
         };
     }
 
     /// <summary>Регрессия первых разностей внутри объектов.</summary>
-    private static PanelResult FitDifference(PanelDataset dataset, bool cluster)
+    private static PanelResult FitDifference(PanelDataset dataset, RobustVariance variance)
     {
         var rows = Enumerable.Range(0, dataset.Observations)
             .OrderBy(i => dataset.Units[i])
@@ -614,8 +783,8 @@ public static class PanelData
         var options = new RegressionOptions
         {
             AddIntercept = false,
-            Variance = cluster ? RobustVariance.Clustered : RobustVariance.Hc1,
-            Clusters = cluster ? units : null,
+            Variance = variance,
+            Clusters = variance == RobustVariance.Clustered ? units : null,
         };
 
         RegressionResult fit = LinearRegression.Fit(x, y, dataset.Names, options);
@@ -631,6 +800,9 @@ public static class PanelData
             Observations = xs.Count,
             SigmaError = fit.Sigma,
             Residuals = fit.Residuals,
+            ResidualDegreesOfFreedom = xs.Count - dataset.Regressors.Width,
+            Warnings = fit.Warnings,
+            NormalizedCovariance = fit.NormalizedCovariance,
         };
     }
 
@@ -666,14 +838,17 @@ public static class PanelData
             Observations = keys.Count,
             SigmaError = fit.Sigma,
             Residuals = fit.Residuals,
+            ResidualDegreesOfFreedom = keys.Count - fit.Parameters,
+            Warnings = fit.Warnings,
+            NormalizedCovariance = fit.NormalizedCovariance,
         };
     }
 
-    /// <summary>Настройки регрессии с кластеризацией по объектам.</summary>
-    private static RegressionOptions Options(PanelDataset dataset, bool cluster) => new()
+    /// <summary>Настройки регрессии; кластеры — по объектам.</summary>
+    private static RegressionOptions Options(PanelDataset dataset, RobustVariance variance) => new()
     {
-        Variance = cluster ? RobustVariance.Clustered : RobustVariance.Hc1,
-        Clusters = cluster ? dataset.Units : null,
+        Variance = variance,
+        Clusters = variance == RobustVariance.Clustered ? dataset.Units : null,
     };
 
     /// <summary>Вычитает групповые средние из регрессоров и отклика.</summary>

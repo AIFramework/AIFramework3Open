@@ -118,6 +118,7 @@ namespace AI.Econometrics
         public int Treated { get; init; }
         public double TwoWayFixedEffects { get; init; }
         public double TwoWayStandardError { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> Warnings { get; init; }
         public AI.Insights.Interpretation Interpret() { }
     }
     public static class DifferenceInDifferences
@@ -344,6 +345,7 @@ namespace AI.Econometrics
     }
     public static class PanelData
     {
+        public static AI.Econometrics.PanelResult Fit(AI.Econometrics.PanelDataset dataset, AI.Econometrics.PanelEstimator estimator, AI.Econometrics.RobustVariance variance) { }
         public static AI.Econometrics.PanelResult Fit(AI.Econometrics.PanelDataset dataset, AI.Econometrics.PanelEstimator estimator = 1, bool clusterByUnit = true) { }
         public static AI.Econometrics.HausmanResult Hausman(AI.Econometrics.PanelResult fixedEffects, AI.Econometrics.PanelResult randomEffects) { }
     }
@@ -379,6 +381,7 @@ namespace AI.Econometrics
         public int Observations { get; init; }
         public int Periods { get; init; }
         public double RSquared { get; init; }
+        public double ResidualDegreesOfFreedom { get; init; }
         public double ResidualScale { get; init; }
         public AI.DataStructs.Algebraic.Vector Residuals { get; init; }
         public double Rho { get; }
@@ -386,6 +389,7 @@ namespace AI.Econometrics
         public double SigmaUnit { get; init; }
         public double Theta { get; init; }
         public int Units { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> Warnings { get; init; }
         public AI.Insights.Interpretation Interpret() { }
     }
     public static class PropensityScoreMatching

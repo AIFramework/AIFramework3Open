@@ -96,6 +96,15 @@ public sealed class InterpretationBuilder
     public InterpretationBuilder WarningIf(bool condition, string text) =>
         condition ? Warning(text) : this;
 
+    /// <summary>Добавляет предупреждения оценивания из результата — по одному, в том же порядке.</summary>
+    /// <param name="texts">Тексты предупреждений.</param>
+    public InterpretationBuilder Warnings(IEnumerable<string> texts)
+    {
+        ArgumentNullException.ThrowIfNull(texts);
+        _warnings.AddRange(texts);
+        return this;
+    }
+
     /// <summary>Добавляет рекомендацию к действию.</summary>
     /// <param name="text">Текст рекомендации.</param>
     public InterpretationBuilder Recommendation(string text)

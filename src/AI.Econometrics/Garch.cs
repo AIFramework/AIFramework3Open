@@ -424,7 +424,15 @@ public static class Garch
         {
             if (model == GarchModel.Egarch)
             {
+                // Первый шаг знает последний шок: ln h = ω + α(|z| − √(2/π)) + γz + β·ln h_T. Прежде шок
+                // отбрасывался и на шаге 1 (на стенде 0,7977 вместо 0,7421); дальше E|z| = √(2/π), Ez = 0
                 double logH = omega + (beta * Math.Log(Math.Max(current, 1e-300)));
+                if (h == 0)
+                {
+                    double z = lastShock / Math.Sqrt(Math.Max(current, 1e-300));
+                    logH += (alpha * (Math.Abs(z) - Math.Sqrt(2 / Math.PI))) + (gamma * z);
+                }
+
                 current = Math.Exp(Math.Clamp(logH, -50, 50));
             }
             else if (h == 0)

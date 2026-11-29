@@ -247,32 +247,55 @@ public static class VectorAutoregression
     }
 
     /// <summary>Подбирает порядок модели по информационному критерию.</summary>
+    /// <remarks>
+    /// Критерии всех порядков считаются на одной выборке — без первых <paramref name="maxOrder"/> наблюдений, как
+    /// <c>select_order</c> в statsmodels: правдоподобия на выборках разной длины несравнимы. Прежде каждый порядок
+    /// оценивался на своей выборке, у высоких порядков она короче, и AIC выбирал порядок 6 у VAR(1) в 61,5 % случаев
+    /// (T = 60). Выбранный порядок затем оценивается на всей выборке.
+    /// </remarks>
     /// <param name="data">Ряды системы.</param>
     /// <param name="maxOrder">Максимальный проверяемый порядок.</param>
     /// <param name="names">Названия переменных.</param>
     /// <param name="useBic">Использовать критерий Шварца вместо Акаике.</param>
-    /// <returns>Модель с наилучшим значением критерия.</returns>
+    /// <returns>Модель выбранного порядка, оценённая на всей выборке.</returns>
     /// <exception cref="ArgumentNullException">Данные не заданы.</exception>
     public static VarResult SelectOrder(
         Matrix data, int maxOrder = 6, IReadOnlyList<string>? names = null, bool useBic = false)
     {
         ArgumentNullException.ThrowIfNull(data);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxOrder, 1);
 
-        VarResult? best = null;
+        // Наибольший порядок, для которого на общей выборке остаются степени свободы
+        int k = data.Width, largest = maxOrder;
+        while (largest > 1 && data.Height - largest <= 1 + (k * largest)) largest--;
 
-        for (int order = 1; order <= maxOrder; order++)
+        int bestOrder = 1;
+        double bestCriterion = double.PositiveInfinity;
+
+        for (int order = 1; order <= largest; order++)
         {
-            VarResult candidate;
-            try { candidate = Fit(data, order, names); }
-            catch (ArgumentException) { break; }
-
+            // Порядок p оценивается на строках с (largest − p)-й: откликов у всех порядков поровну
+            VarResult candidate = Fit(Rows(data, largest - order), order, names);
             double criterion = useBic ? candidate.Bic : candidate.Aic;
-            double reference = best is null ? double.MaxValue : useBic ? best.Bic : best.Aic;
 
-            if (criterion < reference) best = candidate;
+            if (criterion < bestCriterion)
+            {
+                bestCriterion = criterion;
+                bestOrder = order;
+            }
         }
 
-        return best ?? Fit(data, 1, names);
+        return Fit(data, bestOrder, names);
+    }
+
+    /// <summary>Строки матрицы, начиная с <paramref name="skip"/>-й.</summary>
+    private static Matrix Rows(Matrix data, int skip)
+    {
+        if (skip == 0) return data;
+
+        var rows = new Matrix(data.Height - skip, data.Width);
+        Array.Copy(data.Data, skip * data.Width, rows.Data, 0, rows.Data.Length);
+        return rows;
     }
 
     /// <summary>Ортогонализованные импульсные отклики.</summary>

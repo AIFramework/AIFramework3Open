@@ -273,35 +273,15 @@ public static class InstrumentalVariables
 
         (Matrix x, Matrix z) = BuildBlocks(endogenous, exogenous, instruments);
 
-        // Вторая ступень: весовая матрица из моментных условий первой, Σ u²·z·zᵀ
+        // Вторая ступень: весовая матрица из моментных условий первой, S = Σ u²·z·zᵀ
         var squared = new Vector(n);
         for (int i = 0; i < n; i++) squared[i] = first.Residuals[i] * first.Residuals[i];
 
-        // Весовая матрица симметрична: Холецкий вместо обращения. Обратная нужна сама —
-        // в «хлебе» и в квадратичной форме Хансена, — поэтому строится один раз по множителю
-        if (!CholeskyDecomposition.TryDecompose(z.Gram(squared), out Matrix weightFactor))
-            throw new ArgumentException("Моментные условия вырождены.", nameof(instruments));
+        LinearGmm.Solution solution = LinearGmm.Solve(
+            x, z, y, z.Gram(squared), "Моментные условия вырождены.", "Матрица моментов вырождена.", nameof(instruments));
 
-        Matrix weightInverse = CholeskyDecomposition.InverseFromFactor(weightFactor);
-
-        Matrix ztx = z.Transpose() * x;
-        Vector zty = z.TransposeMultiply(y);
-
-        Matrix left = ztx.Transpose() * weightInverse;
-        Matrix bread = left * ztx;
-
-        if (!CholeskyDecomposition.TryDecompose(bread, out Matrix breadFactor))
-            throw new ArgumentException("Матрица моментов вырождена.", nameof(instruments));
-
-        Vector beta = CholeskyDecomposition.SolveFactored(breadFactor, left.MulMatrOnVectColumn(zty));
-        Matrix breadInverse = CholeskyDecomposition.InverseFromFactor(breadFactor);
-
-        Vector fitted = x.MulMatrOnVectColumn(beta);
-        var residuals = new Vector(n);
-        for (int i = 0; i < n; i++) residuals[i] = y[i] - fitted[i];
-
-        // Статистика Хансена: n умножить на минимизированную квадратичную форму
-        double hansen = weightInverse.QuadraticForm(z.TransposeMultiply(residuals));
+        // Статистика Хансена — минимизированная квадратичная форма моментов
+        double hansen = solution.Criterion;
         int restrictions = instrumentCount - k;
 
         var names = new List<string> { "const" };
@@ -313,13 +293,13 @@ public static class InstrumentalVariables
         return first with
         {
             Model = "Обобщённый метод моментов",
-            Coefficients = Coefficient.Table(names, beta, breadInverse, double.PositiveInfinity),
+            Coefficients = Coefficient.Table(names, solution.Beta, solution.BreadInverse, double.PositiveInfinity),
             OveridentificationStatistic = hansen,
             OveridentificationPValue = restrictions > 0
                 ? Distributions.ChiSquarePValue(hansen, restrictions)
                 : 1,
             OveridentifyingRestrictions = Math.Max(0, restrictions),
-            Residuals = residuals,
+            Residuals = solution.Residuals,
         };
     }
 
@@ -363,38 +343,19 @@ public static class InstrumentalVariables
     {
         int n = x.Height, k = x.Width;
 
-        // ZᵀZ симметрична: Холецкий. Обратная нужна сама — она даёт коэффициенты проекции
-        // Π = (ZᵀZ)⁻¹ZᵀX, — поэтому строится один раз по множителю
-        if (!CholeskyDecomposition.TryDecompose(z.Gram(), out Matrix instrumentFactor))
-            throw new ArgumentException("Матрица инструментов вырождена.", nameof(z));
+        // 2МНК — линейный ОММ с S = ZᵀZ; Projection = XᵀZ(ZᵀZ)⁻¹ = Πᵀ, остатки — по фактическим регрессорам
+        LinearGmm.Solution solution = LinearGmm.Solve(
+            x, z, y, z.Gram(), "Матрица инструментов вырождена.",
+            "Структурное уравнение не идентифицировано: проверьте инструменты.", nameof(z));
 
-        Matrix ztzInverse = CholeskyDecomposition.InverseFromFactor(instrumentFactor);
-
-        Matrix ztx = z.Transpose() * x;
-        Vector zty = z.TransposeMultiply(y);
-
-        // left = XᵀZ(ZᵀZ)⁻¹ = Πᵀ, хлеб XᵀP_ZX = Πᵀ·ZᵀX симметричен и положительно определён
-        Matrix left = ztx.Transpose() * ztzInverse;
-        Matrix bread = left * ztx;
-
-        if (!CholeskyDecomposition.TryDecompose(bread, out Matrix breadFactor))
-            throw new ArgumentException(
-                "Структурное уравнение не идентифицировано: проверьте инструменты.", nameof(z));
-
-        Vector beta = CholeskyDecomposition.SolveFactored(breadFactor, left.MulMatrOnVectColumn(zty));
-        Matrix breadInverse = CholeskyDecomposition.InverseFromFactor(breadFactor);
-
-        // Остатки считаются по фактическим регрессорам, а не по спроецированным
-        Vector fitted = x.MulMatrOnVectColumn(beta);
-        var residuals = new Vector(n);
-        for (int i = 0; i < n; i++) residuals[i] = y[i] - fitted[i];
-
+        Vector beta = solution.Beta, residuals = solution.Residuals;
+        Matrix breadInverse = solution.BreadInverse;
         Matrix covariance;
 
         if (robust)
         {
             // Спроецированные регрессоры P_Z·X = Z·Π без проектора n×n
-            Matrix xHat = z * left.Transpose();
+            Matrix xHat = z * solution.Projection.Transpose();
 
             var squared = new Vector(n);
             for (int i = 0; i < n; i++) squared[i] = residuals[i] * residuals[i];

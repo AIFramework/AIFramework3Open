@@ -1090,6 +1090,8 @@ namespace AI.Economics.Experiments
     public sealed record CupedResult : AI.Insights.IInterpretable, System.IEquatable<AI.Economics.Experiments.CupedResult>
     {
         public CupedResult() { }
+        public double AdjustedConfidenceHigh { get; init; }
+        public double AdjustedConfidenceLow { get; init; }
         public double AdjustedEffect { get; init; }
         public double AdjustedPValue { get; init; }
         public double AdjustedStandardError { get; init; }

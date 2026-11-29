@@ -56,6 +56,9 @@ public sealed record RegressionOptions
 
     /// <summary>Добавлять ли свободный член автоматически.</summary>
     public bool AddIntercept { get; init; } = true;
+
+    /// <summary>Параметры, поглощённые внутригрупповым преобразованием (фиксированные эффекты панели).</summary>
+    internal int AbsorbedParameters { get; init; }
 }
 
 /// <summary>Оценка одного коэффициента регрессии.</summary>
@@ -193,6 +196,12 @@ public sealed record RegressionResult : IInterpretable
     /// сильная мультиколлинеарность.
     /// </summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
+
+    /// <summary>Ковариация без множителя σ²: (XᵀWX)⁺ — для сравнения оценок при общей σ².</summary>
+    internal Matrix NormalizedCovariance { get; init; } = new(0, 0);
+
+    /// <summary>Ранг матрицы плана; меньше <see cref="Parameters"/> при линейной зависимости регрессоров.</summary>
+    internal int Rank { get; init; }
 
     /// <summary>Число степеней свободы остатков.</summary>
     public int ResidualDegreesOfFreedom => Math.Max(1, Observations - Parameters);
@@ -401,6 +410,8 @@ public static class LinearRegression
             Parameters = k,
             Variance = options.Variance,
             CovarianceMatrix = fit.Covariance,
+            NormalizedCovariance = fit.NormalizedCovariance,
+            Rank = fit.Rank,
             Warnings = fit.Warnings,
         };
     }
@@ -444,6 +455,7 @@ public static class LinearRegression
             Lags = options.Lags,
             Clusters = clusters,
             Ridge = options.Ridge,
+            AbsorbedParameters = options.AbsorbedParameters,
         };
     }
 

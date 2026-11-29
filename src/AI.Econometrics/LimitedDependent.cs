@@ -441,30 +441,7 @@ public static class LimitedDependent
         for (int j = 0; j < k; j++) initial[j] = start.Coefficients[j].Estimate;
         initial[k] = Math.Log(Math.Max(start.Sigma, 1e-6));
 
-        double Negative(double[] parameters)
-        {
-            double sigma = Math.Exp(Math.Clamp(parameters[k], -20, 20));
-            double total = 0;
-
-            for (int i = 0; i < n; i++)
-            {
-                double index = 0;
-                for (int j = 0; j < k; j++) index += design[i, j] * parameters[j];
-
-                if (y[i] <= censorPoint + 1e-12)
-                {
-                    double probability = Math.Clamp(EconMath.NormalCdf((censorPoint - index) / sigma), 1e-300, 1);
-                    total += Math.Log(probability);
-                }
-                else
-                {
-                    double standardized = (y[i] - index) / sigma;
-                    total += Math.Log(Math.Max(EconMath.NormalPdf(standardized) / sigma, 1e-300));
-                }
-            }
-
-            return -total;
-        }
+        double Negative(double[] parameters) => TobitNegativeLogLikelihood(design, y, censorPoint, parameters);
 
         double[] estimate = NelderMead.Minimize(Negative, initial, maxIter: 4000);
         double sigmaHat = Math.Exp(Math.Clamp(estimate[k], -20, 20));
@@ -474,32 +451,29 @@ public static class LimitedDependent
 
         Matrix covariance = NumericalCovariance(Negative, estimate, k);
 
+        // Расчётные значения — ожидание наблюдаемого (цензурированного) отклика:
+        // E[y|x] = c·Φ((c − xb)/σ) + Φ((xb − c)/σ)·xb + σ·φ((xb − c)/σ). Прежде бралось Φ(xb/σ)·xb без σ·φ
+        // и без точки цензурирования: на стенде среднее 0,757 вместо 1,097
         var fitted = new Vector(n);
         int censored = 0;
+        double uncensoredShare = 0;
 
         for (int i = 0; i < n; i++)
         {
             double index = 0;
             for (int j = 0; j < k; j++) index += design[i, j] * beta[j];
 
-            double lambda = EconMath.NormalCdf(index / sigmaHat);
-            fitted[i] = lambda * index;
+            double standardized = (index - censorPoint) / sigmaHat;
+            double above = EconMath.NormalCdf(standardized);
+            fitted[i] = (censorPoint * (1 - above)) + (above * index) + (sigmaHat * EconMath.NormalPdf(standardized));
+            uncensoredShare += above;
+
             if (y[i] <= censorPoint + 1e-12) censored++;
         }
 
+        // Средний предельный эффект на наблюдаемый отклик: Φ((xb − c)/σ)·β
         var effects = new List<(string, double)>();
-        for (int j = 1; j < k; j++)
-        {
-            double sum = 0;
-            for (int i = 0; i < n; i++)
-            {
-                double index = 0;
-                for (int c = 0; c < k; c++) index += design[i, c] * beta[c];
-                sum += EconMath.NormalCdf(index / sigmaHat);
-            }
-
-            effects.Add((names[j], sum / n * beta[j]));
-        }
+        for (int j = 1; j < k; j++) effects.Add((names[j], uncensoredShare / n * beta[j]));
 
         double logLikelihood = -Negative(estimate);
 
@@ -512,7 +486,7 @@ public static class LimitedDependent
             Coefficients = Coefficient.Table(names, beta, covariance, double.PositiveInfinity),
             MarginalEffects = effects,
             LogLikelihood = logLikelihood,
-            NullLogLikelihood = logLikelihood - (start.RSquared * n / 2),
+            NullLogLikelihood = TobitNullLogLikelihood(y, censorPoint),
             Aic = aic,
             Bic = bic,
             Fitted = fitted,
@@ -521,6 +495,55 @@ public static class LimitedDependent
             Observations = n,
             Converged = true,
         };
+    }
+
+    /// <summary>Минус логарифм правдоподобия тобита; последний параметр — ln σ.</summary>
+    private static double TobitNegativeLogLikelihood(Matrix design, Vector y, double censorPoint, double[] parameters)
+    {
+        int n = design.Height, k = design.Width;
+        double sigma = Math.Exp(Math.Clamp(parameters[k], -20, 20));
+        double total = 0;
+
+        for (int i = 0; i < n; i++)
+        {
+            double index = 0;
+            for (int j = 0; j < k; j++) index += design[i, j] * parameters[j];
+
+            if (y[i] <= censorPoint + 1e-12)
+            {
+                double probability = Math.Clamp(EconMath.NormalCdf((censorPoint - index) / sigma), 1e-300, 1);
+                total += Math.Log(probability);
+            }
+            else
+            {
+                double standardized = (y[i] - index) / sigma;
+                total += Math.Log(Math.Max(EconMath.NormalPdf(standardized) / sigma, 1e-300));
+            }
+        }
+
+        return -total;
+    }
+
+    /// <summary>
+    /// Правдоподобие тобита только со свободным членом — максимум по (μ, σ), как <c>llnull</c> у statsmodels.
+    /// </summary>
+    /// <remarks>
+    /// Прежде вместо него бралось ℓ − R²·n/2 по начальной регрессии МНК — формула без обоснования (на стенде
+    /// −449,89 вместо −477,71), и псевдо-R² Макфаддена выходил 0,127 вместо 0,177.
+    /// </remarks>
+    private static double TobitNullLogLikelihood(Vector y, double censorPoint)
+    {
+        int n = y.Count;
+        var ones = new Matrix(n, 1);
+        for (int i = 0; i < n; i++) ones[i, 0] = 1;
+
+        (double mean, double variance, _) = StatUtils.MeanAndVariance(y.ToArray(), skipNaN: false);
+        double[] start = [mean, Math.Log(Math.Max(Math.Sqrt(variance), 1e-6))];
+
+        double[] optimum = NelderMead.Minimize(
+            parameters => TobitNegativeLogLikelihood(ones, y, censorPoint, parameters), start, maxIter: 4000);
+
+        return -TobitNegativeLogLikelihood(ones, y, censorPoint, optimum);
     }
 
     /// <summary>Пуассоновская или отрицательная биномиальная регрессия при заданной сверхдисперсии.</summary>
@@ -628,7 +651,18 @@ public static class LimitedDependent
         double[] optimum = NelderMead.Minimize(Profile, [Math.Log(0.5)], maxIter: 200);
         double alphaHat = Math.Exp(Math.Clamp(optimum[0], -12, 5));
 
-        return FitCount(design, y, names, alphaHat);
+        // Нулевая модель — свободный член и своя сверхдисперсия (μ̂ = ȳ, α — по профилю), как llnull у statsmodels.
+        // Прежде α бралась из полной модели: на стенде −621,44 вместо −614,36
+        double mean = Math.Max(y.Average(), 1e-9);
+        double NullProfile(double[] parameters)
+        {
+            double alpha = Math.Exp(Math.Clamp(parameters[0], -12, 5));
+            return -y.Sum(value => CountLogLikelihood(value, mean, alpha));
+        }
+
+        double[] nullOptimum = NelderMead.Minimize(NullProfile, [optimum[0]], maxIter: 200);
+
+        return FitCount(design, y, names, alphaHat) with { NullLogLikelihood = -NullProfile(nullOptimum) };
     }
 
     /// <summary>Логарифм правдоподобия одного счётного наблюдения.</summary>

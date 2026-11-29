@@ -1246,6 +1246,7 @@ namespace AI.Insights
         public AI.Insights.InterpretationBuilder Title(string title) { }
         public AI.Insights.InterpretationBuilder Warning(string text) { }
         public AI.Insights.InterpretationBuilder WarningIf(bool condition, string text) { }
+        public AI.Insights.InterpretationBuilder Warnings(System.Collections.Generic.IEnumerable<string> texts) { }
     }
     public sealed record InterpretedMetric : System.IEquatable<AI.Insights.InterpretedMetric>
     {
@@ -1375,6 +1376,7 @@ namespace AI.Statistics
         public int InterceptColumn { get; init; }
         public double LogLikelihood { get; init; }
         public int ModelDegreesOfFreedom { get; init; }
+        public AI.DataStructs.Algebraic.Matrix NormalizedCovariance { get; init; }
         public int Observations { get; init; }
         public int Parameters { get; init; }
         public double RSquared { get; init; }
@@ -1389,6 +1391,7 @@ namespace AI.Statistics
     public sealed record LeastSquaresOptions : System.IEquatable<AI.Statistics.LeastSquaresOptions>
     {
         public LeastSquaresOptions() { }
+        public int AbsorbedParameters { get; init; }
         public System.Collections.Generic.IReadOnlyList<int>? Clusters { get; init; }
         public AI.Statistics.CovarianceKind Covariance { get; init; }
         public int Lags { get; init; }

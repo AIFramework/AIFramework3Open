@@ -6,6 +6,54 @@
 
 ## 2026-11-29
 
+### Эконометрика: исправления тестов и моделей
+
+Эталоны — `Tools/EconGolden/export_econ_fixes_golden.py` → `Golden/econometrics_fixes.json` (statsmodels, scipy), тесты
+`EconometricsFixesGoldenTests`. Числа «было» — стенд разведки эконометрики и продукта на тех же данных.
+
+| Вызов | Было | Стало | Эталон |
+|---|---|---|---|
+| `VectorAutoregression.SelectOrder` (и `ts.var` без порядка), VAR(1), T = 60, 200 рядов: доля порядка 1 по AIC | 3 % (порядок 6 — 61,5 %) | 80,5 % | statsmodels `select_order`: 80,5 % — критерии всех порядков на одной выборке, выбранный порядок оценивается на всей |
+| `DynamicPanel.ArellanoBond`: статистика Саргана, среднее S/df при верных инструментах | 0,489, отвержений 0 % | 0,979 | χ²(df): 1. σ² уровней = Δêᵀ·Δê/(2n), как `xtabond` |
+| `DynamicPanel.ArellanoBond` при точной идентификации: Сарган | 0 и p = 1 | NaN и NaN | тест не определён |
+| `PanelData.Fit(FixedEffects, clusterByUnit: false)`: ошибка β₁ (HC1) | 0,09133 | 0,10016 | LSDV statsmodels HC1 0,10016 — степени свободы n − k − N |
+| `PanelData.Fit(FixedEffects)`: `ResidualScale`, `SigmaError` | 0,8922 / 0,9719 | 0,9784 / 0,9784 | √(RSS/(n − k − N)) LSDV |
+| `PanelData.Fit(RandomEffects)`: θ, σ_u (σ_e от фиксированных эффектов) | 0,26510 / 0,36615 | 0,26015 / 0,36323 | Свами — Арора с σ_e² LSDV |
+| `PanelData.Fit(RandomEffects)`: β₁, β₂ | 1,65168 / −0,56657 | 1,65398 / −0,56674 | statsmodels на преобразованных данных: 1,65398 / −0,56674 |
+| `PanelData.Hausman` | 12,498 (после этапа 2; до него 11,69) | 24,148 | общая σ эффективной оценки (sigmamore): σ²_RE·[(X̃ᵀX̃)⁻¹ − (XᵀX)⁻¹_RE], не зависит от вида ошибок оценок |
+| `PanelData.Fit(TwoWayFixedEffects, clusterByUnit: false)`, сбалансированная панель: ошибка эластичности | 1,4228 | 0,1056 | к отклику больше не прибавляется общее среднее (оно попадало в остатки) |
+| `PanelData.Fit(TwoWayFixedEffects)`, несбалансированная панель: эластичность | −1,1025 | −1,5013 | LSDV −1,5013: попеременное вычитание средних до сходимости |
+| `PanelData.Fit(TwoWayFixedEffects)`: R² | нецентрированный, с прибавленным средним | внутригрупповой (0,8335 на сбалансированной панели) | — |
+| `PanelData.Fit(TwoWayFixedEffects)`: остаточные степени свободы | n − k | n − k − (N + T − число связных частей) | LSDV |
+| `DemandElasticity.Estimate(PanelFixedEffects)`: несбалансированная панель | −1,1025, ошибка 0,2183 | −1,5013, ошибка 0,1578 | LSDV statsmodels: −1,5013 / 0,1578 |
+| `DemandElasticity.Estimate(PanelFixedEffects)`: сбалансированная панель, ошибка | 0,0979 | 0,1151 | LSDV 0,1151 (df = 34) |
+| `DemandElasticity.Estimate(PanelFixedEffects)`: `Observations` | n − товары − периоды (34) | n (48) | число наблюдений, как в описании свойства |
+| `Garch.Fit(Egarch).Forecast[0]` | 0,7977 | 0,7421 | ln h = ω + α(\|z\| − √(2/π)) + γz + β·ln h_T с последним шоком |
+| `LimitedDependent.Fit(Tobit)`: `NullLogLikelihood` | −449,89 (ℓ − R²·n/2) | −477,71 | максимум правдоподобия тобита со свободным членом |
+| `LimitedDependent.Fit(Tobit)`: `McFaddenRSquared` | 0,1266 | 0,1774 | из нулевого правдоподобия |
+| `LimitedDependent.Fit(Tobit)`: `Fitted` (среднее; первое наблюдение) | 0,757; 1,2812 | 1,0973; 1,5435 | E[y\|x] = Φ(xb/σ)·xb + σ·φ(xb/σ); при точке цензурирования c — с c·Φ((c − xb)/σ) |
+| `LimitedDependent.Fit(Tobit)`: средние предельные эффекты при c ≠ 0 | Φ(xb/σ)·β | Φ((xb − c)/σ)·β | — |
+| `LimitedDependent.Fit(NegativeBinomial)`: `NullLogLikelihood` | −621,44 (α полной модели) | −614,36 | statsmodels llnull: свободный член и своя α |
+| `EconMath.Hyp2F1(1, 2, 2.5, 0.999999)` (BG/NBD, Pareto/NBD) | 370,52 (ряд оборван на 20 000 членах) | 2 353,198 | scipy `hyp2f1`: z < 0 — Пфафф, z > 0,9 и нецелое c − a − b — переход к 1 − z; несошедшийся ряд — NaN |
+| `EconMath.Hyp2F1(2, 3, 4, 0.999)` | 2 967,44389455 | 2 967,44390066 | scipy |
+| `StatInference.TTestTwoSample`: степени свободы Уэлча | округлялись до целого | дробные | `scipy.stats.ttest_ind(equal_var=False)` |
+| `Cuped.Apply`: p после коррекции (стенд продукта) | 0,0958 (нормальный закон) | 0,1130 | Уэлч scipy |
+| `Cuped.Apply`: p без коррекции | 0,90016 | 0,90147 | Уэлч scipy |
+| `Cuped` интервал в толковании | ±1,96·SE | квантиль Стьюдента со степенями свободы Уэлча (`AdjustedConfidenceLow/High`) | — |
+| `DifferenceInDifferences.Estimate`: двусторонние эффекты на выборке, где воздействие не идентифицировано (все обработаны в один период) | 0 | NaN | — |
+| `DifferenceInDifferences.Estimate`: вырожденные бутстрап-выборки | молча отбрасывались | отбрасываются, число — в `DidResult.Warnings` | — |
+
+**Одно решение линейного ОММ.** 2МНК, второй шаг ОММ и разностный ОММ Ареллано — Бонда решаются одним внутренним
+`LinearGmm.Solve` (было три копии; четвёртая, в `Numerics/Ols.cs`, удалена на этапе 2). Числа не изменились.
+
+**Канон МНК.** `LeastSquaresOptions.AbsorbedParameters` — поглощённые преобразованием параметры (фиксированные эффекты):
+σ² = RSS/(n − r − m), поправки HC1 и Ньюи — Уэста — на n − r − m, кластерная — на n − r (как `xtreg, fe vce(cluster)`),
+AIC/BIC считают r + m параметров. `LeastSquaresFit.NormalizedCovariance` — (XᵀWX)⁺ без σ² (как `normalized_cov_params`).
+По умолчанию m = 0, прежние результаты не меняются.
+
+**Новое без изменения старого:** `PanelData.Fit(dataset, estimator, RobustVariance)`, `PanelResult.ResidualDegreesOfFreedom`
+и `Warnings`, `DidResult.Warnings`, `CupedResult.AdjustedConfidenceLow/High`, `InterpretationBuilder.Warnings`.
+
 ### Одна регрессия и общие тесты в ядре
 
 **МНК.** Единственная реализация — `AI.Statistics.OrdinaryLeastSquares` (ядро): обычный, взвешенный, с гребнем;

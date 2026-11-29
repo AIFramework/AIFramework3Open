@@ -140,62 +140,66 @@ public static class DemandElasticity
     }
 
     /// <summary>
-    /// Панельная модель: двустороннее внутригрупповое преобразование убирает
-    /// постоянные эффекты товара и периода.
+    /// Панельная модель: двусторонние фиксированные эффекты товара и периода — <see cref="PanelData"/> с
+    /// классической ковариацией.
     /// </summary>
+    /// <remarks>
+    /// Прежде здесь была своя копия внутригруппового преобразования: один проход по товарам и один по периодам. На
+    /// несбалансированной панели этого мало — эластичность выходила −1,1025 вместо −1,5013 (МНК с фиктивными
+    /// переменными), а степени свободы не учитывали поглощённые эффекты (ошибка занижена на 15 %). Теперь
+    /// преобразование повторяется до сходимости, σ² = RSS/(n − k − m), m = товары + периоды − 1.
+    /// </remarks>
     private static ElasticityResult EstimatePanel(List<PriceObservation> data)
     {
         int controls = ControlCount(data);
         int n = data.Count;
 
-        var logPrice = new double[n];
-        var logQuantity = new double[n];
-        for (int i = 0; i < n; i++)
-        {
-            logPrice[i] = Math.Log(data[i].Price);
-            logQuantity[i] = Math.Log(data[i].Quantity);
-        }
-
-        int[] units = [.. data.Select(o => o.Unit)];
-        int[] periods = [.. data.Select(o => o.Period)];
-
-        Demean(logPrice, units);
-        Demean(logQuantity, units);
-
-        bool hasTimeVariation = periods.Distinct().Count() > 1;
-        if (hasTimeVariation)
-        {
-            Demean(logPrice, periods);
-            Demean(logQuantity, periods);
-        }
-
-        var controlColumns = new double[controls][];
-        for (int c = 0; c < controls; c++)
-        {
-            var column = new double[n];
-            for (int i = 0; i < n; i++) column[i] = data[i].Controls![c];
-            Demean(column, units);
-            if (hasTimeVariation) Demean(column, periods);
-            controlColumns[c] = column;
-        }
-
-        // После двустороннего преобразования свободный член тождественно нулевой.
-        // R² без свободного члена у канона нецентрированный, но средний отклик после
-        // вычитания групповых средних равен нулю, так что он совпадает с центрированным
         var x = new Matrix(n, 1 + controls);
+        var y = new Vector(n);
         for (int i = 0; i < n; i++)
         {
-            x[i, 0] = logPrice[i];
-            for (int c = 0; c < controls; c++) x[i, 1 + c] = controlColumns[c][i];
+            x[i, 0] = Math.Log(data[i].Price);
+            for (int c = 0; c < controls; c++) x[i, 1 + c] = data[i].Controls![c];
+            y[i] = Math.Log(data[i].Quantity);
         }
 
-        LeastSquaresFit fit = OrdinaryLeastSquares.Fit(x, new Vector(logQuantity));
-        RequireFullRank(fit, "Панель вырождена: цена не меняется внутри групп");
+        var names = new List<string> { "ln цены" };
+        for (int c = 0; c < controls; c++) names.Add($"контроль {c + 1}");
 
-        int lostDegrees = units.Distinct().Count() + (hasTimeVariation ? periods.Distinct().Count() : 0);
-        return FromFit(ElasticityEstimator.PanelFixedEffects, fit, 0) with
+        int[] periods = [.. data.Select(o => o.Period)];
+        var dataset = new PanelDataset
         {
-            Observations = n - lostDegrees,
+            Regressors = x,
+            Response = y,
+            Units = [.. data.Select(o => o.Unit)],
+            Periods = periods,
+            Names = names,
+        };
+
+        PanelEstimator estimator = periods.Distinct().Count() > 1
+            ? PanelEstimator.TwoWayFixedEffects
+            : PanelEstimator.FixedEffects;
+
+        PanelResult fit = PanelData.Fit(dataset, estimator, RobustVariance.Classical);
+        if (fit.Rank < 1 + controls)
+        {
+            throw new ArgumentException(
+                $"Панель вырождена: цена не меняется внутри групп (ранг матрицы регрессоров {fit.Rank} из {1 + controls}).");
+        }
+
+        Coefficient price = fit.Coefficients[0];
+        return new ElasticityResult
+        {
+            Estimator = ElasticityEstimator.PanelFixedEffects,
+            Elasticity = price.Estimate,
+            StandardError = price.StandardError,
+            TStatistic = price.TStatistic,
+            PValue = price.PValue,
+            ConfidenceLow = price.ConfidenceLow,
+            ConfidenceHigh = price.ConfidenceHigh,
+            RSquared = fit.RSquared,
+            Observations = n,
+            NaiveElasticity = price.Estimate,
         };
     }
 
@@ -283,23 +287,5 @@ public static class DemandElasticity
         if (count > 0 && data.Any(o => (o.Controls?.Count ?? 0) != count))
             throw new ArgumentException("Число контрольных переменных должно совпадать во всех наблюдениях.");
         return count;
-    }
-
-    /// <summary>Вычитает групповые средние — внутригрупповое преобразование.</summary>
-    private static void Demean(double[] values, int[] groups)
-    {
-        var sums = new Dictionary<int, double>();
-        var counts = new Dictionary<int, int>();
-
-        for (int i = 0; i < values.Length; i++)
-        {
-            sums.TryGetValue(groups[i], out double s);
-            counts.TryGetValue(groups[i], out int c);
-            sums[groups[i]] = s + values[i];
-            counts[groups[i]] = c + 1;
-        }
-
-        for (int i = 0; i < values.Length; i++)
-            values[i] -= sums[groups[i]] / counts[groups[i]];
     }
 }

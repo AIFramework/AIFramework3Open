@@ -52,6 +52,12 @@ public sealed record EventStudyPoint(
 /// <summary>Результат оценивания эффекта методом разности разностей.</summary>
 public sealed record DidResult : IInterpretable
 {
+    /// <summary>
+    /// Предупреждения: сколько бутстрап-выборок оказались вырождены (эффект в них не идентифицирован) и исключены
+    /// из оценки стандартных ошибок.
+    /// </summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+
     /// <summary>Эффект по двусторонним фиксированным эффектам.</summary>
     public double TwoWayFixedEffects { get; init; }
 
@@ -169,6 +175,7 @@ public sealed record DidResult : IInterpretable
             .WarningIf(leads.Count == 0,
                 "Периодов до внедрения нет, проверить параллельность трендов невозможно. " +
                 "Оценка целиком опирается на непроверяемое допущение.")
+            .Warnings(Warnings)
             .Warning("Стандартные ошибки получены кластерным бутстрапом по объектам. " +
                      "При малом числе кластеров (меньше тридцати) они занижены, и " +
                      "доверительные интервалы уже заявленных.")
@@ -235,8 +242,11 @@ public static class DifferenceInDifferences
         if (treatedUnits.Count == 0)
             throw new ArgumentException("Нет объектов под воздействием.", nameof(observations));
 
-        (double twoWay, double twoWayError) = TwoWayEstimate(observations, bootstrapSamples, seed);
-        (double robust, double robustError) = RobustEstimate(observations, bootstrapSamples, seed + 1);
+        var warnings = new List<string>();
+        (double twoWay, double twoWayError) = Bootstrapped(
+            observations, bootstrapSamples, seed, TwoWayOnce, "двусторонних эффектов", warnings);
+        (double robust, double robustError) = Bootstrapped(
+            observations, bootstrapSamples, seed + 1, RobustOnce, "устойчивой оценки", warnings);
 
         // Бутстреп кластерный по объектам: вывод по t(G − 1), как у кластерных ошибок
         double degreesOfFreedom = Math.Max(1, treatedUnits.Count + controlUnits.Count - 1);
@@ -272,20 +282,33 @@ public static class DifferenceInDifferences
             NeverTreated = controlUnits.Count,
             Treated = treatedUnits.Count,
             Observations = observations.Count,
+            Warnings = warnings,
         };
     }
 
-    /// <summary>Оценка по двусторонним фиксированным эффектам с кластерным бутстрапом.</summary>
-    private static (double Estimate, double StandardError) TwoWayEstimate(
-        IReadOnlyList<DidObservation> observations, int samples, int seed)
+    /// <summary>Точечная оценка и её стандартная ошибка кластерным бутстрапом; вырожденные выборки — в предупреждения.</summary>
+    private static (double Estimate, double StandardError) Bootstrapped(
+        IReadOnlyList<DidObservation> observations, int samples, int seed,
+        Func<IReadOnlyList<DidObservation>, double> estimator, string label, List<string> warnings)
     {
-        double point = TwoWayOnce(observations);
-        double[] draws = ClusterBootstrap(observations, samples, seed, TwoWayOnce);
+        double point = estimator(observations);
+        double[] draws = ClusterBootstrap(observations, samples, seed, estimator, out int discarded);
+
+        if (discarded > 0)
+        {
+            warnings.Add($"Бутстрап {label}: {discarded} из {samples} выборок вырождены (эффект в них не " +
+                "идентифицирован) и исключены; стандартная ошибка посчитана по остальным.");
+        }
 
         return (point, Math.Sqrt(StatUtils.MeanAndVariance(draws, skipNaN: false).variance));
     }
 
-    /// <summary>Одна оценка по двусторонним фиксированным эффектам.</summary>
+    /// <summary>Одна оценка по двусторонним фиксированным эффектам; NaN, если эффект не идентифицирован.</summary>
+    /// <remarks>
+    /// На вырожденной бутстрап-выборке (все объекты обработаны одновременно или ни одного) воздействие линейно
+    /// выражается через фиктивные переменные. Прежде такая выборка давала 0 — как будто эффекта нет — и тянула
+    /// бутстрап-ошибку к нулю.
+    /// </remarks>
     private static double TwoWayOnce(IReadOnlyList<DidObservation> observations)
     {
         var units = observations.Select(o => o.Unit).Distinct().OrderBy(u => u).ToList();
@@ -317,28 +340,12 @@ public static class DifferenceInDifferences
         var names = new List<string> { "воздействие" };
         for (int j = 1; j < k; j++) names.Add($"fe{j}");
 
-        try
-        {
-            RegressionResult fit = LinearRegression.FitDesign(
-                design, response, names,
-                new RegressionOptions { AddIntercept = false }, "TWFE");
+        if (n <= k) return double.NaN;
 
-            return fit.Coefficients[0].Estimate;
-        }
-        catch (ArgumentException)
-        {
-            return 0;
-        }
-    }
+        RegressionResult fit = LinearRegression.FitDesign(
+            design, response, names, new RegressionOptions { AddIntercept = false }, "TWFE");
 
-    /// <summary>Устойчивая агрегированная оценка по когортам и периодам.</summary>
-    private static (double Estimate, double StandardError) RobustEstimate(
-        IReadOnlyList<DidObservation> observations, int samples, int seed)
-    {
-        double point = RobustOnce(observations);
-        double[] draws = ClusterBootstrap(observations, samples, seed, RobustOnce);
-
-        return (point, Math.Sqrt(StatUtils.MeanAndVariance(draws, skipNaN: false).variance));
+        return fit.Rank < k ? double.NaN : fit.Coefficients[0].Estimate;
     }
 
     /// <summary>Одна устойчивая оценка: средневзвешенный эффект по парам «когорта — период».</summary>
@@ -402,7 +409,7 @@ public static class DifferenceInDifferences
         {
             double point = EventEffect(observations, relative);
             double[] draws = ClusterBootstrap(observations, Math.Min(samples, 120), seed + relative,
-                sample => EventEffect(sample, relative));
+                sample => EventEffect(sample, relative), out _);
 
             int count = observations.Count(o => o.FirstTreatedPeriod > 0 && o.RelativePeriod == relative);
             points.Add(new EventStudyPoint(relative, point, Math.Sqrt(StatUtils.MeanAndVariance(draws, skipNaN: false).variance), count));
@@ -472,8 +479,9 @@ public static class DifferenceInDifferences
     /// <summary>Кластерный бутстрап по объектам.</summary>
     private static double[] ClusterBootstrap(
         IReadOnlyList<DidObservation> observations, int samples, int seed,
-        Func<IReadOnlyList<DidObservation>, double> estimator)
+        Func<IReadOnlyList<DidObservation>, double> estimator, out int discarded)
     {
+        discarded = 0;
         if (samples <= 1) return [];
 
         Random rng = RandomEngine.Create(seed);
@@ -497,6 +505,7 @@ public static class DifferenceInDifferences
 
             double value = estimator(resample);
             if (double.IsFinite(value)) draws.Add(value);
+            else discarded++;
         }
 
         return [.. draws];

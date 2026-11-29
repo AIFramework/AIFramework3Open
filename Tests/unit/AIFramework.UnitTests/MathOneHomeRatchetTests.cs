@@ -444,8 +444,7 @@ public sealed partial class MathOneHomeRatchetTests
     /// </summary>
     private static readonly Dictionary<string, int> s_literal196 = new(StringComparer.Ordinal)
     {
-        // CUPED и факторные модели экономики, Бенфорд, привязка exp.* — следующий заход (вне таблиц эконометрики)
-        ["src/AI.Economics/Experiments/Cuped.cs"] = 2,
+        // факторные модели экономики, Бенфорд, привязка exp.* — следующий заход (вне таблиц эконометрики)
         ["src/AI.Economics/Portfolio/FactorModels.cs"] = 2,
         ["src/AI.Economics/Statements/BenfordAnalysis.cs"] = 1,
         ["src/AI.Script.Std/ExpModule.Until.cs"] = 1,
@@ -457,6 +456,19 @@ public sealed partial class MathOneHomeRatchetTests
     public void NormalQuantileLiteral_IsGoneFromCoefficientTables() => AssertRatchet(
         "1.96 — StatInference.NormalQuantile / CoefficientEstimate.Table",
         new Regex(@"(?<![\d.])1\.96(?![\d])|1\.95996"), s_literal196);
+
+    /// <summary>
+    /// Решение линейного ОММ β = (XᵀZ·S⁻¹·ZᵀX)⁻¹·XᵀZ·S⁻¹·Zᵀy: было записано в 2МНК, двухшаговом ОММ и Ареллано — Бонде.
+    /// Один дом — AI.Econometrics.LinearGmm.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_linearGmm = new(StringComparer.Ordinal)
+    {
+        ["src/AI.Econometrics/LinearGmm.cs"] = 1,
+    };
+
+    [Fact]
+    public void LinearGmm_IsSolvedInOneHome() => AssertRatchet(
+        "линейный ОММ — AI.Econometrics.LinearGmm", new Regex(@"\.Transpose\(\)\s*\*\s*\w*(weight|ztz)\w*Inverse"), s_linearGmm);
 
     /// <summary>Информационные критерии формулой в строке: −2ℓ + 2k. Один дом — StatInference.InformationCriteria.</summary>
     private static readonly Dictionary<string, int> s_informationCriteria = new(StringComparer.Ordinal)

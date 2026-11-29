@@ -48,6 +48,14 @@ public sealed record LeastSquaresOptions
 
     /// <summary>Гребневой штраф на коэффициенты, кроме свободного члена; по умолчанию 0.</summary>
     public double Ridge { get; init; }
+
+    /// <summary>
+    /// Число параметров, поглощённых преобразованием данных до регрессии: фиктивные переменные объектов и периодов,
+    /// вычтенные внутригрупповым преобразованием. Уменьшает остаточные степени свободы n − r − m, как если бы
+    /// регрессия оценивалась с этими фиктивными переменными (LSDV). На кластерную поправку не влияет: эффекты,
+    /// вложенные в кластеры, её не меняют (как <c>xtreg, fe vce(cluster)</c>). По умолчанию 0.
+    /// </summary>
+    public int AbsorbedParameters { get; init; }
 }
 
 /// <summary>Результат оценивания МНК.</summary>
@@ -65,6 +73,12 @@ public sealed class LeastSquaresFit
     /// <summary>Ковариационная матрица коэффициентов выбранного вида.</summary>
     public Matrix Covariance { get; init; } = new(0, 0);
 
+    /// <summary>
+    /// Ковариация без множителя σ²: (XᵀWX)⁺ (с гребнем — (XᵀWX + λI)⁺). Как <c>normalized_cov_params</c> statsmodels:
+    /// нужна там, где ковариации разных оценок сравниваются при общей σ² (тест Хаусмана) и в линейном ОММ.
+    /// </summary>
+    public Matrix NormalizedCovariance { get; init; } = new(0, 0);
+
     /// <summary>Вид ковариационной матрицы.</summary>
     public CovarianceKind CovarianceKind { get; init; }
 
@@ -77,10 +91,10 @@ public sealed class LeastSquaresFit
     /// <summary>Взвешенная сумма квадратов остатков.</summary>
     public double ResidualSumOfSquares { get; init; }
 
-    /// <summary>Оценка дисперсии ошибки: RSS/(n − r).</summary>
+    /// <summary>Оценка дисперсии ошибки: RSS/(n − r − m).</summary>
     public double Scale { get; init; }
 
-    /// <summary>Остаточные степени свободы n − r.</summary>
+    /// <summary>Остаточные степени свободы n − r − m, где m — <see cref="LeastSquaresOptions.AbsorbedParameters"/>.</summary>
     public double DegreesOfFreedom { get; init; }
 
     /// <summary>Число наблюдений.</summary>
@@ -113,10 +127,10 @@ public sealed class LeastSquaresFit
     /// <summary>Логарифм гауссова правдоподобия.</summary>
     public double LogLikelihood { get; init; }
 
-    /// <summary>Критерий Акаике −2ℓ + 2r.</summary>
+    /// <summary>Критерий Акаике −2ℓ + 2(r + m).</summary>
     public double Aic { get; init; }
 
-    /// <summary>Байесовский критерий −2ℓ + r·ln n.</summary>
+    /// <summary>Байесовский критерий −2ℓ + (r + m)·ln n.</summary>
     public double Bic { get; init; }
 
     /// <summary>Число обусловленности матрицы плана (взвешенной) σmax/σmin — как <c>condition_number</c> statsmodels.</summary>
@@ -175,6 +189,8 @@ public static class OrdinaryLeastSquares
             throw new ArgumentException($"Строк матрицы плана {n}, а длина отклика {response.Count}.", nameof(response));
         if (k == 0 || n < k)
             throw new ArgumentException($"Наблюдений ({n}) должно быть не меньше числа параметров ({k}).", nameof(design));
+        if (options.AbsorbedParameters < 0)
+            throw new ArgumentException($"Поглощённых параметров {options.AbsorbedParameters}: число не может быть отрицательным.", nameof(options));
 
         var weights = new double[n];
         for (int i = 0; i < n; i++)
@@ -281,9 +297,16 @@ public static class OrdinaryLeastSquares
             rss += weights[i] * residuals[i] * residuals[i];
         }
 
-        double df = n - rank;
+        int absorbed = options.AbsorbedParameters;
+        double df = n - rank - absorbed;
+        if (df < 0)
+        {
+            throw new ArgumentException(
+                $"Наблюдений ({n}) меньше, чем параметров вместе с поглощёнными ({rank} + {absorbed}).", nameof(options));
+        }
+
         double scale = df > 0 ? rss / df : double.NaN;
-        Matrix covarianceZ = CovarianceOf(z, residuals, rootWeights, pseudo, scale, n, k, df, options);
+        Matrix covarianceZ = CovarianceOf(z, residuals, rootWeights, pseudo, scale, n, k, df, n - rank, options);
 
         // Переход к исходной параметризации: β₀ = α − Σ b_j·x̄_j / c, где c — значение константы
         var transform = Matrix.Identity(k);
@@ -296,6 +319,7 @@ public static class OrdinaryLeastSquares
 
         Vector beta = transform.MulMatrOnVectColumn(new Vector(betaZ));
         Matrix covariance = transform * covarianceZ * transform.Transpose();
+        Matrix normalized = transform * pseudo * transform.Transpose();
         var errors = new Vector(k);
         for (int j = 0; j < k; j++) errors[j] = Math.Sqrt(covariance[j, j]);
 
@@ -352,6 +376,7 @@ public static class OrdinaryLeastSquares
             StandardErrors = errors,
             Table = CoefficientEstimate.Table(beta.ToArray(), errors.ToArray(), df),
             Covariance = covariance,
+            NormalizedCovariance = normalized,
             CovarianceKind = options.Covariance,
             Residuals = residuals,
             Fitted = fitted,
@@ -368,8 +393,8 @@ public static class OrdinaryLeastSquares
             FPValue = fPValue,
             ModelDegreesOfFreedom = modelDf,
             LogLikelihood = logLikelihood,
-            Aic = (-2 * logLikelihood) + (2 * rank),
-            Bic = (-2 * logLikelihood) + (rank * Math.Log(n)),
+            Aic = (-2 * logLikelihood) + (2 * (rank + absorbed)),
+            Bic = (-2 * logLikelihood) + ((rank + absorbed) * Math.Log(n)),
             _condition = intercept >= 0
                 ? new Lazy<double>(() => RawCondition(design, rootWeights))
                 : new Lazy<double>(sigma[0] / sigma[k - 1]),
@@ -438,10 +463,13 @@ public static class OrdinaryLeastSquares
         return r;
     }
 
-    /// <summary>Ковариация коэффициентов в центрированной параметризации: классическая или сэндвич P·M·P.</summary>
+    /// <summary>
+    /// Ковариация коэффициентов в центрированной параметризации: классическая или сэндвич P·M·P. <paramref name="df"/> —
+    /// остаточные степени свободы с поглощёнными параметрами, <paramref name="clusterDf"/> — без них (кластерная поправка).
+    /// </summary>
     private static Matrix CovarianceOf(
         double[] z, Vector residuals, double[] rootWeights, Matrix pseudo, double scale, int n, int k, double df,
-        LeastSquaresOptions options)
+        double clusterDf, LeastSquaresOptions options)
     {
         if (options.Covariance == CovarianceKind.Classical)
             return pseudo * scale;
@@ -479,7 +507,7 @@ public static class OrdinaryLeastSquares
                 foreach (double[] sum in groups.Values) AddOuter(sum, sum, 1);
 
                 int g = groups.Count;
-                double correction = g > 1 ? (double)g / (g - 1) * (n - 1) / df : 1;
+                double correction = g > 1 ? (double)g / (g - 1) * (n - 1) / clusterDf : 1;
                 for (int i = 0; i < mt.Length; i++) mt[i] *= correction;
                 break;
             }

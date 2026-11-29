@@ -227,31 +227,16 @@ public static class DynamicPanel
             }
         }
 
-        // Весовая матрица ZᵀHZ симметрична и положительно определена при инструментах полного ранга:
-        // Холецкий вместо обращения. Обратная нужна сама — в «хлебе», сэндвиче и статистике Саргана
-        if (!CholeskyDecomposition.TryDecompose(OneStepWeight(z, equationUnit, equationTime), out Matrix weightFactor))
-            throw new ArgumentException("Матрица инструментов вырождена.", nameof(dataset));
+        // Одношаговый разностный ОММ — линейный ОММ с S = ZᵀHZ
+        LinearGmm.Solution solution = LinearGmm.Solve(
+            x, z, y, OneStepWeight(z, equationUnit, equationTime),
+            "Матрица инструментов вырождена.", "Модель не идентифицирована.", nameof(dataset));
 
-        Matrix weightInverse = CholeskyDecomposition.InverseFromFactor(weightFactor);
-
-        Matrix ztx = z.Transpose() * x;
-        Vector zty = z.TransposeMultiply(y);
-
-        Matrix left = ztx.Transpose() * weightInverse;
-        Matrix bread = left * ztx;
-
-        if (!CholeskyDecomposition.TryDecompose(bread, out Matrix breadFactor))
-            throw new ArgumentException("Модель не идентифицирована.", nameof(dataset));
-
-        Vector beta = CholeskyDecomposition.SolveFactored(breadFactor, left.MulMatrOnVectColumn(zty));
-        Matrix breadInverse = CholeskyDecomposition.InverseFromFactor(breadFactor);
-
-        Vector fitted = x.MulMatrOnVectColumn(beta);
-        var residuals = new Vector(n);
-        for (int i = 0; i < n; i++) residuals[i] = y[i] - fitted[i];
+        Vector beta = solution.Beta, residuals = solution.Residuals;
+        Matrix weightInverse = solution.WeightInverse;
 
         Matrix covariance = RobustCovariance(
-            ztx, z, residuals, equationUnit, weightInverse, breadInverse);
+            solution.MomentsByRegressors, z, residuals, equationUnit, weightInverse, solution.BreadInverse);
 
         var names = new List<string> { "лаг отклика" };
         for (int j = 0; j < exogenousCount; j++)
@@ -377,15 +362,23 @@ public static class DynamicPanel
     }
 
     /// <summary>Тест Саргана на сверхидентифицирующие ограничения.</summary>
+    /// <remarks>
+    /// S = Δêᵀ·Z·(ZᵀHZ)⁻¹·Zᵀ·Δê / σ̂², где σ̂² — дисперсия ошибки уровней: у разностей белого шума дисперсия 2σ²
+    /// (та же H с двойкой на диагонали), поэтому σ̂² = Δêᵀ·Δê / (2n), как <c>xtabond</c> в Stata. Прежде делилось на
+    /// дисперсию разностей Δêᵀ·Δê / n — вдвое больше, и статистика выходила вдвое меньше: на стенде разведки среднее
+    /// S/df было 0,489 при ожидаемой единице, отвержений при верной модели 0 % вместо 5 %. При точной
+    /// идентификации тест не определён: статистика и p — NaN.
+    /// </remarks>
     private static (double Statistic, double PValue) Sargan(
         Matrix z, Vector residuals, Matrix weightInverse, int restrictions)
     {
-        if (restrictions <= 0) return (0, 1);
+        if (restrictions <= 0) return (double.NaN, double.NaN);
 
         int n = z.Height;
+        double levelVariance = residuals.Sum(e => e * e) / (2.0 * n);
+        if (!(levelVariance > 0)) return (double.NaN, double.NaN);
 
-        double variance = residuals.Sum(e => e * e) / Math.Max(1, n);
-        double statistic = weightInverse.QuadraticForm(z.TransposeMultiply(residuals)) / Math.Max(variance, 1e-300);
+        double statistic = weightInverse.QuadraticForm(z.TransposeMultiply(residuals)) / levelVariance;
 
         return (statistic, Distributions.ChiSquarePValue(statistic, restrictions));
     }

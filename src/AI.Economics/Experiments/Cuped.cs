@@ -45,6 +45,12 @@ public sealed record CupedResult : IInterpretable
     /// <summary>p-значение после коррекции.</summary>
     public double AdjustedPValue { get; init; }
 
+    /// <summary>Нижняя граница 95-процентного интервала эффекта после коррекции (квантиль Стьюдента со степенями свободы Уэлча).</summary>
+    public double AdjustedConfidenceLow { get; init; }
+
+    /// <summary>Верхняя граница 95-процентного интервала эффекта после коррекции.</summary>
+    public double AdjustedConfidenceHigh { get; init; }
+
     /// <summary>Наблюдений в контрольной группе.</summary>
     public int ControlSize { get; init; }
 
@@ -77,8 +83,8 @@ public sealed record CupedResult : IInterpretable
             .Metric("p-значение после", AdjustedPValue, null, "после снижения дисперсии",
                 AdjustedPValue <= 0.05 ? MetricQuality.Good : MetricQuality.Warning, 4)
             .Metric("Эффект", AdjustedEffect, null,
-                $"95 % интервал [{Fmt.Num(AdjustedEffect - (1.96 * AdjustedStandardError), 4)}; " +
-                $"{Fmt.Num(AdjustedEffect + (1.96 * AdjustedStandardError), 4)}]", MetricQuality.Neutral, 4)
+                $"95 % интервал [{Fmt.Num(AdjustedConfidenceLow, 4)}; " +
+                $"{Fmt.Num(AdjustedConfidenceHigh, 4)}]", MetricQuality.Neutral, 4)
             .FindingIf(becameSignificant,
                 "Эффект стал значимым после коррекции. Это не подгонка: коэффициент коррекции " +
                 "оценён на данных до эксперимента и не зависит от того, кто попал в какую группу.")
@@ -167,8 +173,8 @@ public static class Cuped
         double[] controlAdjusted = Adjust(controlPost, controlPre, theta, preMean);
         double[] treatmentAdjusted = Adjust(treatmentPost, treatmentPre, theta, preMean);
 
-        (double rawEffect, double rawSe, double rawP) = Compare([.. controlPost], [.. treatmentPost]);
-        (double adjEffect, double adjSe, double adjP) = Compare(controlAdjusted, treatmentAdjusted);
+        (double rawEffect, double rawSe, double rawP, _) = Compare([.. controlPost], [.. treatmentPost]);
+        (double adjEffect, double adjSe, double adjP, double adjCritical) = Compare(controlAdjusted, treatmentAdjusted);
 
         double rawVariance = StatUtils.MeanAndVariance([.. controlPost], skipNaN: false).variance + StatUtils.MeanAndVariance([.. treatmentPost], skipNaN: false).variance;
         double adjVariance = StatUtils.MeanAndVariance(controlAdjusted, skipNaN: false).variance + StatUtils.MeanAndVariance(treatmentAdjusted, skipNaN: false).variance;
@@ -184,6 +190,8 @@ public static class Cuped
             AdjustedStandardError = adjSe,
             RawPValue = rawP,
             AdjustedPValue = adjP,
+            AdjustedConfidenceLow = adjEffect - (adjCritical * adjSe),
+            AdjustedConfidenceHigh = adjEffect + (adjCritical * adjSe),
             ControlSize = controlPost.Count,
             TreatmentSize = treatmentPost.Count,
         };
@@ -196,14 +204,23 @@ public static class Cuped
         return result;
     }
 
-    /// <summary>Сравнение средних двух групп по критерию Уэлча.</summary>
-    private static (double Effect, double StandardError, double PValue) Compare(
+    /// <summary>Сравнение средних двух групп критерием Уэлча ядра: эффект, ошибка, p и критическое t (95 %).</summary>
+    /// <remarks>
+    /// Прежде p бралось по нормальному закону при заявленном Уэлче: на стенде разведки 0,0958 вместо 0,1130.
+    /// </remarks>
+    private static (double Effect, double StandardError, double PValue, double Critical) Compare(
         double[] control, double[] treatment)
     {
-        double effect = treatment.Average() - control.Average();
-        double se = Math.Sqrt((StatUtils.MeanAndVariance(control, skipNaN: false).variance / control.Length) + (StatUtils.MeanAndVariance(treatment, skipNaN: false).variance / treatment.Length));
-        double z = se > 0 ? effect / se : 0;
-        double p = Distributions.NormalPValue(z);
-        return (effect, se, p);
+        (double controlMean, double controlVariance, _) = StatUtils.MeanAndVariance(control, skipNaN: false);
+        (double treatmentMean, double treatmentVariance, _) = StatUtils.MeanAndVariance(treatment, skipNaN: false);
+
+        double effect = treatmentMean - controlMean;
+        double se = Math.Sqrt((controlVariance / control.Length) + (treatmentVariance / treatment.Length));
+
+        StatInference.TestResult welch = StatInference.TTestTwoSample(
+            treatmentMean, Math.Sqrt(treatmentVariance), treatment.Length,
+            controlMean, Math.Sqrt(controlVariance), control.Length);
+
+        return (effect, se, welch.PValue, welch.CriticalUpper);
     }
 }
