@@ -125,12 +125,19 @@ public static partial class CvModule
 
     // --- фильтрация ---
 
-    [ScriptFn("filter", "Свёртка изображения с заданным ядром", Example = "cv.filter(img, kernel: k)")]
+    [ScriptFn("filter", "Свёртка изображения с ядром (ядро переворачивается, как scipy.ndimage.convolve); край — reflect, mirror, nearest, constant, wrap",
+        Example = "cv.filter(img, kernel: k, edge: \"reflect\")")]
     public static ScriptValue Filter(
         IScriptContext context,
         [ScriptParam("изображение либо матрица яркостей")] ScriptValue image,
-        [ScriptParam("ядро свёртки")] Matrix kernel) =>
-        Pixels(context, image, "cv.filter", channel => ImgFilters.SpatialFilter(channel, kernel));
+        [ScriptParam("ядро свёртки")] Matrix kernel,
+        [ScriptParam("продолжение за край: reflect (как scipy), mirror (как OpenCV), nearest, constant (нули), wrap")] string edge = "reflect")
+    {
+        if (!Enum.TryParse(edge, ignoreCase: true, out AI.SignalProcessing.BoundaryMode boundary) || int.TryParse(edge, out _))
+            throw new ScriptError(DiagnosticCodes.BadOperand, $"cv.filter: неизвестный край '{edge}'", "известны: reflect, mirror, nearest, constant, wrap");
+
+        return Pixels(context, image, "cv.filter", channel => ImgFilters.Convolve(channel, kernel, boundary));
+    }
 
     [ScriptFn("smooth", "Сглаживание изображения", Example = "cv.smooth(img)")]
     public static ScriptValue Smooth(

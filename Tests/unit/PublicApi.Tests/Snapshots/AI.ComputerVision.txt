@@ -66,9 +66,13 @@ namespace AI.ComputerVision
     }
     public static class ImgFilters
     {
+        public static AI.DataStructs.Algebraic.Matrix Convolve(AI.DataStructs.Algebraic.Matrix img, AI.DataStructs.Algebraic.Matrix kernel, AI.SignalProcessing.BoundaryMode boundary = 0, double constant = 0) { }
+        public static AI.DataStructs.Algebraic.Matrix Correlate(AI.DataStructs.Algebraic.Matrix img, AI.DataStructs.Algebraic.Matrix kernel, AI.SignalProcessing.BoundaryMode boundary = 0, double constant = 0) { }
         public static AI.DataStructs.Algebraic.Matrix FunctionFilter(AI.DataStructs.Algebraic.Matrix img, System.Func<AI.DataStructs.Algebraic.Vector, double> func_filter, int w = 3, int h = 3) { }
         public static AI.DataStructs.Algebraic.Matrix MedianFilter(AI.DataStructs.Algebraic.Matrix img, int h = 3, int w = 3) { }
         public static AI.DataStructs.Algebraic.Matrix MedianFilterMask(AI.DataStructs.Algebraic.Matrix img, AI.DataStructs.Algebraic.Matrix filter) { }
+        [System.Obsolete("Это корреляция: используйте ImgFilters.Correlate (или Convolve для свёртки) с нуж" +
+            "ным режимом края.")]
         public static AI.DataStructs.Algebraic.Matrix SpatialFilter(AI.DataStructs.Algebraic.Matrix img, AI.DataStructs.Algebraic.Matrix filter) { }
         public static AI.DataStructs.Algebraic.Matrix StdFilter(AI.DataStructs.Algebraic.Matrix img, AI.DataStructs.Algebraic.Matrix filter) { }
     }
@@ -276,6 +280,7 @@ namespace AI.ComputerVision.UInt8
     [System.Serializable]
     public static class ConvolutionUInt16
     {
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve2D (или ImgFilters.Convolve).")]
         public static AI.ComputerVision.UInt8.ImgUInt16Gray Conv16Gray(AI.ComputerVision.UInt8.ImgUInt16Gray img, AI.ComputerVision.UInt8.ImgUInt16Gray filter) { }
     }
     [System.Serializable]

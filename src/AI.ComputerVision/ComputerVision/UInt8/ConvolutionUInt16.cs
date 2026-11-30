@@ -1,49 +1,38 @@
+using AI.SignalProcessing;
 using System;
 
 namespace AI.ComputerVision.UInt8;
 
 /// <summary>
-/// Свертка изображений UInt8
+/// Свертка изображений UInt16 — адаптер над <see cref="Convolver"/>
 /// </summary>
 [Serializable]
 public static class ConvolutionUInt16
 {
     /// <summary>
-    /// Свертка чб изобржений
+    /// Свёртка ч/б изображения с ядром, центр ядра на пикселе, нули за краем; сумма округляется до short
     /// </summary>
-    /// <param name="img"></param>
-    /// <param name="filter"></param>
-    /// <returns></returns>
+    /// <param name="img">Изображение</param>
+    /// <param name="filter">Ядро</param>
+    [Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve2D (или ImgFilters.Convolve).")]
     public static ImgUInt16Gray Conv16Gray(ImgUInt16Gray img, ImgUInt16Gray filter)
     {
+        double[,] result = Convolver.Convolve2D(ToDouble(img), ToDouble(filter), BoundaryMode.Constant);
+        var ret = new ImgUInt16Gray(img.Height, img.Width);
 
-        int h = img.Height, w = img.Width;
-        ImgUInt16Gray Ret16Gray = new ImgUInt16Gray(img.Height, img.Width);
+        for (int y = 0; y < img.Height; y++)
+            for (int x = 0; x < img.Width; x++) ret[y, x] = (short)Math.Round(result[y, x]);
 
-        int sX = 1 - filter.Width;
-        int y = 1 - filter.Height;
+        return ret;
+    }
 
-        for (int y1 = 0; y1 < h; y1++, y++)
-        {
-            int x = sX;
-            for (int x1 = 0; x1 < w; x1++, x++)
-            {
-                for (int dy = 0; dy < filter.Height; dy++)
-                {
-                    int y2 = y + dy;
-                    for (int dx = 0; dx < filter.Width; dx++)
-                    {
-                        int ox = x + dx;
-                        if (y2 >= 0 && y2 < h && ox >= 0 && ox < w)
-                        {
-                            Ret16Gray[y1, x1] += (short)(filter[dy, dx] * img[y2, ox]);
-                        }
-                    }
-                }
+    private static double[,] ToDouble(ImgUInt16Gray img)
+    {
+        var a = new double[img.Height, img.Width];
 
-            }
-        }
+        for (int y = 0; y < img.Height; y++)
+            for (int x = 0; x < img.Width; x++) a[y, x] = img[y, x];
 
-        return Ret16Gray;
+        return a;
     }
 }

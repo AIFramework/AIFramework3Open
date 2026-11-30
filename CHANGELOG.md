@@ -6,6 +6,20 @@
 
 ## 2026-12-02
 
+### Свёртка изображений: честная свёртка и край-отражение (Р9)
+
+Двумерная фильтрация CV идёт через `AI.SignalProcessing.Convolver`. Новые `ImgFilters.Convolve` (ядро переворачивается, как
+`scipy.ndimage.convolve`) и `ImgFilters.Correlate` (как `scipy.ndimage.correlate`), режим края — параметр, по умолчанию
+reflect. `ImgFilters.SpatialFilter` (это была корреляция) — `[Obsolete]`-адаптер с прежним поведением (нули за краем);
+`ConvolutionUInt16.Conv16Gray` — `[Obsolete]`-адаптер.
+
+| Место | Вход | Было | Стало |
+|---|---|---|---|
+| `cv.filter` | импульс 5×5, ядро 1…9 | корреляция: ядро перевёрнутым (9 в левом верхнем углу отклика) | свёртка: ядро на месте (1 слева сверху), = scipy `ndimage.convolve` |
+| `cv.filter` | рампа 3×4, ядро 1…9, угол [0, 0] | 29 (нули за краем) | 81 (reflect, как scipy); прежнее — `edge: "constant"` |
+| `cv.smooth`, `cv.sharpen`, `cv.sobel`, `cv.blur`, фильтры `CustomFilter` (Smoothing, Sharpness, GaussianBlurFilter, HLine, WLine, Sobel) | край изображения | за краем нули: однотонная картинка темнела у краёв, Собель давал ложный контур по рамке | отражение (reflect): однотонная картинка остаётся однотонной, рамки нет |
+| `ConvolutionUInt16.Conv16Gray` | ядро k×k | корреляция, сдвинутая на (k − 1, k − 1) | свёртка с центром на пикселе, нули за краем |
+
 ### Свёртка и корреляция 1D: одна реализация (Р9)
 
 Новая единственная реализация — `AI.SignalProcessing.Convolver` в ядре: `Convolve` / `Correlate` (как `scipy.signal`,

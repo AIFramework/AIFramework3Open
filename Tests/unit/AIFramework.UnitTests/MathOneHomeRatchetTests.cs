@@ -467,12 +467,11 @@ public sealed partial class MathOneHomeRatchetTests
     /// (<c>y[i] += x[i + j]·h[j]</c>, <c>sum += k[a]·img[row + x]</c>). Считается в сборках сигналов и изображений
     /// (ядро, AI.DSP без NWaves, AI.ComputerVision, AI.ImageEditor, AI.Script.*). Было: AI Convolution/Correlation
     /// (со сдвигом на отсчёт), FastConv (5 методов, секционная с неверным перекрытием); стала одна —
-    /// <c>AI.SignalProcessing.Convolver</c>. Остаток: свёртки CV — следующий коммит этапа; градиент свёрточного слоя
+    /// <c>AI.SignalProcessing.Convolver</c>. Свёртки CV (SpatialFilter, Convolve3x3, Conv16Gray) — тоже на нём. Остаток: градиент свёрточного слоя
     /// в Matrix — нейросети (вне задачи); NDTensor — индексная арифметика, не свёртка.
     /// </summary>
     private static readonly Dictionary<string, int> s_convolution = new(StringComparer.Ordinal)
     {
-        ["src/AI.ComputerVision/ComputerVision/Filters.cs"] = 3,
         ["src/AI/DataStructs/Algebraic/Matrix.Methods.cs"] = 1,
         ["src/AI/DataStructs/Algebraic/NDTensor.cs"] = 1,
     };

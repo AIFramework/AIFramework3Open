@@ -33,11 +33,11 @@ public class CustomFilter : ISpatialFilterGray
     }
 
     /// <summary>
-    /// Фильтрация
+    /// Фильтрация: корреляция с ядром (маски фильтров записаны для корреляции), край — отражение, как scipy.ndimage
     /// </summary>
     public Matrix Filtration(Matrix input)
     {
-        return ImgFilters.SpatialFilter(input, filter_kernel);
+        return ImgFilters.Correlate(input, filter_kernel);
     }
 
     /// <summary>

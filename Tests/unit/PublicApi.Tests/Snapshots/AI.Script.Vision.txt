@@ -34,8 +34,10 @@ namespace AI.Script.Vision
         public static AI.DataStructs.Algebraic.Matrix Channel([AI.Script.Binding.ScriptParam("цветное изображение")] AI.Script.Runtime.ScriptHandle image, [AI.Script.Binding.ScriptParam("канал: \"red\", \"green\", \"blue\", \"gray\" либо \"hue\"")] string name) { }
         [AI.Script.Binding.ScriptFn("equalize", "Выравнивание гистограммы: повышает контраст", Example="cv.equalize(img)")]
         public static AI.Script.Runtime.ScriptValue Equalize(AI.Script.Binding.IScriptContext context, [AI.Script.Binding.ScriptParam("изображение либо матрица яркостей")] AI.Script.Runtime.ScriptValue image) { }
-        [AI.Script.Binding.ScriptFn("filter", "Свёртка изображения с заданным ядром", Example="cv.filter(img, kernel: k)")]
-        public static AI.Script.Runtime.ScriptValue Filter(AI.Script.Binding.IScriptContext context, [AI.Script.Binding.ScriptParam("изображение либо матрица яркостей")] AI.Script.Runtime.ScriptValue image, [AI.Script.Binding.ScriptParam("ядро свёртки")] AI.DataStructs.Algebraic.Matrix kernel) { }
+        [AI.Script.Binding.ScriptFn("filter", "Свёртка изображения с ядром (ядро переворачивается, как scipy.ndimage.convolve); " +
+            "край — reflect, mirror, nearest, constant, wrap", Example="cv.filter(img, kernel: k, edge: \"reflect\")")]
+        public static AI.Script.Runtime.ScriptValue Filter(AI.Script.Binding.IScriptContext context, [AI.Script.Binding.ScriptParam("изображение либо матрица яркостей")] AI.Script.Runtime.ScriptValue image, [AI.Script.Binding.ScriptParam("ядро свёртки")] AI.DataStructs.Algebraic.Matrix kernel, [AI.Script.Binding.ScriptParam("продолжение за край: reflect (как scipy), mirror (как OpenCV), nearest, constant " +
+            "(нули), wrap")] string edge = "reflect") { }
         [AI.Script.Binding.ScriptFn("highpass", "Частотная фильтрация: оставить высокие частоты", Example="cv.highpass(img, radius: 10)")]
         public static AI.Script.Runtime.ScriptValue HighPass(AI.Script.Binding.IScriptContext context, [AI.Script.Binding.ScriptParam("изображение либо матрица яркостей")] AI.Script.Runtime.ScriptValue image, [AI.Script.Binding.ScriptParam("радиус среза в отсчётах частоты")] double radius) { }
         [AI.Script.Binding.ScriptFn("histogram", "Гистограмма яркостей изображения", Example="show plot.bar(cv.histogram(img))")]
