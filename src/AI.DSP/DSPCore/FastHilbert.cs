@@ -13,43 +13,18 @@ namespace AI.DSP.DSPCore;
 public static class FastHilbert
 {
     /// <summary>
-    /// Сигнал сопряженный по Гильберту
+    /// Сигнал, сопряжённый по Гильберту (честная длина n, как scipy.signal.hilbert)
     /// </summary>
     /// <param name="st">Исходный сигнал</param>
-    public static Vector ConjugateToTheHilbert(Vector st)
-    {
-        Vector stNew = st.CutAndZero(Functions.NextPow2(st.Count));
-        ComplexVector cv = Fourier.Forward(stNew);
-
-        Complex j = new Complex(0, 1);
-        Complex mj = -j;
-
-        int n1 = stNew.Count / 2, n2 = stNew.Count;
-
-        for (int i = 0; i < n1; i++)
-            cv[i] = cv[i] * mj;
-
-        for (int i = n1; i < n2; i++)
-            cv[i] = cv[i] * j;
-
-        cv = Fourier.Inverse(cv).CutAndZero(st.Count);
-        return cv.RealVector;
-    }
+    [Obsolete("Используйте AI.SignalProcessing.Spectral.Hilbert.")]
+    public static Vector ConjugateToTheHilbert(Vector st) => Spectral.Hilbert(st.ToArray());
 
     /// <summary>
-    /// Аналитический сигнал
+    /// Аналитический сигнал (как scipy.signal.hilbert)
     /// </summary>
     /// <param name="st">Входной сигнал</param>
-    public static ComplexVector GetAnalSig(Vector st)
-    {
-        ComplexVector cv = new ComplexVector(st.Count);
-        Vector stH = ConjugateToTheHilbert(st);
-
-        for (int i = 0; i < st.Count; i++)
-            cv[i] = new Complex(st[i], stH[i]);
-
-        return cv;
-    }
+    [Obsolete("Используйте AI.SignalProcessing.Spectral.Analytic.")]
+    public static ComplexVector GetAnalSig(Vector st) => new(Spectral.Analytic(st.ToArray()));
 
     /// <summary>
     /// Огибающая
@@ -57,7 +32,7 @@ public static class FastHilbert
     /// <param name="st">Входной сигнал</param>
     public static Vector Envelope(Vector st)
     {
-        return GetAnalSig(st).MagnitudeVector;
+        return new ComplexVector(Spectral.Analytic(st.ToArray())).MagnitudeVector;
     }
 
     /// <summary>
@@ -66,7 +41,7 @@ public static class FastHilbert
     /// <param name="st">Входной сигнал</param>
     public static Vector Phase(Vector st)
     {
-        return GetAnalSig(st).PhaseVector;
+        return new ComplexVector(Spectral.Analytic(st.ToArray())).PhaseVector;
     }
 
     /// <summary>
@@ -75,7 +50,7 @@ public static class FastHilbert
     /// <param name="st">Входной сигнал</param>
     public static Vector Frequency(Vector st)
     {
-        return Functions.Diff(GetAnalSig(st).PhaseVector);
+        return Functions.Diff(new ComplexVector(Spectral.Analytic(st.ToArray())).PhaseVector);
     }
 
     /// <summary>

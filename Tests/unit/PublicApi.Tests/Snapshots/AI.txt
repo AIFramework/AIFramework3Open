@@ -1395,6 +1395,30 @@ namespace AI.SignalProcessing
         public static void Transform2D<T>(T[] re, T[] im, int rows, int cols, bool inverse = false)
             where T :  unmanaged, System.Numerics.IFloatingPointIeee754<T> { }
     }
+    public static class Spectral
+    {
+        public static System.Numerics.Complex[] Analytic(System.ReadOnlySpan<double> x) { }
+        public static double[] Hilbert(System.ReadOnlySpan<double> x) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Frequencies",
+                "Times",
+                "Power"})]
+        public static System.ValueTuple<double[], double[], double[]> Spectrogram(System.ReadOnlySpan<double> x, double sampleRate, double[] window, int overlap, bool detrend = true, AI.SignalProcessing.SpectralScaling scaling = 0, bool onesided = true) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Frequencies",
+                "Times",
+                "Values"})]
+        public static System.ValueTuple<double[], double[], System.Numerics.Complex[]> Stft(System.ReadOnlySpan<double> x, double sampleRate, double[] window, int overlap) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Frequencies",
+                "Power"})]
+        public static System.ValueTuple<double[], double[]> Welch(System.ReadOnlySpan<double> x, double sampleRate, double[] window, int overlap, bool detrend = true, AI.SignalProcessing.SpectralScaling scaling = 0, bool onesided = true) { }
+    }
+    public enum SpectralScaling
+    {
+        Density = 0,
+        Spectrum = 1,
+    }
     public static class WindowFunctions
     {
         public const double HammingAlpha = 0.53836D;
@@ -1413,6 +1437,7 @@ namespace AI.SignalProcessing
         public static double[] PowerOfSine(int length, double alpha, bool periodic = false) { }
         public static double[] Rectangular(int length) { }
         public static double[] Triangular(int length, bool periodic = false) { }
+        public static double[] Tukey(int length, double alpha = 0.5, bool periodic = false) { }
     }
 }
 namespace AI.Statistics

@@ -79,27 +79,40 @@ public static class DspModule
 
         context.CountAllocation(signal.Count);
 
-        Vector psd = AI.DSP.Analyse.Welch.WelchRun(signal, window, overlap, WindowFunctions.Hann(window, periodic: true));
-        var data = new WelchData(psd, fs);
+        int noverlap = Math.Min(window - 1, (int)Math.Round(overlap * window));
+        (double[] freq, double[] power) = Spectral.Welch(signal.ToArray(), fs, WindowFunctions.Hann(window, periodic: true), noverlap);
 
         return ScriptRecord.From(
         [
-            new KeyValuePair<string, ScriptValue>("freq", ScriptValue.Vec(data.HalfFreq)),
-            new KeyValuePair<string, ScriptValue>("power", ScriptValue.Vec(data.HalfPSD)),
+            new KeyValuePair<string, ScriptValue>("freq", ScriptValue.Vec(freq)),
+            new KeyValuePair<string, ScriptValue>("power", ScriptValue.Vec(power)),
         ]);
     }
 
-    [ScriptFn("spectrogram", "Спектрограмма: строки — окна времени, столбцы — частоты",
-        Example = "dsp.spectrogram(signal, window: 512)")]
+    [ScriptFn("spectrogram", "Спектрограмма как scipy.signal.spectrogram: строки — частоты 0…fs/2, столбцы — кадры времени; плотность мощности, окно Тьюки 0,25, перекрытие 1/8 окна",
+        Example = "dsp.spectrogram(signal, window: 512, fs: 8000)")]
     public static Matrix Spectrogram(
         IScriptContext context,
         [ScriptParam("сигнал")] Vector signal,
-        [ScriptParam("длина окна")] int window = 1024)
+        [ScriptParam("длина окна")] int window = 1024,
+        [ScriptParam("частота дискретизации")] double fs = 1,
+        [ScriptParam("перекрытие кадров, отсчётов (по умолчанию 1/8 окна, как scipy)")] int overlap = -1)
     {
         RequireNotEmpty(signal, "dsp.spectrogram");
+
+        if (window < 1 || window > signal.Count)
+            throw new ScriptError(DiagnosticCodes.BadOperand, $"dsp.spectrogram: длина окна {window} при сигнале длиной {signal.Count}",
+                "окно должно быть от 1 до длины сигнала");
+
+        int noverlap = overlap < 0 ? window / 8 : overlap;
+
+        if (noverlap >= window)
+            throw new ScriptError(DiagnosticCodes.BadOperand, $"dsp.spectrogram: перекрытие {noverlap} не меньше окна {window}");
+
         context.CountAllocation(signal.Count);
 
-        return FFT.TimeFrTransformHalf(signal, window);
+        (_, _, double[,] power) = Spectral.Spectrogram(signal.ToArray(), fs, WindowFunctions.Tukey(window, 0.25, periodic: true), noverlap);
+        return new Matrix(power);
     }
 
     [ScriptFn("lowpass", "Фильтр нижних частот", Example = "signal |> dsp.lowpass(cutoff: 800, fs: 8000)")]

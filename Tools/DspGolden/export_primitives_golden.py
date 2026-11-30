@@ -102,12 +102,41 @@ def export_convolution():
             'sep_row': arr(sep_r), 'sep_col': arr(sep_c), 'sep': arr(sep)}
 
 
+def export_spectral():
+    """scipy.signal: hilbert, spectrogram (по умолчанию tukey 0.25, nperseg/8), welch (hann), stft; окно tukey."""
+    from scipy import signal
+    rng = np.random.default_rng(11)
+    out = {'hilbert': []}
+    for n in (8, 9, 1000, 1001):
+        x = rng.standard_normal(n)
+        a = signal.hilbert(x)
+        out['hilbert'].append({'n': n, 'x': arr(x), 're': arr(a.real), 'im': arr(a.imag)})
+    fs = 100.0
+    t = np.arange(1000) / fs
+    x = np.sin(2 * np.pi * 12 * t) + 0.5 * np.sin(2 * np.pi * 31 * t) + 0.1 * rng.standard_normal(1000)
+    out['x'] = arr(x)
+    out['fs'] = fs
+    f, tt, S = signal.spectrogram(x, fs, nperseg=64)
+    out['spectrogram'] = {'nperseg': 64, 'f': arr(f), 't': arr(tt), 'S': arr(S), 'rows': S.shape[0], 'cols': S.shape[1]}
+    f, P = signal.welch(x, fs, nperseg=128)
+    out['welch'] = {'nperseg': 128, 'f': arr(f), 'P': arr(P)}
+    f, P = signal.welch(x, fs, nperseg=100, scaling='spectrum')
+    out['welch_spectrum'] = {'nperseg': 100, 'f': arr(f), 'P': arr(P)}
+    f, tt, Z = signal.stft(x, fs, nperseg=64, noverlap=48)
+    out['stft'] = {'nperseg': 64, 'noverlap': 48, 'f': arr(f), 't': arr(tt), 're': arr(Z.real), 'im': arr(Z.imag),
+                   'rows': Z.shape[0], 'cols': Z.shape[1]}
+    out['tukey'] = [{'n': n, 'alpha': a, 'periodic': p, 'w': arr(signal.windows.tukey(n, a, sym=not p))}
+                    for n in (1, 8, 9, 64) for a in (0.25, 0.5) for p in (False, True)]
+    return out
+
+
 def main():
     path = OUT / 'primitives.json'
     g = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     g['windows'] = export_windows()
     g['fft'], g['fft2'] = export_fft()
     g['conv'] = export_convolution()
+    g['spectral'] = export_spectral()
     path.write_text(json.dumps(g, ensure_ascii=False, allow_nan=False), encoding='utf-8')
     print('written', path)
 

@@ -159,6 +159,7 @@ public class FFT
     /// </summary>
     /// <param name="vect">Вектор</param>
     /// <param name="lenFr">Frame size</param>
+    [Obsolete("Используйте AI.SignalProcessing.Spectral.Spectrogram или Stft (определения scipy.signal).")]
     public static Matrix TimeFrTransform(Vector vect, int lenFr = 1000)
     {
         int lenTime = vect.Count / lenFr;
@@ -180,6 +181,7 @@ public class FFT
     /// </summary>
     /// <param name="vect">Вектор</param>
     /// <param name="lenFr">Frame size</param>
+    [Obsolete("Используйте AI.SignalProcessing.Spectral.Spectrogram или Stft (определения scipy.signal).")]
     public static Matrix TimeFrTransformHalf(Vector vect, int lenFr = 1024)
     {
         int lenTime = vect.Count / lenFr;

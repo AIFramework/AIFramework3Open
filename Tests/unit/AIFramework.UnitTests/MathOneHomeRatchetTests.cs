@@ -434,7 +434,7 @@ public sealed partial class MathOneHomeRatchetTests
     /// </summary>
     private static readonly Dictionary<string, int> s_windows = new(StringComparer.Ordinal)
     {
-        ["src/AI/SignalProcessing/WindowFunctions.cs"] = 5,
+        ["src/AI/SignalProcessing/WindowFunctions.cs"] = 7,
         ["src/AI.DSP/BackEnds/DSP/NWaves/Operations/Resampler.cs"] = 1,
     };
 

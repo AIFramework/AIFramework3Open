@@ -1765,7 +1765,11 @@ namespace AI.DSP.DSPCore
         public static double[] CalcIFFTReal(System.Numerics.Complex[] inp, int size = -1) { }
         [System.Obsolete("Используйте AI.SignalProcessing.Fourier.Inverse.")]
         public static AI.DataStructs.Algebraic.Vector CalcIFFTRealVector(System.Numerics.Complex[] inp, int size = -1) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Spectral.Spectrogram или Stft (определения scipy." +
+            "signal).")]
         public static AI.DataStructs.Algebraic.Matrix TimeFrTransform(AI.DataStructs.Algebraic.Vector vect, int lenFr = 1000) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Spectral.Spectrogram или Stft (определения scipy." +
+            "signal).")]
         public static AI.DataStructs.Algebraic.Matrix TimeFrTransformHalf(AI.DataStructs.Algebraic.Vector vect, int lenFr = 1024) { }
     }
     [System.Serializable]
@@ -1795,10 +1799,12 @@ namespace AI.DSP.DSPCore
     }
     public static class FastHilbert
     {
+        [System.Obsolete("Используйте AI.SignalProcessing.Spectral.Hilbert.")]
         public static AI.DataStructs.Algebraic.Vector ConjugateToTheHilbert(AI.DataStructs.Algebraic.Vector st) { }
         public static AI.DataStructs.Algebraic.Vector Envelope(AI.DataStructs.Algebraic.Vector st) { }
         public static AI.DataStructs.Algebraic.Vector EnvelopeIQ(AI.DataStructs.Algebraic.Vector st, double fd, double f0) { }
         public static AI.DataStructs.Algebraic.Vector Frequency(AI.DataStructs.Algebraic.Vector st) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Spectral.Analytic.")]
         public static AI.DataStructs.WithComplexElements.ComplexVector GetAnalSig(AI.DataStructs.Algebraic.Vector st) { }
         public static System.Tuple<AI.DataStructs.Algebraic.Vector, AI.DataStructs.Algebraic.Vector> IQ(AI.DataStructs.Algebraic.Vector st, double fd, double f0) { }
         public static AI.DataStructs.Algebraic.Vector Phase(AI.DataStructs.Algebraic.Vector st) { }

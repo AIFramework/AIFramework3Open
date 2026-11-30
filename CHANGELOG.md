@@ -6,6 +6,19 @@
 
 ## 2026-12-02
 
+### Гильберт и спектральные оценки: одна реализация (этап 4)
+
+Новая единственная реализация — `AI.SignalProcessing.Spectral` в ядре: `Analytic` / `Hilbert` (как `scipy.signal.hilbert`),
+`Spectrogram`, `Welch`, `Stft` (как `scipy.signal.spectrogram`, `welch`, `stft`; сверка до 1e-12) и окно Тьюки
+(`WindowFunctions.Tukey`). `FastHilbert.ConjugateToTheHilbert`, `GetAnalSig`, `FFT.TimeFrTransform*` — `[Obsolete]`;
+`Welch.WelchRun` — адаптер над `Spectral.Welch` (прежняя величина: сырое среднее |X|², полный спектр).
+
+| Место | Вход | Было | Стало |
+|---|---|---|---|
+| `FastHilbert` (`ConjugateToTheHilbert`, `GetAnalSig`, `Envelope`, `Phase`, `Frequency`, `dsp.envelope` через AM) | n = 1000 (не 2^k) | преобразование дополненного до 1024 сигнала (отн. ошибка 0,34 по разведке; на синусе 0,0517·n — 0,028) | честная длина, = scipy `hilbert` до 1e-12; DC и Найквист с весом 1 |
+| `dsp.spectrogram` | — | модуль ДПФ / (n/2), Блэкман без перекрытия, строки — частоты (описание говорило обратное) | плотность мощности как scipy `spectrogram`: Тьюки 0,25, перекрытие 1/8, вычитание среднего; строки — частоты, столбцы — кадры; новые параметры `fs`, `overlap` |
+| `dsp.welch` | синусы 12 и 31 Гц, fs = 100, окно 128 | сырое \|X\|², без удвоения и шкалы | плотность как scipy `welch`: пик 0,36048 на 11,72 Гц (= scipy) |
+
 ### Свёртка изображений: честная свёртка и край-отражение (Р9)
 
 Двумерная фильтрация CV идёт через `AI.SignalProcessing.Convolver`. Новые `ImgFilters.Convolve` (ядро переворачивается, как

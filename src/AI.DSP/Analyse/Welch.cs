@@ -1,8 +1,8 @@
 using AI.DataStructs.Algebraic;
 using AI.DSP.DSPCore;
+using AI.SignalProcessing;
 using System;
 using AI.Units;
-using AI.SignalProcessing;
 
 namespace AI.DSP.Analyse;
 
@@ -24,26 +24,15 @@ public class Welch
         if (signal.Count < window)
             throw new ArgumentException("Signal length must be at least equal to window size", nameof(signal));
 
+        // Сырое среднее |X|² по кадрам, полный спектр: оценка Уэлча ядра со шкалой «спектр», умноженная обратно на (Σw)²
         int step = Math.Max((int)((1.0 - overlap) * window), 1);
+        double[] w = windowForFFT;
+        double sum = 0;
 
-        int len = signal.Count - window;
-        Vector outp = new Vector(window);
-        int n = 0;
+        foreach (double v in w) sum += v;
 
-        for (int i = 0; i <= len; i += step)
-        {
-            n++;
-            Vector data = signal.GetInterval(i, i + window);
-            data *= windowForFFT;
-            data = Fourier.Forward(data).MagnitudeVector;
-            outp += data * data;
-        }
-
-        if (n == 0)
-            throw new InvalidOperationException("No segments were processed. Check signal length and window size.");
-
-        outp /= n;
-        return outp;
+        (_, double[] power) = Spectral.Welch(signal.ToArray(), 1, w, window - step, detrend: false, SpectralScaling.Spectrum, onesided: false);
+        return new Vector(power) * (sum * sum);
     }
 
     /// <summary>

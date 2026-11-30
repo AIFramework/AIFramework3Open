@@ -170,6 +170,34 @@ public static class WindowFunctions
         return w;
     }
 
+    /// <summary>
+    /// Окно Тьюки (косинусные края, плоская середина), scipy <c>tukey</c>: α — доля окна под косинусными краями
+    /// (0 — прямоугольное, 1 — Ханн). По умолчанию scipy <c>spectrogram</c> берёт α = 0,25.
+    /// </summary>
+    /// <param name="length">Длина окна</param>
+    /// <param name="alpha">Доля косинусных краёв, 0…1</param>
+    /// <param name="periodic">Периодическое (для спектрального анализа) вместо симметричного</param>
+    public static double[] Tukey(int length, double alpha = 0.5, bool periodic = false)
+    {
+        CheckLength(length);
+        Require.InRange(alpha, 0, 1, nameof(alpha));
+
+        if (alpha == 0) return Rectangular(length);
+
+        if (alpha == 1) return Hann(length, periodic);
+
+        return Build(length, periodic, (k, m) =>
+        {
+            int width = (int)Math.Floor(alpha * (m - 1) / 2.0);
+
+            if (k <= width) return 0.5 * (1 + Math.Cos(Math.PI * (-1 + (2.0 * k / alpha / (m - 1)))));
+
+            if (k >= m - width - 1) return 0.5 * (1 + Math.Cos(Math.PI * ((-2.0 / alpha) + 1 + (2.0 * k / alpha / (m - 1)))));
+
+            return 1;
+        });
+    }
+
     /// <summary>Окно Бартлетта — Ханна, scipy <c>barthann</c>.</summary>
     /// <param name="length">Длина окна</param>
     /// <param name="periodic">Периодическое (для спектрального анализа) вместо симметричного</param>
