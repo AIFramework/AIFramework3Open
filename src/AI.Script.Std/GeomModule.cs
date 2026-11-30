@@ -165,18 +165,55 @@ public static class GeomModule
     {
         _ = RequirePoints(points, "geom.centroid", minimum: 1);
 
-        var center = new Vector(points.Width);
+        return Vector.Mean(RequirePoints(points, "geom.centroid", minimum: 1));
+    }
 
-        for (int j = 0; j < points.Width; j++)
+    [ScriptFn("intersect", "Точка пересечения двух отрезков на плоскости либо none",
+        Example = "geom.intersect(<0, 0>, <2, 2>, <0, 2>, <2, 0>)")]
+    public static ScriptValue Intersect(
+        [ScriptParam("начало первого отрезка")] Vector a1,
+        [ScriptParam("конец первого отрезка")] Vector a2,
+        [ScriptParam("начало второго отрезка")] Vector b1,
+        [ScriptParam("конец второго отрезка")] Vector b2)
+    {
+        foreach (Vector point in new[] { a1, a2, b1, b2 })
         {
-            double sum = 0;
-
-            for (int i = 0; i < points.Height; i++) sum += points[i, j];
-
-            center[j] = sum / points.Height;
+            if (point.Count != 2)
+                throw new ScriptError(DiagnosticCodes.SizeMismatch, $"geom.intersect: точка размерности {point.Count}, нужна 2");
         }
 
-        return center;
+        Vector? hit = AI.Geometry.Intersections.SegmentSegmentIntersection.Intersect(new Segment(a1, a2), new Segment(b1, b2));
+        return hit is null ? ScriptValue.None : ScriptValue.Vec(hit);
+    }
+
+    [ScriptFn("angle", "Угол между векторами, радианы (atan2-форма: малые углы не теряются)",
+        Example = "geom.angle(<1, 0>, <0, 1>)")]
+    public static double Angle(
+        [ScriptParam("первый вектор")] Vector u,
+        [ScriptParam("второй вектор")] Vector v)
+    {
+        if (u.Count != v.Count)
+            throw new ScriptError(DiagnosticCodes.SizeMismatch, $"geom.angle: размерности {u.Count} и {v.Count}");
+
+        return AI.HighLevelFunctions.AnalyticGeometryFunctions.AngleRadians(u, v);
+    }
+
+    [ScriptFn("ray_box", "Отрезок луча внутри осеориентированной коробки <вход, выход> (t ≥ 0) либо none",
+        Example = "geom.ray_box(<-1, 0.5, 0.5>, <1, 0, 0>, <0, 0, 0>, <1, 1, 1>)")]
+    public static ScriptValue RayBox(
+        [ScriptParam("начало луча")] Vector origin,
+        [ScriptParam("направление луча")] Vector direction,
+        [ScriptParam("минимальный угол коробки")] Vector min,
+        [ScriptParam("максимальный угол коробки")] Vector max)
+    {
+        foreach (Vector point in new[] { origin, direction, min, max })
+        {
+            if (point.Count is not (2 or 3) || point.Count != origin.Count)
+                throw new ScriptError(DiagnosticCodes.SizeMismatch, "geom.ray_box: все векторы размерности 2 либо 3");
+        }
+
+        var hit = AI.Geometry.Intersections.RayAabbIntersection.Intersect(new Ray(origin, direction), new Aabb(min, max));
+        return hit is { } t ? ScriptValue.Vec(new Vector(t.tMin, t.tMax)) : ScriptValue.None;
     }
 
     private static Vector[] RequirePoints(Matrix points, string what, int minimum)

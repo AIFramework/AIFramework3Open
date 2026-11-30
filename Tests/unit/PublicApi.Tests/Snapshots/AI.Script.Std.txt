@@ -432,6 +432,8 @@ namespace AI.Script.Std
     [AI.Script.Binding.ScriptModule("geom", "Геометрия: преобразования, подгонка прямых и окружностей, кривые", Group="решатели", Version="0.1")]
     public static class GeomModule
     {
+        [AI.Script.Binding.ScriptFn("angle", "Угол между векторами, радианы (atan2-форма: малые углы не теряются)", Example="geom.angle(<1, 0>, <0, 1>)")]
+        public static double Angle([AI.Script.Binding.ScriptParam("первый вектор")] AI.DataStructs.Algebraic.Vector u, [AI.Script.Binding.ScriptParam("второй вектор")] AI.DataStructs.Algebraic.Vector v) { }
         [AI.Script.Binding.ScriptFn("apply", "Применяет аффинное преобразование к точкам", Example="geom.apply(points, transform: geom.rotate(0.5))")]
         public static AI.DataStructs.Algebraic.Matrix Apply([AI.Script.Binding.ScriptParam("матрица точка × координата")] AI.DataStructs.Algebraic.Matrix points, [AI.Script.Binding.ScriptParam("матрица преобразования 3×3")] AI.DataStructs.Algebraic.Matrix transform) { }
         [AI.Script.Binding.ScriptFn("bezier", "Точки кривой Безье по опорным точкам", Example="geom.bezier(control, points: 100)")]
@@ -448,6 +450,10 @@ namespace AI.Script.Std
         public static AI.Script.Runtime.ScriptRecord FitLine([AI.Script.Binding.ScriptParam("матрица точка × координата")] AI.DataStructs.Algebraic.Matrix points) { }
         [AI.Script.Binding.ScriptFn("fit_line_robust", "Подгонка прямой методом RANSAC: устойчива к выбросам", Example="geom.fit_line_robust(points, threshold: 0.5)")]
         public static AI.Script.Runtime.ScriptRecord FitLineRobust([AI.Script.Binding.ScriptParam("матрица точка × координата")] AI.DataStructs.Algebraic.Matrix points, [AI.Script.Binding.ScriptParam("допуск отклонения точки от прямой")] double threshold = 0.5, [AI.Script.Binding.ScriptParam("число проб")] int trials = 200) { }
+        [AI.Script.Binding.ScriptFn("intersect", "Точка пересечения двух отрезков на плоскости либо none", Example="geom.intersect(<0, 0>, <2, 2>, <0, 2>, <2, 0>)")]
+        public static AI.Script.Runtime.ScriptValue Intersect([AI.Script.Binding.ScriptParam("начало первого отрезка")] AI.DataStructs.Algebraic.Vector a1, [AI.Script.Binding.ScriptParam("конец первого отрезка")] AI.DataStructs.Algebraic.Vector a2, [AI.Script.Binding.ScriptParam("начало второго отрезка")] AI.DataStructs.Algebraic.Vector b1, [AI.Script.Binding.ScriptParam("конец второго отрезка")] AI.DataStructs.Algebraic.Vector b2) { }
+        [AI.Script.Binding.ScriptFn("ray_box", "Отрезок луча внутри осеориентированной коробки <вход, выход> (t ≥ 0) либо none", Example="geom.ray_box(<-1, 0.5, 0.5>, <1, 0, 0>, <0, 0, 0>, <1, 1, 1>)")]
+        public static AI.Script.Runtime.ScriptValue RayBox([AI.Script.Binding.ScriptParam("начало луча")] AI.DataStructs.Algebraic.Vector origin, [AI.Script.Binding.ScriptParam("направление луча")] AI.DataStructs.Algebraic.Vector direction, [AI.Script.Binding.ScriptParam("минимальный угол коробки")] AI.DataStructs.Algebraic.Vector min, [AI.Script.Binding.ScriptParam("максимальный угол коробки")] AI.DataStructs.Algebraic.Vector max) { }
         [AI.Script.Binding.ScriptFn("rotate", "Матрица поворота на плоскости", Example="geom.rotate(math.radians(30))")]
         public static AI.DataStructs.Algebraic.Matrix Rotate([AI.Script.Binding.ScriptParam("угол в радианах")] double angle) { }
         [AI.Script.Binding.ScriptFn("scale", "Матрица масштабирования на плоскости", Example="geom.scale(sx: 2, sy: 0.5)")]
