@@ -292,12 +292,8 @@ public sealed partial class ChartView
 
     public void AddSpectrum(Vector x, Vector y, SKColor color, string name)
     {
-        double dt = Statistic.MeanStep2(x);
-        Vector magn = FFT.CalcFFT(y * (Vector)WindowFunctions.Hamming(y.Count, periodic: true)).MagnitudeVector;
-        Vector f = Signal.Frequency(magn.Count, 1.0 / dt);
-        magn = magn.CutAndZero(magn.Count / 2);
-        magn /= magn.Count;
-        AddPlot(f.CutAndZero(f.Count / 2), magn, name, color);
+        (Vector f, Vector magn) = AI.DSP.Analyse.AmplitudeSpectrum.Compute(x, y);
+        AddPlot(f, magn, name, color);
     }
 
     public void AddDiff(Vector x, Vector y, SKColor color, string name, int w)

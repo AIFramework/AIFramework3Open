@@ -256,11 +256,11 @@ public static class CvDemoRunner
         if (requested == FftBackend.Cuda && !cudaAvail)
         {
             sb.AppendLine("Внимание: запрошен CUDA-бэкенд, но cuFFT/cudart DLL не найдены.");
-            sb.AppendLine("  Автоматический fallback на CPU (Parallel Fft64).");
+            sb.AppendLine("  Автоматический fallback на CPU (AI.SignalProcessing.Fourier).");
             sb.AppendLine();
         }
 
-        string usedBackend = (requested == FftBackend.Cuda && cudaAvail) ? "CUDA (cuFFT)" : "CPU (Parallel Fft64)";
+        string usedBackend = (requested == FftBackend.Cuda && cudaAvail) ? "CUDA (cuFFT)" : "CPU (AI.SignalProcessing.Fourier)";
         sb.AppendLine($"Использован бэкенд: {usedBackend}");
         sb.AppendLine($"Время FFT: {sw.Elapsed.TotalMilliseconds:F1} мс");
 

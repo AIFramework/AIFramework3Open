@@ -10,6 +10,7 @@ using AI.DataStructs.Algebraic;
 using AI.DataStructs.WithComplexElements;
 using AI.HighLevelFunctions;
 using System;
+using AI.SignalProcessing;
 
 namespace AI.DSP.DSPCore;
 
@@ -458,7 +459,7 @@ public static class Signal
         if (inp == null || inp.Count == 0) throw new ArgumentException("Input vector must not be empty", nameof(inp));
 
         int k = newfd / fd;
-        ComplexVector inputSpectr = FFT.CalcFFT(inp);
+        ComplexVector inputSpectr = Fourier.Forward(inp);
         int lenFull = inp.Count * k;
         int halfN = inp.Count / 2;
         ComplexVector cV = new ComplexVector(lenFull);
@@ -472,7 +473,7 @@ public static class Signal
         for (int i = 0; i < halfN; i++)
             cV[lenFull - halfN + i] = inputSpectr[halfN + i];
 
-        return FFT.CalcIFFT(cV).RealVector;
+        return Fourier.Inverse(cV).RealVector;
     }
 
     /// <summary>

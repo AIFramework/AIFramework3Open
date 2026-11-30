@@ -1592,6 +1592,13 @@ namespace AI.BackEnds.DSP.NWaves.Windows
 }
 namespace AI.DSP.Analyse
 {
+    public static class AmplitudeSpectrum
+    {
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Frequency",
+                "Amplitude"})]
+        public static System.ValueTuple<AI.DataStructs.Algebraic.Vector, AI.DataStructs.Algebraic.Vector> Compute(AI.DataStructs.Algebraic.Vector time, AI.DataStructs.Algebraic.Vector signal) { }
+    }
     [System.Serializable]
     public class FrequencyResponse
     {
@@ -1649,6 +1656,7 @@ namespace AI.DSP.DSPCore
     [System.Serializable]
     public static class AIDSPSettings
     {
+        [System.Obsolete("БПФ — AI.SignalProcessing.Fourier; подмена ядра не поддерживается.")]
         public static System.Func<AI.DataStructs.WithComplexElements.ComplexVector, bool, AI.DataStructs.WithComplexElements.ComplexVector> FFTCore { get; set; }
     }
     public class AmplitudeSpectr : AI.DSP.DSPCore.ISpectr
@@ -1724,21 +1732,38 @@ namespace AI.DSP.DSPCore
     public class FFT
     {
         public readonly int SamplesCount;
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier (план длины кэшируется сам).")]
         public FFT(int len) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier.Forward(x, n).")]
         public AI.DataStructs.WithComplexElements.ComplexVector CalcFFT(AI.DataStructs.Algebraic.Vector inp, bool canonic = true) { }
+        [System.Obsolete("Используйте AI.DSP.Analyse.AmplitudeSpectrum или AI.SignalProcessing.Fourier.Forw" +
+            "ardRealHalf.")]
         public AI.DataStructs.Algebraic.Vector GetSpectrum(AI.DataStructs.Algebraic.Vector input, System.Func<int, AI.DataStructs.Algebraic.Vector> window) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier.Inverse(x, n).")]
         public AI.DataStructs.WithComplexElements.ComplexVector IFFT(AI.DataStructs.WithComplexElements.ComplexVector inp) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier.Inverse(x, n).")]
         public AI.DataStructs.Algebraic.Vector RealIFFT(AI.DataStructs.WithComplexElements.ComplexVector cInp) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier.Inverse(x, n).")]
         public AI.DataStructs.Algebraic.Vector RealIFFT2(AI.DataStructs.WithComplexElements.ComplexVector inp) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier.Forward / Inverse.")]
         public static AI.DataStructs.WithComplexElements.ComplexVector BaseStaticFFT(AI.DataStructs.WithComplexElements.ComplexVector input, bool canonic) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier.Forward.")]
         public static AI.DataStructs.WithComplexElements.ComplexVector CalcFFT(AI.DataStructs.Algebraic.Vector inp) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier.Forward.")]
         public static AI.DataStructs.WithComplexElements.ComplexVector CalcFFT(AI.DataStructs.WithComplexElements.ComplexVector inp) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier.ForwardReal(x, n).")]
         public static System.Numerics.Complex[] CalcFFT(AI.DataStructs.Algebraic.Vector inp, int minCount = -1, bool canonic = true) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier.ForwardReal(x, n).")]
         public static System.Numerics.Complex[] CalcFFT(double[] inp, int minCount = -1, bool canonic = true) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier.Inverse.")]
         public static AI.DataStructs.WithComplexElements.ComplexVector CalcIFFT(AI.DataStructs.Algebraic.Vector inp) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier.Inverse.")]
         public static AI.DataStructs.WithComplexElements.ComplexVector CalcIFFT(AI.DataStructs.WithComplexElements.ComplexVector inp) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier.Inverse.")]
         public static System.Numerics.Complex[] CalcIFFT(System.Numerics.Complex[] inp) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier.Inverse.")]
         public static double[] CalcIFFTReal(System.Numerics.Complex[] inp, int size = -1) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier.Inverse.")]
         public static AI.DataStructs.Algebraic.Vector CalcIFFTRealVector(System.Numerics.Complex[] inp, int size = -1) { }
         public static AI.DataStructs.Algebraic.Matrix TimeFrTransform(AI.DataStructs.Algebraic.Vector vect, int lenFr = 1000) { }
         public static AI.DataStructs.Algebraic.Matrix TimeFrTransformHalf(AI.DataStructs.Algebraic.Vector vect, int lenFr = 1024) { }
@@ -1830,11 +1855,13 @@ namespace AI.DSP.DSPCore
     }
     public class PerentWavelet
     {
-        public AI.DSP.DSPCore.FFT fur;
         public AI.DataStructs.Algebraic.Vector scals;
         public AI.DataStructs.Algebraic.Vector std;
         public AI.DataStructs.WithComplexElements.ComplexVector[] waveletSpectrs;
         public PerentWavelet(System.Func<double, AI.DataStructs.Algebraic.Vector> wavelet, AI.DataStructs.Algebraic.Vector scales, int n) { }
+        public int Length { get; }
+        [System.Obsolete("Используйте AI.SignalProcessing.Fourier с длиной Length.")]
+        public AI.DSP.DSPCore.FFT fur { get; }
     }
     public static class PhaseCorrectingWindow
     {

@@ -445,6 +445,24 @@ public sealed partial class MathOneHomeRatchetTests
         s_windows);
 
     /// <summary>
+    /// Поворотные множители ДПФ по формуле: exp(−2πi·…) через <c>ImaginaryOne·π</c>, <c>SinCos(−2π…)</c> или сумма
+    /// <c>x·(cos θ, sin θ)</c>. Было: AI.DSP FFT (radix-2 с дополнением до 2^k), ДПФ O(N²) в Solvers.Math, NWaves
+    /// Fft/Fft64/RealFft (уходят в этапе 7); стала одна реализация — <c>AI.SignalProcessing.FftPlan</c>.
+    /// AnalogPrototype — полюсы аналогового прототипа на окружности, не ДПФ.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_fourier = new(StringComparer.Ordinal)
+    {
+        ["src/AI/SignalProcessing/FftPlan.cs"] = 4,
+        ["src/AI.DSP/IIR/AnalogPrototype.cs"] = 2,
+    };
+
+    [Fact]
+    public void FourierTwiddles_AreDefinedInOneHome() => AssertRatchet(
+        "ДПФ — AI.SignalProcessing.Fourier (как numpy.fft)",
+        new Regex(@"ImaginaryOne\s*\*\s*(?:System\.)?Math\.PI|SinCos\(\s*-\s*(?:2\s*\*\s*)?(?:System\.)?Math\.PI|new\s+(?:System\.Numerics\.)?Complex\(\s*(?:System\.)?Math\.Cos\(\s*\w+\s*\)\s*,\s*-?\s*(?:System\.)?Math\.Sin\(\s*\w+\s*\)\s*\)"),
+        s_fourier);
+
+    /// <summary>
     /// Минимум функции одной переменной: золотое сечение по формуле — (3 − √5)/2, (√5 − 1)/2 или 0,618…
     /// Было 3 копии (AI.DSP Brent internal, AI.Biology TreeLikelihood, AI.Physics DecayChain), стала одна —
     /// <c>AI.HighLevelFunctions.ScalarMinimizer</c>.

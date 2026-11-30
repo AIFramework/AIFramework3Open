@@ -4,6 +4,7 @@ using AI.DSP.Analyse;
 using AI.HighLevelFunctions;
 using AI.Statistics;
 using System;
+using AI.SignalProcessing;
 
 namespace AI.DSP.DSPCore;
 
@@ -46,7 +47,6 @@ public class Channel
     /// Масштаб по напряжению
     /// </summary>
     public TypeScaleVolt ScaleVolt { get; set; }
-    private FFT fur;
     private int _n;
 
     /// <summary>
@@ -59,8 +59,7 @@ public class Channel
         Name = "Ch";
         Description = "";
         ScaleVolt = TypeScaleVolt.V;
-        fur = new FFT(ChData.Count);
-        _n = fur.SamplesCount;
+        _n = ChData.Count;
     }
     /// <summary>
     /// Канал, задается через вектор данных и частоту дискретизации
@@ -73,8 +72,7 @@ public class Channel
         Fd = fd;
         Name = "Ch";
         Description = "";
-        fur = new FFT(vectorData.Count);
-        _n = fur.SamplesCount;
+        _n = vectorData.Count;
         ScaleVolt = TypeScaleVolt.V;
     }
     /// <summary>
@@ -89,8 +87,7 @@ public class Channel
         Fd = fd;
         Name = name;
         Description = "";
-        fur = new FFT(vectorData.Count);
-        _n = fur.SamplesCount;
+        _n = vectorData.Count;
         ScaleVolt = TypeScaleVolt.V;
     }
     /// <summary>
@@ -106,8 +103,7 @@ public class Channel
         Fd = fd;
         Name = name;
         Description = description;
-        fur = new FFT(vectorData.Count);
-        _n = fur.SamplesCount;
+        _n = vectorData.Count;
         ScaleVolt = TypeScaleVolt.V;
     }
     /// <summary>
@@ -184,7 +180,7 @@ public class Channel
     /// <returns>Амплитудный спектр частоты 0 .. fd/2</returns>
     public Vector GetSpectr()
     {
-        ComplexVector cv = fur.CalcFFT(ChData);
+        ComplexVector cv = Fourier.Forward(ChData, _n);
         Vector sp = cv.MagnitudeVector / _n;
         sp *= 2;
         sp = sp.CutAndZero(_n / 2);
@@ -197,7 +193,7 @@ public class Channel
     /// <returns>Амплитудный спектр частоты 0 .. fd/2</returns>
     public Vector GetSpectr(Func<int, Vector> windowWFunc)
     {
-        ComplexVector cv = fur.CalcFFT(ChData * windowWFunc(ChData.Count));
+        ComplexVector cv = Fourier.Forward(ChData * windowWFunc(ChData.Count), _n);
         Vector sp = cv.MagnitudeVector / _n;
         sp *= 2;
         sp = sp.CutAndZero(_n / 2);

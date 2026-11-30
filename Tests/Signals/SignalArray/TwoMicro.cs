@@ -1,6 +1,7 @@
 ﻿using AI.DataStructs.Algebraic;
 using AI.DataStructs.WithComplexElements;
 using AI.DSP.DSPCore;
+using AI.SignalProcessing;
 
 namespace SignalArray;
 
@@ -33,8 +34,8 @@ public class TwoMicro
 
     public static Tuple<double, double, double> GetR1R2DtFFT(Vector sig1, Vector sig2, double sr, double v)
     {
-        ComplexVector Sp1 = FFT.CalcFFT(sig1);
-        ComplexVector Sp2 = FFT.CalcFFT(sig2);
+        ComplexVector Sp1 = Fourier.Forward(sig1);
+        ComplexVector Sp2 = Fourier.Forward(sig2);
 
         Vector a1 = Sp1.MagnitudeVector, a2 = Sp2.MagnitudeVector;
         
@@ -155,7 +156,7 @@ public class TwoMicro
     //{
     //    // Определяем тип сигнала через анализ спектра
     //    int N = Functions.NextPow2(Math.Max(sig1.Count, sig2.Count));
-    //    ComplexVector Sp1 = FFT.CalcFFT(sig1.CutAndZero(N));
+    //    ComplexVector Sp1 = Fourier.Forward(sig1.CutAndZero(N));
         
     //    // Вычисляем спектральную энергию (только положительные частоты)
     //    Vector magnitudes = new Vector(N / 2);
@@ -214,8 +215,8 @@ public class TwoMicro
     //{
     //    // FFT сигналов (дополняем до степени двойки)
     //    int N = Functions.NextPow2(Math.Max(sig1.Count, sig2.Count));
-    //    ComplexVector Sp1 = FFT.CalcFFT(sig1.CutAndZero(N));
-    //    ComplexVector Sp2 = FFT.CalcFFT(sig2.CutAndZero(N));
+    //    ComplexVector Sp1 = Fourier.Forward(sig1.CutAndZero(N));
+    //    ComplexVector Sp2 = Fourier.Forward(sig2.CutAndZero(N));
         
     //    // Cross-spectrum: Sp1 * conj(Sp2) 
     //    // Если sig2 запаздывает, фаза будет положительной
@@ -235,7 +236,7 @@ public class TwoMicro
     //    }
         
     //    // IFFT для получения GCC-PHAT функции
-    //    ComplexVector gccPhat = FFT.CalcIFFT(crossSpectrum);
+    //    ComplexVector gccPhat = Fourier.Inverse(crossSpectrum);
         
     //    // Берем только действительную часть
     //    Vector gccReal = gccPhat.RealVector;

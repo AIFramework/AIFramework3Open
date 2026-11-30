@@ -418,7 +418,7 @@ public static partial class AdvancedSolver
                 samples[n] = new System.Numerics.Complex(values[n] * window, 0);
             }
 
-            var spectrum = ComputeDFT(samples);
+            var spectrum = AI.SignalProcessing.Fourier.Forward(samples);
             double coherentGain = windowSum / N;
 
             var harmonics = Enumerable.Range(0, N / 2)
@@ -454,28 +454,6 @@ public static partial class AdvancedSolver
         {
             return $"F{{{exprStr}}} - не удалось вычислить численно: {ex.Message}";
         }
-    }
-
-    /// <summary>
-    /// Прямое суммирование ДПФ без нормировки: масштаб задаёт вызывающий код.
-    /// O(N²) при N=512 — доли миллисекунды; готовый БПФ живёт в AI.DSP, но тянет
-    /// за собой AI.ML и AI.KNN, что для одной трансформации несоразмерно.
-    /// </summary>
-    private static System.Numerics.Complex[] ComputeDFT(System.Numerics.Complex[] input)
-    {
-        int N = input.Length;
-        var output = new System.Numerics.Complex[N];
-        for (int k = 0; k < N; k++)
-        {
-            System.Numerics.Complex sum = System.Numerics.Complex.Zero;
-            for (int n = 0; n < N; n++)
-            {
-                double angle = -2 * System.Math.PI * k * n / N;
-                sum += input[n] * new System.Numerics.Complex(System.Math.Cos(angle), System.Math.Sin(angle));
-            }
-            output[k] = sum;
-        }
-        return output;
     }
 
 }

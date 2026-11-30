@@ -2,6 +2,7 @@ using AI.DataStructs.Algebraic;
 using AI.DSP.DSPCore;
 using System;
 using AI.Units;
+using AI.SignalProcessing;
 
 namespace AI.DSP.Analyse;
 
@@ -23,7 +24,6 @@ public class Welch
         if (signal.Count < window)
             throw new ArgumentException("Signal length must be at least equal to window size", nameof(signal));
 
-        FFT fft = new FFT(window);
         int step = Math.Max((int)((1.0 - overlap) * window), 1);
 
         int len = signal.Count - window;
@@ -35,7 +35,7 @@ public class Welch
             n++;
             Vector data = signal.GetInterval(i, i + window);
             data *= windowForFFT;
-            data = fft.CalcFFT(data).MagnitudeVector;
+            data = Fourier.Forward(data).MagnitudeVector;
             outp += data * data;
         }
 

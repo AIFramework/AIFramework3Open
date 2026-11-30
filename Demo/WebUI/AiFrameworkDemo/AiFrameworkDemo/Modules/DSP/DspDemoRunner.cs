@@ -38,7 +38,7 @@ public static class DspDemoRunner
                 double f1 = N("f1", 100), f2 = N("f2", 350), noise = N("noise", 0.3);
                 var sig = Sin(t, 1, f1) + Sin(t, 0.6, f2) + WhiteNoise(n, noise);
                 var padded = sig.CutAndZero(AIFunctions.NextPow2(n));
-                var spec   = FFT.CalcFFT(padded).MagnitudeVector;
+                var spec   = Fourier.Forward(padded).MagnitudeVector;
                 int half   = spec.Count / 2;
                 var freqs  = Signal.Frequency(spec.Count, fd).CutAndZero(half);
                 var amp    = spec.CutAndZero(half) * (2.0 / spec.Count);

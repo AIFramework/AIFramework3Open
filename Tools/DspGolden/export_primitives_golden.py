@@ -49,10 +49,31 @@ def export_windows():
     return out
 
 
+def export_fft():
+    """numpy.fft: комплексный и вещественный вход, обратное, двумерное. Входы — rng(2026)."""
+    rng = np.random.default_rng(2026)
+    out = []
+    for n in (1, 2, 3, 5, 7, 8, 12, 31, 37, 64, 1000, 1009, 1024, 2310):
+        re = rng.standard_normal(n)
+        im = rng.standard_normal(n)
+        x = re + 1j * im
+        X = np.fft.fft(x)
+        R = np.fft.rfft(re)
+        out.append({'n': n, 're': arr(re), 'im': arr(im), 'X_re': arr(X.real), 'X_im': arr(X.imag),
+                    'R_re': arr(R.real), 'R_im': arr(R.imag)})
+    two = []
+    for rows, cols in ((6, 10), (17, 8), (1, 5)):
+        a = rng.standard_normal((rows, cols))
+        F = np.fft.fft2(a)
+        two.append({'rows': rows, 'cols': cols, 'a': arr(a), 'F_re': arr(F.real), 'F_im': arr(F.imag)})
+    return out, two
+
+
 def main():
     path = OUT / 'primitives.json'
     g = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     g['windows'] = export_windows()
+    g['fft'], g['fft2'] = export_fft()
     path.write_text(json.dumps(g, ensure_ascii=False, allow_nan=False), encoding='utf-8')
     print('written', path)
 

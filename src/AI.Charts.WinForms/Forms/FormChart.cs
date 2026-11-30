@@ -397,13 +397,8 @@ public partial class FormChart : Form
     /// <param name="name">Chart name</param>
     public void AddSpectrum(Vector x, Vector y, Color color, string name)
     {
-        double dt = Statistic.MeanStep2(x);
-        Vector magn = FFT.CalcFFT(y * (Vector)WindowFunctions.Hamming(y.Count, periodic: true)).MagnitudeVector;
-        Vector f = Signal.Frequency(magn.Count, 1.0 / dt);
-        magn = magn.CutAndZero(magn.Count / 2);
-        magn /= magn.Count;
-
-        AddPlot(f.CutAndZero(f.Count / 2), magn, name, color);
+        (Vector f, Vector magn) = AI.DSP.Analyse.AmplitudeSpectrum.Compute(x, y);
+        AddPlot(f, magn, name, color);
     }
 
     /// <summary>

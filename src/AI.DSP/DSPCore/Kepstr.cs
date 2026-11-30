@@ -26,9 +26,9 @@ public static class Cepstrum
     /// <param name="signal">Сигнал</param>
 	public static Vector FKT(Vector signal)
     {
-        ComplexVector spectr = FFT.CalcFFT(signal);
+        ComplexVector spectr = Fourier.Forward(signal);
         Vector spectrPow = 2 * spectr.MagnitudeVector.Transform(x => Math.Log(Math.Max(x, 1e-30)));
-        return FFT.CalcFFT(spectrPow).RealVector / spectrPow.Count;
+        return Fourier.Forward(spectrPow).RealVector / spectrPow.Count;
     }
 
     /// <summary>
@@ -41,7 +41,7 @@ public static class Cepstrum
         Vector window_1 = WindowFunctions.Blackman(window_size_1, periodic: true);
 
         Vector spectrPow = Welch.WelchRun(signal, window_size_1, 0.5, window_1).Transform(x => Math.Log(Math.Max(x, 1e-30)));
-        return FFT.CalcFFT(spectrPow).RealVector / spectrPow.Count;
+        return Fourier.Forward(spectrPow).RealVector / spectrPow.Count;
     }
 
 
@@ -52,9 +52,9 @@ public static class Cepstrum
     /// <param name="signal">Сигнал</param>
     public static Vector FKT(ComplexVector signal)
     {
-        ComplexVector spectr = FFT.CalcFFT(signal);
+        ComplexVector spectr = Fourier.Forward(signal);
         Vector spectrPow = 2 * spectr.MagnitudeVector.Transform(x => Math.Log(Math.Max(x, 1e-30)));
-        return FFT.CalcFFT(spectrPow).RealVector / spectrPow.Count;
+        return Fourier.Forward(spectrPow).RealVector / spectrPow.Count;
     }
 
 

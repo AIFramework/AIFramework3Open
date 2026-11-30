@@ -10,6 +10,7 @@ using AI.DataStructs.Algebraic;
 using AI.DataStructs.WithComplexElements;
 using AI.Statistics;
 using System;
+using AI.SignalProcessing;
 
 namespace AI.DSP.DSPCore;
 
@@ -37,14 +38,14 @@ public class Wavelet
     /// <returns>Максимумы патернов</returns>
     public Vector SerchPatern(Vector sig)
     {
-        ComplexVector spectr = _pw.fur.CalcFFT(sig - Statistic.ExpectedValue(sig));
+        ComplexVector spectr = Fourier.Forward(sig - Statistic.ExpectedValue(sig), _pw.Length);
         Vector[] output = new Vector[_pw.waveletSpectrs.Length];
         double std = Statistic.CalcStd(sig);
 
 
         for (int i = 0; i < output.Length; i++)
         {
-            output[i] = _pw.fur.RealIFFT(_pw.waveletSpectrs[i] * spectr);
+            output[i] = Fourier.Inverse(_pw.waveletSpectrs[i] * spectr, _pw.Length).RealVector;
             output[i] /= std * _pw.std[i];
             output[i] *= 6 * _pw.scals[i];
         }
@@ -69,7 +70,13 @@ public class PerentWavelet
     /// <summary>
     /// Фурье
     /// </summary>
-    public FFT fur;
+    [Obsolete("Используйте AI.SignalProcessing.Fourier с длиной Length.")]
+    public FFT fur => new FFT(Length);
+
+    /// <summary>
+    /// Длина преобразования (размерность входа)
+    /// </summary>
+    public int Length { get; }
     /// <summary>
     /// Вектор СКО
     /// </summary>
@@ -87,7 +94,7 @@ public class PerentWavelet
     /// <param name="n">Размерность входа</param>
     public PerentWavelet(Func<double, Vector> wavelet, Vector scales, int n)
     {
-        fur = new FFT(n);
+        Length = n;
         scals = scales.Clone();
 
         waveletSpectrs = new ComplexVector[scales.Count];
@@ -99,7 +106,7 @@ public class PerentWavelet
             wavReal = wavelet(scales[i]).Revers();
             wavReal -= Statistic.ExpectedValue(wavReal);
             //wavReal *= scales[i];
-            waveletSpectrs[i] = fur.CalcFFT(wavReal);
+            waveletSpectrs[i] = Fourier.Forward(wavReal, Length);
             waveletSpectrs[i] /= wavReal.Count;
             std[i] = Statistic.CalcStd(wavReal);
         }

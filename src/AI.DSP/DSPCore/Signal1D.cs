@@ -5,6 +5,7 @@ using AI.HighLevelFunctions;
 using AI.Statistics;
 using System;
 using System.Collections.Generic;
+using AI.SignalProcessing;
 
 namespace AI.DSP.DSPCore;
 
@@ -26,7 +27,6 @@ public class Signal1D : List<Channel>
     /// Частота дискретизации
     /// </summary>
     public int Fd { get; set; }
-    private FFT fur;
     private int _n;
     /// <summary>
     /// Шаг по времени
@@ -54,8 +54,7 @@ public class Signal1D : List<Channel>
     public Signal1D(Vector[] channels, int fd)
     {
         AddRange(Channel.GetChannels(channels, fd));
-        fur = new FFT(channels[0].Count);
-        _n = fur.SamplesCount;
+        _n = channels[0].Count;
         Fd = fd;
     }
     /// <summary>
@@ -90,8 +89,7 @@ public class Signal1D : List<Channel>
     {
         if (Count == 0)
         {
-            fur = new FFT(signal.ChData.Count);
-            _n = fur.SamplesCount;
+            _n = signal.ChData.Count;
             Fd = signal.Fd;
             ScaleVolt = signal.ScaleVolt;
             base.Add(signal);
@@ -173,7 +171,7 @@ public class Signal1D : List<Channel>
     /// <returns>Амплитудный спектр частоты 0..fd/2</returns>
     public Vector GetSpectr(int numCh = 0)
     {
-        ComplexVector cv = fur.CalcFFT(this[numCh].ChData);
+        ComplexVector cv = Fourier.Forward(this[numCh].ChData, _n);
         Vector sp = cv.MagnitudeVector / _n;
         sp *= 2;
         sp = sp.CutAndZero(_n / 2);

@@ -6,6 +6,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Vector = AI.DataStructs.Algebraic.Vector;
+using AI.SignalProcessing;
 
 
 namespace AI.DSP.DSPCore;
@@ -25,13 +26,12 @@ public static class FastConv
     public static Vector FastConvolution(Vector signal, Vector ht)
     {
         int nMax = signal.Count + ht.Count - 1;
-        FFT furie = new FFT(nMax);
 
-        ComplexVector cs = furie.CalcFFT(signal)
-            * furie.CalcFFT(ht);
+        ComplexVector cs = Fourier.Forward(signal, nMax)
+            * Fourier.Forward(ht, nMax);
 
 
-        Vector outp = furie.RealIFFT(cs).CutAndZero(nMax);
+        Vector outp = Fourier.Inverse(cs, nMax).RealVector.CutAndZero(nMax);
         return outp;
     }
 
@@ -45,12 +45,11 @@ public static class FastConv
     public static Vector FastConvolution(Vector signal, Vector ht, double fd)
     {
         int nMax = signal.Count + ht.Count - 1;
-        FFT furie = new FFT(nMax);
 
-        ComplexVector cs = furie.CalcFFT(signal)
-            * furie.CalcFFT(ht);
+        ComplexVector cs = Fourier.Forward(signal, nMax)
+            * Fourier.Forward(ht, nMax);
 
-        Vector outp = furie.RealIFFT(cs).CutAndZero(nMax);
+        Vector outp = Fourier.Inverse(cs, nMax).RealVector.CutAndZero(nMax);
 
         double dt = 1 / fd;
 
@@ -201,11 +200,9 @@ public static class FastConv
 
         double[] signal2 = Fastdif(signal, Expend(signal));
 
-        double[] res = FFT.CalcIFFTReal(
-        fastMult(
-            FFT.CalcFFT(signal2, nMax),
-            FFT.CalcFFT(fastRevers(signal2), nMax)), nMax
-        );
+        double[] res = Array.ConvertAll(Fourier.Inverse(fastMult(
+            Fourier.ForwardReal(signal2, nMax),
+            Fourier.ForwardReal(fastRevers(signal2), nMax))), c => c.Real);
 
         double d = Dp(signal2);
         fastdiv(res, d);
@@ -223,18 +220,17 @@ public static class FastConv
     public static Vector FastNormCrossCorrelation(Vector signal, Vector ht)
     {
         int nMax = signal.Count + ht.Count - 1;
-        FFT furie = new FFT(nMax);
         Vector signal2 = signal - signal.Mean();
         signal2 = signal2.Shift(1);
         Vector ht2 = ht.Revers() - ht.Mean();
 
-        ComplexVector cs = furie.CalcFFT(signal2)
-           * furie.CalcFFT(ht2);
+        ComplexVector cs = Fourier.Forward(signal2, nMax)
+           * Fourier.Forward(ht2, nMax);
 
         double e1 = AnalyticGeometryFunctions.NormVect(signal2);
         double e2 = AnalyticGeometryFunctions.NormVect(ht2);
 
-        Vector outp = furie.RealIFFT(cs).CutAndZero(nMax);
+        Vector outp = Fourier.Inverse(cs, nMax).RealVector.CutAndZero(nMax);
 
         outp /= e1 * e2;
         return outp;
@@ -253,12 +249,11 @@ public static class FastConv
     public static Vector FastCorrelation(Vector signal, Vector ht)
     {
         int nMax = signal.Count + ht.Count - 1;
-        FFT furie = new FFT(nMax);
 
-        ComplexVector cs = furie.CalcFFT(signal.Revers() - signal.Mean())
-            * furie.CalcFFT(ht - ht.Mean());
+        ComplexVector cs = Fourier.Forward(signal.Revers() - signal.Mean(), nMax)
+            * Fourier.Forward(ht - ht.Mean(), nMax);
 
-        Vector outp = furie.RealIFFT(cs).CutAndZero(nMax);
+        Vector outp = Fourier.Inverse(cs, nMax).RealVector.CutAndZero(nMax);
 
         return outp;
     }

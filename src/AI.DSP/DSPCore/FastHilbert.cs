@@ -3,6 +3,7 @@ using AI.HighLevelFunctions;
 using System;
 using System.Numerics;
 using Vector = AI.DataStructs.Algebraic.Vector;
+using AI.SignalProcessing;
 
 namespace AI.DSP.DSPCore;
 
@@ -18,7 +19,7 @@ public static class FastHilbert
     public static Vector ConjugateToTheHilbert(Vector st)
     {
         Vector stNew = st.CutAndZero(Functions.NextPow2(st.Count));
-        ComplexVector cv = FFT.CalcFFT(stNew);
+        ComplexVector cv = Fourier.Forward(stNew);
 
         Complex j = new Complex(0, 1);
         Complex mj = -j;
@@ -31,7 +32,7 @@ public static class FastHilbert
         for (int i = n1; i < n2; i++)
             cv[i] = cv[i] * j;
 
-        cv = FFT.CalcIFFT(cv).CutAndZero(st.Count);
+        cv = Fourier.Inverse(cv).CutAndZero(st.Count);
         return cv.RealVector;
     }
 

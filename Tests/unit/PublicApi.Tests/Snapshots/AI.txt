@@ -1315,6 +1315,42 @@ namespace AI.MathUtils.SpecialFunction
 }
 namespace AI.SignalProcessing
 {
+    public static class Fourier
+    {
+        public static AI.DataStructs.WithComplexElements.ComplexVector Forward(AI.DataStructs.Algebraic.Vector x) { }
+        public static AI.DataStructs.WithComplexElements.ComplexVector Forward(AI.DataStructs.WithComplexElements.ComplexVector x) { }
+        public static System.Numerics.Complex[] Forward(System.Numerics.Complex[] x) { }
+        public static System.Numerics.Complex[] Forward(System.ReadOnlySpan<System.Numerics.Complex> x) { }
+        public static AI.DataStructs.WithComplexElements.ComplexVector Forward(AI.DataStructs.Algebraic.Vector x, int n) { }
+        public static AI.DataStructs.WithComplexElements.ComplexVector Forward(AI.DataStructs.WithComplexElements.ComplexVector x, int n) { }
+        public static System.Numerics.Complex[] Forward(System.Numerics.Complex[] x, int n) { }
+        public static System.Numerics.Complex[] Forward(System.ReadOnlySpan<System.Numerics.Complex> x, int n) { }
+        public static System.Numerics.Complex[] Forward2D(System.Numerics.Complex[] x) { }
+        public static System.Numerics.Complex[] Forward2D(double[] x) { }
+        public static System.Numerics.Complex[] ForwardReal(System.ReadOnlySpan<double> x) { }
+        public static System.Numerics.Complex[] ForwardReal(System.ReadOnlySpan<double> x, int n) { }
+        public static System.Numerics.Complex[][] ForwardRealBatch(System.Collections.Generic.IReadOnlyList<double[]> signals) { }
+        public static System.Numerics.Complex[] ForwardRealHalf(System.ReadOnlySpan<double> x) { }
+        public static System.Numerics.Complex[] ForwardRealHalf(System.ReadOnlySpan<double> x, int n) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "First",
+                "Second"})]
+        public static System.ValueTuple<System.Numerics.Complex[], System.Numerics.Complex[]> ForwardRealPair(System.ReadOnlySpan<double> x, System.ReadOnlySpan<double> y) { }
+        public static double[] Frequencies(int n, double sampleRate = 1) { }
+        public static double[] HalfFrequencies(int n, double sampleRate = 1) { }
+        public static AI.DataStructs.WithComplexElements.ComplexVector Inverse(AI.DataStructs.WithComplexElements.ComplexVector spectrum) { }
+        public static System.Numerics.Complex[] Inverse(System.Numerics.Complex[] spectrum) { }
+        public static System.Numerics.Complex[] Inverse(System.ReadOnlySpan<System.Numerics.Complex> spectrum) { }
+        public static AI.DataStructs.WithComplexElements.ComplexVector Inverse(AI.DataStructs.WithComplexElements.ComplexVector spectrum, int n) { }
+        public static System.Numerics.Complex[] Inverse(System.Numerics.Complex[] spectrum, int n) { }
+        public static System.Numerics.Complex[] Inverse(System.ReadOnlySpan<System.Numerics.Complex> spectrum, int n) { }
+        public static System.Numerics.Complex[] Inverse2D(System.Numerics.Complex[] spectrum) { }
+        public static double[] InverseRealHalf(System.ReadOnlySpan<System.Numerics.Complex> half, int n) { }
+        public static void Transform<T>(System.Span<T> re, System.Span<T> im, bool inverse = false)
+            where T :  unmanaged, System.Numerics.IFloatingPointIeee754<T> { }
+        public static void Transform2D<T>(T[] re, T[] im, int rows, int cols, bool inverse = false)
+            where T :  unmanaged, System.Numerics.IFloatingPointIeee754<T> { }
+    }
     public static class WindowFunctions
     {
         public const double HammingAlpha = 0.53836D;

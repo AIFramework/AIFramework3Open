@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using Complex = System.Numerics.Complex;
 using Vector = AI.DataStructs.Algebraic.Vector;
+using AI.SignalProcessing;
 
 namespace AI.ComputerVision;
 
@@ -86,7 +87,7 @@ public class FeaturesInBinaryImg
     // Генерация вектора фич
     private Vector GenFeature()
     {
-        ComplexVector cV = FFT.CalcFFT(points);
+        ComplexVector cV = Fourier.Forward(points);
         double k, cP1, cP2;
         Complex kR;
 

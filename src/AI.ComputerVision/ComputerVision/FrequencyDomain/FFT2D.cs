@@ -1,6 +1,6 @@
-﻿using AI.BackEnds.DSP.NWaves.Transforms;
-using AI.DataStructs.Algebraic;
+﻿using AI.DataStructs.Algebraic;
 using AI.DataStructs.WithComplexElements;
+using AI.SignalProcessing;
 using SkiaSharp;
 using System;
 using System.Runtime.CompilerServices;
@@ -11,7 +11,7 @@ namespace AI.ComputerVision.FrequencyDomain;
 
 /// <summary>
 /// Быстрое двумерное преобразование Фурье для изображений.
-/// Внутреннее ядро — Fft64 (in-place, double[]).
+/// CPU-ядро — AI.SignalProcessing.Fourier (честная длина, без дополнения до 2^k); GPU — cuFFT.
 /// Все тяжёлые циклы параллелизованы через Parallel.For/Invoke.
 /// </summary>
 [Serializable]
@@ -54,48 +54,21 @@ public static partial class FFT2D
     }
 
     /// <summary>
-    /// Прямое 2D FFT серого изображения (CPU-бэкенд).
-    /// Результат: (re, im) — пара матриц размера fftH × fftW (степени двойки).
+    /// Прямое 2D FFT серого изображения (CPU-бэкенд, AI.SignalProcessing.Fourier).
+    /// Результат: (re, im) — пара матриц размера изображения, как numpy.fft.fft2 (без дополнения нулями).
     /// </summary>
     public static (double[,] re, double[,] im, int fftH, int fftW) Forward(Matrix image)
     {
         int h = image.Height, w = image.Width;
-        int fftH = NextPow2(h), fftW = NextPow2(w);
-
-        var re = new double[fftH, fftW];
-        var im = new double[fftH, fftW];
+        var re = new double[h * w];
+        var im = new double[h * w];
 
         for (int r = 0; r < h; r++)
             for (int c = 0; c < w; c++)
-                re[r, c] = image[r, c];
+                re[(r * w) + c] = image[r, c];
 
-        int rowBytes = fftW * sizeof(double);
-
-        Parallel.For(0, fftH,
-            () => (fft: new Fft64(fftW), rowRe: new double[fftW], rowIm: new double[fftW]),
-            (r, _, loc) =>
-            {
-                Buffer.BlockCopy(re, r * rowBytes, loc.rowRe, 0, rowBytes);
-                Array.Clear(loc.rowIm, 0, fftW);
-                loc.fft.Direct(loc.rowRe, loc.rowIm);
-                Buffer.BlockCopy(loc.rowRe, 0, re, r * rowBytes, rowBytes);
-                Buffer.BlockCopy(loc.rowIm, 0, im, r * rowBytes, rowBytes);
-                return loc;
-            },
-            _ => { });
-
-        Parallel.For(0, fftW,
-            () => (fft: new Fft64(fftH), colRe: new double[fftH], colIm: new double[fftH]),
-            (c, _, loc) =>
-            {
-                for (int r = 0; r < fftH; r++) { loc.colRe[r] = re[r, c]; loc.colIm[r] = im[r, c]; }
-                loc.fft.Direct(loc.colRe, loc.colIm);
-                for (int r = 0; r < fftH; r++) { re[r, c] = loc.colRe[r]; im[r, c] = loc.colIm[r]; }
-                return loc;
-            },
-            _ => { });
-
-        return (re, im, fftH, fftW);
+        Fourier.Transform2D(re, im, h, w);
+        return (To2D(re, h, w), To2D(im, h, w), h, w);
     }
 
     /// <summary>
@@ -104,39 +77,27 @@ public static partial class FFT2D
     public static Matrix Inverse(double[,] re, double[,] im, int origH, int origW)
     {
         int fftH = re.GetLength(0), fftW = re.GetLength(1);
-        int rowBytes = fftW * sizeof(double);
+        var rr = new double[fftH * fftW];
+        var ii = new double[fftH * fftW];
+        Buffer.BlockCopy(re, 0, rr, 0, rr.Length * sizeof(double));
+        Buffer.BlockCopy(im, 0, ii, 0, ii.Length * sizeof(double));
 
-        var rr = (double[,])re.Clone();
-        var ii = (double[,])im.Clone();
-
-        Parallel.For(0, fftW,
-            () => (fft: new Fft64(fftH), colRe: new double[fftH], colIm: new double[fftH]),
-            (c, _, loc) =>
-            {
-                for (int r = 0; r < fftH; r++) { loc.colRe[r] = rr[r, c]; loc.colIm[r] = ii[r, c]; }
-                loc.fft.InverseNorm(loc.colRe, loc.colIm);
-                for (int r = 0; r < fftH; r++) { rr[r, c] = loc.colRe[r]; ii[r, c] = loc.colIm[r]; }
-                return loc;
-            },
-            _ => { });
+        Fourier.Transform2D(rr, ii, fftH, fftW, inverse: true);
 
         var result = new Matrix(origH, origW);
 
-        Parallel.For(0, fftH,
-            () => (fft: new Fft64(fftW), rowRe: new double[fftW], rowIm: new double[fftW]),
-            (r, _, loc) =>
-            {
-                Buffer.BlockCopy(rr, r * rowBytes, loc.rowRe, 0, rowBytes);
-                Buffer.BlockCopy(ii, r * rowBytes, loc.rowIm, 0, rowBytes);
-                loc.fft.InverseNorm(loc.rowRe, loc.rowIm);
-                if (r < origH)
-                    for (int c = 0; c < origW; c++)
-                        result[r, c] = loc.rowRe[c];
-                return loc;
-            },
-            _ => { });
+        for (int r = 0; r < origH; r++)
+            for (int c = 0; c < origW; c++)
+                result[r, c] = rr[(r * fftW) + c];
 
         return result;
+    }
+
+    private static double[,] To2D(double[] flat, int h, int w)
+    {
+        var m = new double[h, w];
+        Buffer.BlockCopy(flat, 0, m, 0, flat.Length * sizeof(double));
+        return m;
     }
 
     #endregion
@@ -146,7 +107,7 @@ public static partial class FFT2D
     private static (double[,] re, double[,] im, int fftH, int fftW)? ForwardGpu(Matrix image)
     {
         int h = image.Height, w = image.Width;
-        int fftH = NextPow2(h), fftW = NextPow2(w);
+        int fftH = h, fftW = w;
 
         using var handle = CuFftHandle.TryCreate(fftH, fftW, forward: true);
         if (handle == null) return null;
@@ -237,15 +198,6 @@ public static partial class FFT2D
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static byte Clamp(double v) =>
         (byte)Math.Clamp(Math.Round(v), 0, 255);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int NextPow2(int v)
-    {
-        v--;
-        v |= v >> 1; v |= v >> 2; v |= v >> 4;
-        v |= v >> 8; v |= v >> 16;
-        return v + 1;
-    }
 
     #endregion
 }

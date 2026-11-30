@@ -16,7 +16,7 @@ public sealed class DspModule : LibraryModuleBase
         new("spectral", "Спектральный анализ",
             "FFT · Welch PSD · Кепстр",
             [
-                new("fft_spectrum", "FFT-спектр", "FFT.CalcFFT", "FFT", "Spectral.md",
+                new("fft_spectrum", "FFT-спектр", "Fourier.Forward", "Fourier", "Spectral.md",
                 [
                     new("fd",    "f<sub>д</sub>",  500, 8000, 2000, 100, "Гц",
                         Hint: "Частота дискретизации — число отсчётов в секунду"),

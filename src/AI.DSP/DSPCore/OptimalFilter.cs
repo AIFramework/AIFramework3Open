@@ -10,6 +10,7 @@
 using AI.DataStructs.Algebraic;
 using AI.DataStructs.WithComplexElements;
 using System;
+using AI.SignalProcessing;
 
 namespace AI.DSP.DSPCore;
 
@@ -20,7 +21,7 @@ namespace AI.DSP.DSPCore;
 public class OptimalFilter
 {
     private readonly ComplexVector corFunc;
-    private readonly FFT fur;
+    private readonly int _n;
 
     /// <summary>
     /// Оптимальный (согласованный) фильтр
@@ -29,8 +30,8 @@ public class OptimalFilter
     /// <param name="n"></param>
     public OptimalFilter(Vector signal, int n)
     {
-        fur = new FFT(n);
-        corFunc = fur.CalcFFT(signal.Revers().CutAndZero(n)) / fur.SamplesCount;
+        _n = n;
+        corFunc = Fourier.Forward(signal.Revers().CutAndZero(n), _n) / _n;
     }
 
     /// <summary>
@@ -39,8 +40,8 @@ public class OptimalFilter
     /// <param name="signal">Сигнал на входе</param>
     public Vector Result(Vector signal)
     {
-        ComplexVector signalFFT = fur.CalcFFT(signal);
-        return fur.RealIFFT(signalFFT * corFunc);
+        ComplexVector signalFFT = Fourier.Forward(signal, _n);
+        return Fourier.Inverse(signalFFT * corFunc, _n).RealVector;
     }
 
     /// <summary>

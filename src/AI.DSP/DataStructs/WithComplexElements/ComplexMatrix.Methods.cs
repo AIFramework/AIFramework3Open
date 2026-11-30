@@ -7,6 +7,7 @@ using System.IO;
 using Complex = System.Numerics.Complex;
 using System.Runtime.CompilerServices;
 using Vector = AI.DataStructs.Algebraic.Vector;
+using AI.SignalProcessing;
 
 namespace AI.DataStructs.WithComplexElements;
 
@@ -47,165 +48,50 @@ public partial class ComplexMatrix
         }
     }
     /// <summary>
-    /// Двумерное преобразование Фурье
+    /// Двумерное преобразование Фурье (как numpy.fft.fft2): элемент [i, j] — частота i по строкам, j по столбцам
     /// </summary>
     /// <param name="input">Вход</param>
     public static ComplexMatrix MatrixFFT(Matrix input)
     {
-        ComplexMatrix matrix;
-        Vector[] vs = Matrix.GetColumns(input);
-        ComplexVector[] complexVector = new ComplexVector[vs.Length];
-        FFT furie = new FFT(vs[0].Count);
+        var data = new double[input.Height, input.Width];
 
-        for (int i = 0; i < vs.Length; i++)
-        {
-            complexVector[i] = furie.CalcFFT(vs[i]);
-        }
+        for (int i = 0; i < input.Height; i++)
+            for (int j = 0; j < input.Width; j++)
+                data[i, j] = input[i, j];
 
-        matrix = new ComplexMatrix(complexVector.Length, complexVector[0].Count);
-
-        for (int i = 0; i < vs.Length; i++)
-        {
-            for (int j = 0; j < vs[0].Count; j++)
-            {
-                matrix[i, j] = complexVector[i][j];
-            }
-        }
-
-        complexVector = new ComplexVector[matrix.Width];
-
-        for (int i = 0; i < matrix.Width; i++)
-        {
-            complexVector[i] = new ComplexVector(matrix.Height);
-
-            for (int j = 0; j < matrix.Height; j++)
-            {
-                complexVector[i][j] = matrix[j, i];
-            }
-        }
-
-        for (int i = 0; i < complexVector.Length; i++)
-        {
-            complexVector[i] = FFT.CalcFFT(complexVector[i]);
-        }
-
-        for (int i = 0; i < matrix.Width; i++)
-        {
-            for (int j = 0; j < matrix.Height; j++)
-            {
-                matrix[j, i] = complexVector[i][j];
-            }
-        }
-
-        return matrix;
+        return FromArray(Fourier.Forward2D(data));
     }
+
     /// <summary>
-    /// Обратное двумерное преобразование Фурье
+    /// Обратное двумерное преобразование Фурье (как numpy.fft.ifft2, с делением на число элементов)
     /// </summary>
     /// <param name="input">Входная матрица</param>
-    /// <returns></returns>
-    public static ComplexMatrix MatrixIFFT(ComplexMatrix input)
-    {
-        ComplexMatrix matrix;
-        ComplexVector[] vs = GetColumns(input.ConjugateMatr());
-        ComplexVector[] complexVector = new ComplexVector[vs.Length];
+    public static ComplexMatrix MatrixIFFT(ComplexMatrix input) => FromArray(Fourier.Inverse2D(ToArray(input)));
 
-        for (int i = 0; i < vs.Length; i++)
-        {
-            complexVector[i] = FFT.CalcFFT(vs[i]);
-        }
-
-        matrix = new ComplexMatrix(complexVector.Length, complexVector[0].Count);
-
-        for (int i = 0; i < vs.Length; i++)
-        {
-            for (int j = 0; j < vs[0].Count; j++)
-            {
-                matrix[i, j] = complexVector[i][j];
-            }
-        }
-
-        complexVector = new ComplexVector[matrix.Width];
-
-        for (int i = 0; i < matrix.Width; i++)
-        {
-            complexVector[i] = new ComplexVector(matrix.Height);
-
-            for (int j = 0; j < matrix.Height; j++)
-            {
-                complexVector[i][j] = matrix[j, i];
-            }
-        }
-
-        for (int i = 0; i < complexVector.Length; i++)
-        {
-            complexVector[i] = FFT.CalcFFT(complexVector[i]);
-        }
-
-        for (int i = 0; i < matrix.Width; i++)
-        {
-            for (int j = 0; j < matrix.Height; j++)
-            {
-                matrix[j, i] = complexVector[i][j];
-            }
-        }
-
-        int totalSize = matrix.Height * matrix.Width;
-        for (int i = 0; i < matrix.Height; i++)
-            for (int j = 0; j < matrix.Width; j++)
-                matrix[i, j] /= totalSize;
-
-        return matrix;
-    }
     /// <summary>
-    /// Двумерное преобразование Фурье
+    /// Двумерное преобразование Фурье (как numpy.fft.fft2)
     /// </summary>
     /// <param name="input">Вход</param>
-    public static ComplexMatrix MatrixFFT(ComplexMatrix input)
+    public static ComplexMatrix MatrixFFT(ComplexMatrix input) => FromArray(Fourier.Forward2D(ToArray(input)));
+
+    private static Complex[,] ToArray(ComplexMatrix input)
     {
-        ComplexMatrix matrix;
-        ComplexVector[] vs = ComplexMatrix.GetColumns(input);
-        ComplexVector[] complexVector = new ComplexVector[vs.Length];
+        var data = new Complex[input.Height, input.Width];
 
-        for (int i = 0; i < vs.Length; i++)
-        {
-            complexVector[i] = FFT.CalcFFT(vs[i]);
-        }
+        for (int i = 0; i < input.Height; i++)
+            for (int j = 0; j < input.Width; j++)
+                data[i, j] = input[i, j];
 
-        matrix = new ComplexMatrix(complexVector.Length, complexVector[0].Count);
+        return data;
+    }
 
-        for (int i = 0; i < vs.Length; i++)
-        {
-            for (int j = 0; j < vs[0].Count; j++)
-            {
-                matrix[i, j] = complexVector[i][j];
-            }
-        }
+    private static ComplexMatrix FromArray(Complex[,] data)
+    {
+        var matrix = new ComplexMatrix(data.GetLength(0), data.GetLength(1));
 
-        complexVector = new ComplexVector[matrix.Width];
-
-        for (int i = 0; i < matrix.Width; i++)
-        {
-            complexVector[i] = new ComplexVector(matrix.Height);
-
-            for (int j = 0; j < matrix.Height; j++)
-            {
-                complexVector[i][j] = matrix[j, i];
-            }
-        }
-
-        for (int i = 0; i < complexVector.Length; i++)
-        {
-            complexVector[i] = FFT.CalcFFT(complexVector[i]);
-        }
-
-        for (int i = 0; i < matrix.Width; i++)
-        {
-            for (int j = 0; j < matrix.Height; j++)
-            {
-                matrix[j, i] = complexVector[i][j];
-            }
-        }
+        for (int i = 0; i < matrix.Height; i++)
+            for (int j = 0; j < matrix.Width; j++)
+                matrix[i, j] = data[i, j];
 
         return matrix;
     }

@@ -51,8 +51,8 @@ public class GetSpectrEnerge
     /// <returns>Вектор амплитуд</returns>
     public Vector GetAmplFreq(Vector inp)
     {
-        FFT fft = new FFT(inp.Count);
-        Vector vect = fft.GetSpectrum(inp, n => WindowFunctions.Blackman(n, periodic: true));
+        Vector vect = Fourier.Forward(inp * (Vector)WindowFunctions.Blackman(inp.Count, periodic: true)).MagnitudeVector / (inp.Count / 2.0);
+        vect = vect.CutAndZero(inp.Count / 2);
         GetIntervalData(vect.Count * 2);
         return iD.GetVect(Functions.Summ, vect);
     }

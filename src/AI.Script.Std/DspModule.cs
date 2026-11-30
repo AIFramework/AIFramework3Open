@@ -29,7 +29,7 @@ public static class DspModule
         RequireNotEmpty(signal, "dsp.fft");
         context.CountAllocation(signal.Count * 2L);
 
-        ComplexVector spectrum = FFT.CalcFFT(signal);
+        ComplexVector spectrum = Fourier.Forward(signal);
         int half = spectrum.Count / 2;
 
         var amplitude = new Vector(half);

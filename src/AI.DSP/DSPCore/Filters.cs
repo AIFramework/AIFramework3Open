@@ -12,6 +12,7 @@ using AI.Statistics;
 using System;
 using System.Numerics;
 using Vector = AI.DataStructs.Algebraic.Vector;
+using AI.SignalProcessing;
 
 namespace AI.DSP.DSPCore;
 
@@ -29,14 +30,13 @@ public static class Filters
     /// <returns>Фильтрованный сигнал</returns>
 	public static Vector Filter(Vector st, Vector kw, bool mean = false)
     {
-        Vector newSt = st.CutAndZero(Functions.NextPow2(st.Count));
+        Vector newSt = st.Clone();
         double meanValue = newSt.Mean();
         newSt -= meanValue; // Убираем постоянную составляющую, чтобы избежать растекания спектра от нее
-        Vector newKw = kw.CutAndZero(newSt.Count / 2);
-        newKw = newKw.AddSimmetr();
-        ComplexVector Sw = FFT.CalcFFT(newSt);
+        Vector newKw = MirrorHalf(kw, newSt.Count);
+        ComplexVector Sw = Fourier.Forward(newSt);
         Sw *= newKw;
-        newSt = FFT.CalcIFFT(Sw).RealVector;
+        newSt = Fourier.Inverse(Sw).RealVector;
 
         if (mean)
             return newSt.CutAndZero(st.Count) + meanValue;
@@ -53,20 +53,47 @@ public static class Filters
     /// <returns>Фильтрованный сигнал</returns>
     public static Vector Filter(Vector st, ComplexVector kw, bool mean = false)
     {
-        Vector newSt = st.CutAndZero(Functions.NextPow2(st.Count));
+        Vector newSt = st.Clone();
         double meanValue = newSt.Mean();
         newSt -= meanValue; // Убираем постоянную составляющую, чтобы избежать растекания спектра от нее
-        ComplexVector newKw = kw.CutAndZero(newSt.Count / 2);
-        newKw = newKw.AddSimmetr();
-        ComplexVector Sw = FFT.CalcFFT(newSt);
+        ComplexVector newKw = MirrorHalf(kw, newSt.Count);
+        ComplexVector Sw = Fourier.Forward(newSt);
         Sw *= newKw;
-        newSt = FFT.CalcIFFT(Sw).RealVector;
+        newSt = Fourier.Inverse(Sw).RealVector;
 
         if (mean)
             return newSt.CutAndZero(st.Count) + meanValue;
         else
             return newSt.CutAndZero(st.Count);
     }
+    // Маска длины n по частотам k·fd/n, k = 0…n/2: вторая половина — зеркало (у комплексной — сопряжённое),
+    // чтобы фильтр вещественного сигнала оставался вещественным. Длина БПФ — длина сигнала, без дополнения до 2^k.
+    private static Vector MirrorHalf(Vector half, int n)
+    {
+        var mask = new Vector(n);
+
+        for (int k = 0; k <= n / 2 && k < half.Count; k++)
+        {
+            mask[k] = half[k];
+            if (k > 0) mask[n - k] = half[k];
+        }
+
+        return mask;
+    }
+
+    private static ComplexVector MirrorHalf(ComplexVector half, int n)
+    {
+        var mask = new ComplexVector(n);
+
+        for (int k = 0; k <= n / 2 && k < half.Count; k++)
+        {
+            mask[k] = half[k];
+            if (k > 0) mask[n - k] = Complex.Conjugate(half[k]);
+        }
+
+        return mask;
+    }
+
     /// <summary>
     /// Реализация колебательного контура
     /// </summary>
@@ -78,7 +105,7 @@ public static class Filters
     public static Vector FilterKontur(Vector st, double Q, double f0, int fd)
     {
         Complex j = new Complex(0, 1);
-        ComplexVector Sw = FFT.CalcFFT(st);
+        ComplexVector Sw = Fourier.Forward(st);
         ComplexVector kw = new ComplexVector(Sw.Count);
         Vector f = Signal.Frequency(kw.Count, fd);
 
@@ -89,7 +116,7 @@ public static class Filters
             kw[f.Count - i] = Complex.Conjugate(kw[i]);
 
         Sw = Sw * kw;
-        Vector newSt = FFT.CalcIFFT(Sw).RealVector;
+        Vector newSt = Fourier.Inverse(Sw).RealVector;
         return newSt.CutAndZero(st.Count);
     }
     /// <summary>

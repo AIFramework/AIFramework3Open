@@ -79,7 +79,7 @@ public sealed class ComputerVisionModule : ILibraryModule
                         { Choices = SpectrumChoices },
                     new("colorMode", "Режим", 0, 1, 0, 1, "", "Серое или цветное")
                         { Choices = ColorModeChoices },
-                    new("fftBackend", "Бэкенд FFT", 0, 1, 0, 1, "", "CPU (Parallel Fft64) или CUDA (cuFFT на GPU)")
+                    new("fftBackend", "Бэкенд FFT", 0, 1, 0, 1, "", "CPU (AI.SignalProcessing.Fourier) или CUDA (cuFFT на GPU)")
                         { Choices = FftBackendChoices },
                     new("_needsImage","",0,1,1,1),
                 ]),
@@ -93,14 +93,14 @@ public sealed class ComputerVisionModule : ILibraryModule
                     new("rHigh", "R-high (полос.)", 1, 100, 60, 1, "пикс.", "Верхняя частота полосового фильтра"),
                     new("colorMode", "Режим", 0, 1, 0, 1, "", "Серое или цветное")
                         { Choices = ColorModeChoices },
-                    new("fftBackend", "Бэкенд FFT", 0, 1, 0, 1, "", "CPU (Parallel Fft64) или CUDA (cuFFT на GPU)")
+                    new("fftBackend", "Бэкенд FFT", 0, 1, 0, 1, "", "CPU (AI.SignalProcessing.Fourier) или CUDA (cuFFT на GPU)")
                         { Choices = FftBackendChoices },
                     new("_needsImage","",0,1,1,1),
                 ]),
             new("fft_color_channels", "Спектр по каналам RGB", "Амплитудный спектр для каждого канала цветного изображения",
                 "AI.ComputerVision.FrequencyDomain.FFT2D", "FFT2D.md",
                 [
-                    new("fftBackend", "Бэкенд FFT", 0, 1, 0, 1, "", "CPU (Parallel Fft64) или CUDA (cuFFT на GPU)")
+                    new("fftBackend", "Бэкенд FFT", 0, 1, 0, 1, "", "CPU (AI.SignalProcessing.Fourier) или CUDA (cuFFT на GPU)")
                         { Choices = FftBackendChoices },
                     new("_needsImage","",0,1,1,1),
                 ]),

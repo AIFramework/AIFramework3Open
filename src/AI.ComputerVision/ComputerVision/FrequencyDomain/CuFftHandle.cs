@@ -8,7 +8,7 @@ namespace AI.ComputerVision.FrequencyDomain;
 /// </summary>
 public enum FftBackend
 {
-    /// <summary>CPU: Parallel.For + Fft64 (всегда доступен)</summary>
+    /// <summary>CPU: AI.SignalProcessing.Fourier (всегда доступен)</summary>
     Cpu = 0,
     /// <summary>GPU: cuFFT через CUDA Toolkit (требуется cufft64 + cudart64)</summary>
     Cuda = 1,
