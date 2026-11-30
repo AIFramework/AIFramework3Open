@@ -16,7 +16,7 @@ license texts and the NuGet packages the libraries depend on.
 
 Part of the source code for the IRR filter was taken from this repository. The [NWaves library](https://github.com/ar1st0crat/NWaves) was also added as a backend for signal processing. It is licensed under the MIT license.
 
-- **Где лежит:** `src/AI.DSP/BackEnds/DSP/NWaves/` (154 файла; файл лицензии автора `lic.txt` лежит там же)
+- **Где лежит:** `src/AI.DSP/BackEnds/DSP/NWaves/` (13 файлов кода и lic.txt после волны 5: чтение и запись WAV, дизайн КИХ методом окна и Ремеза; файл лицензии автора `lic.txt` лежит там же)
 - **В какой пакет входит:** `AI.DSP`
 
 ```

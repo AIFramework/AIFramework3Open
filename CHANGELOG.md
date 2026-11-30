@@ -6,6 +6,49 @@
 
 ## 2026-12-02
 
+### NWaves: удалены перенесённые и неиспользуемые части (М7, М8)
+
+Из вставленного кода NWaves (`src/AI.DSP/BackEnds/DSP/NWaves`) удалены 140 из 153 файлов (−18 846 строк): всё, что перенесено в каноны
+волны 5 (БПФ, окна, свёртки, ДКП, Гильберт, STFT, Савицкий — Голей, ресемплер, БИХ-дизайн и исполнители фильтров, полиномы
+передаточных функций), и всё, чем никто не пользовался. Удалено 134 публичных типа (по решению М7 — без периода `[Obsolete]`).
+
+Остались живые части (13 файлов и lic.txt, 13 типов): чтение и запись WAV для `audio.*` (`WaveFile`, `WaveFormat`, `Channels`,
+`IAudioContainer`, `DiscreteSignal`, `DiscreteSignalExtensions`), дизайн КИХ для `FiltersDecomp` (`DesignFilter` — только
+`FirWin*` и `FirEquiripple*`, `Remez`, `Window`, `WindowExtensions`, `WindowTypes`) и их помощники (`Guard`,
+`MemoryOperationExtensions`). Запись NWaves в THIRD-PARTY-NOTICES сохранена — код в поставке есть.
+
+| Место | Было | Стало |
+|---|---|---|
+| `ExDSP.Decimation` | `Operation.Decimate` NWaves: задержка ФНЧ не скомпенсирована, выход длиннее на хвост фильтра, частотой дискретизации передавалась длина вектора | `[Obsolete]`-адаптер над `ResamplerDesign.Standard(n, 1, 0,4)`: задержка скомпенсирована, длина ⌊N/n⌋, тон выше новой частоты Найквиста подавлен (< 1e-3) |
+| `DesignFilter` | также `Fir(…)` частотной выборкой, `FirLpToHp` и др., `DesignFilter.Iir/Sos` | удалены (БИХ — `AI.DSP.IIR.IirDesign`) |
+| `KaiserFir`, `MultipathChannel` | sinc из NWaves `MathUtilsDSP` и закрытая копия в Microwave | новый `SpecialFunctions.Sinc` в ядре (как `numpy.sinc`) |
+
+Удалённые публичные типы:
+
+- `NWaves.Audio`: `ByteConverter`
+- `NWaves.Audio.Interfaces`: `IAudioPlayer`, `IAudioRecorder`
+- `NWaves.Audio.Mci`: `Mci`, `MciAudioPlayer`, `MciAudioRecorder`
+- `NWaves.Filters`: `CombFeedbackFilter`, `CombFeedforwardFilter`, `DcRemovalFilter`, `DeEmphasisFilter`, `HilbertFilter`, `MedianFilter`, `MovingAverageFilter`, `MovingAverageRecursiveFilter`, `PreEmphasisFilter`, `RastaFilter`, `SavitzkyGolayFilter`, `ThiranFilter`, `WienerFilter`
+- `NWaves.Filters.Adaptive`: `AdaptiveFilter`, `LmfFilter`, `LmsFilter`, `NlmfFilter`, `NlmsFilter`, `RlsFilter`, `SignLmsFilter`, `VariableStepLmsFilter`
+- `NWaves.Filters.Base`: `FilterChain`, `FilterExtensions`, `FilteringMethod`, `FirFilter`, `IFilter`, `IMixable`, `IOnlineFilter`, `IirFilter`, `LtiFilter`, `OverlapAddFilter`, `StateSpace`, `StereoFilter`, `TransferFunction`, `ZiFilter`
+- `NWaves.Filters.Base64`: `FirFilter64`, `IFilter64`, `IOnlineFilter64`, `IirFilter64`, `ZiFilter64`
+- `NWaves.Filters.Bessel`: `BandPassFilter`, `BandStopFilter`, `HighPassFilter`, `LowPassFilter`, `PrototypeBessel`
+- `NWaves.Filters.BiQuad`: `AllPassFilter`, `BandPassFilter`, `BiQuadFilter`, `HighPassFilter`, `HighShelfFilter`, `LowPassFilter`, `LowShelfFilter`, `NotchFilter`, `PeakFilter`
+- `NWaves.Filters.Butterworth`: `BandPassFilter`, `BandStopFilter`, `HighPassFilter`, `LowPassFilter`, `PrototypeButterworth`
+- `NWaves.Filters.ChebyshevI`: `BandPassFilter`, `BandStopFilter`, `HighPassFilter`, `LowPassFilter`, `PrototypeChebyshevI`
+- `NWaves.Filters.ChebyshevII`: `BandPassFilter`, `BandStopFilter`, `HighPassFilter`, `LowPassFilter`, `PrototypeChebyshevII`
+- `NWaves.Filters.Elliptic`: `BandPassFilter`, `BandStopFilter`, `HighPassFilter`, `LowPassFilter`, `PrototypeElliptic`
+- `NWaves.Filters.Fda`: `FilterBanks`, `VtlnWarper`
+- `NWaves.Filters.OnePole`: `HighPassFilter`, `LowPassFilter`, `OnePoleFilter`
+- `NWaves.Filters.Polyphase`: `PolyphaseSystem`
+- `NWaves.Operations`: `EnvelopeFollower`, `GriffinLimReconstructor`, `HarmonicPercussiveSeparator`, `HpsMasking`, `Modulator`, `Operation`, `Resampler`, `SpectralSubtractor`
+- `NWaves.Operations.Convolution`: `ComplexConvolver`, `Convolver`, `OlaBlockConvolver`, `OlaBlockConvolver64`, `OlsBlockConvolver`, `OlsBlockConvolver64`
+- `NWaves.Operations.Tsm`: `PhaseLockingVocoder`, `PhaseVocoder`, `TsmAlgorithm`, `Wsola`
+- `NWaves.Signals`: `ComplexDiscreteSignal`, `ComplexDiscreteSignalExtensions`
+- `NWaves.Transforms`: `CepstralTransform`, `Dct1`, `Dct2`, `Dct3`, `Dct4`, `FastDct2`, `FastDct3`, `FastDct4`, `FastMdct`, `Fft`, `Fft64`, `Goertzel`, `HartleyTransform`, `HilbertTransform`, `IDct`, `MagnitudePhaseList`, `Mdct`, `MellinTransform`, `RealFft`, `RealFft64`, `Stft`
+- `NWaves.Transforms.Wavelets`: `Fwt`, `Wavelet`, `WaveletFamily`
+- `NWaves.Utils`: `Lpc`, `MathUtilsDSP`, `MatrixNWaves`, `Scale`
+
 ### ARIMA и экспоненциальное сглаживание — в AI.Econometrics (Д5)
 
 Модели перенесены из AI.Economics в AI.Econometrics: `ArimaModel` и `ExponentialSmoothingModel` возвращают

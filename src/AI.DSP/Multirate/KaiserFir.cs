@@ -1,5 +1,4 @@
 using System;
-using AI.BackEnds.DSP.NWaves.Utils;
 using AI.DataStructs.Algebraic;
 using AI.HighLevelFunctions;
 using AI.SignalProcessing;
@@ -75,7 +74,7 @@ public static class KaiserFir
         for (int i = 0; i < length; i++)
         {
             double n = i - ((length - 1) / 2.0);
-            h[i] = cutoff * MathUtilsDSP.Sinc(cutoff * n) * w[i];
+            h[i] = cutoff * SpecialFunctions.Sinc(cutoff * n) * w[i];
             sum += h[i];
         }
 

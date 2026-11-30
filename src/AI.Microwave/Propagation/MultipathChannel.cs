@@ -203,7 +203,7 @@ public sealed class MultipathChannel : IInterpretable
             double position = (path.DelaySeconds - origin) * sampleRate;
 
             for (int n = 0; n < length; n++)
-                response[n] += path.Gain * Sinc(n - position);
+                response[n] += path.Gain * AI.HighLevelFunctions.SpecialFunctions.Sinc(n - position);
         }
 
         return response;
@@ -335,7 +335,6 @@ public sealed class MultipathChannel : IInterpretable
         return double.PositiveInfinity;
     }
 
-    private static double Sinc(double x) => Math.Abs(x) < 1e-12 ? 1 : Math.Sin(Math.PI * x) / (Math.PI * x);
 
 }
 

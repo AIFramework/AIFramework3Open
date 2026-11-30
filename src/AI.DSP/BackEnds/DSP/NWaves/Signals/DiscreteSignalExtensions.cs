@@ -274,15 +274,5 @@ namespace AI.BackEnds.DSP.NWaves.Signals
                 }
             }
         }
-
-        /// <summary>
-        /// Method copies discrete signal samples into complex signal
-        /// </summary>
-        /// <param name="signal">Real-valued signal</param>
-        /// <returns>Corresponding complex-valued signal</returns>
-        public static ComplexDiscreteSignal ToComplex(this DiscreteSignal signal)
-        {
-            return new ComplexDiscreteSignal(signal.SamplingRate, signal.Samples.ToDoubles());
-        }
     }
 }

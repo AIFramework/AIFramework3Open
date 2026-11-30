@@ -16,16 +16,7 @@ public sealed partial class DspOneHomeRatchetTests
     private static readonly HashSet<string> Legacy =
     [
         "src/AI.ClassicMath/MathUtils/SpecialFunction/EllipticIntegral.cs",
-        "src/AI.DSP/BackEnds/DSP/NWaves/Filters/BiQuad/BiQuadFilter.cs",
-        "src/AI.DSP/BackEnds/DSP/NWaves/Filters/Butterworth/PrototypeButterworth.cs",
-        "src/AI.DSP/BackEnds/DSP/NWaves/Filters/ChebyshevI/PrototypeChebyshevI.cs",
-        "src/AI.DSP/BackEnds/DSP/NWaves/Filters/ChebyshevII/PrototypeChebyshevII.cs",
-        "src/AI.DSP/BackEnds/DSP/NWaves/Filters/Elliptic/PrototypeElliptic.cs",
-        "src/AI.DSP/BackEnds/DSP/NWaves/Filters/Fda/DesignFilter.Iir.cs",
-        "src/AI.DSP/BackEnds/DSP/NWaves/Filters/Fda/DesignFilter.Sos.cs",
         "src/AI.DSP/BackEnds/DSP/NWaves/Filters/Fda/DesignFilter.cs",
-        "src/AI.DSP/BackEnds/DSP/NWaves/Filters/Polyphase/PolyphaseSystem.cs",
-        "src/AI.DSP/BackEnds/DSP/NWaves/Operations/Resampler.cs",
         "src/AI.DSP/Oversampling/UpSampling.cs",
     ];
 

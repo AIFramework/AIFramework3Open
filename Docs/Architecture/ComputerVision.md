@@ -9,7 +9,7 @@
 | Проект | Зачем |
 |--------|--------|
 | **`AI`** | `Matrix`, `Vector`, `Tensor`, `ComplexVector`, активационные функции, статистика. |
-| **`AI.DSP`** | CPU-ядро FFT (`Fft64`), кепстральный анализ (`Cepstrum`). |
+| **`AI.DSP`** | кепстральный анализ (`Cepstrum`); CPU-ядро БПФ — `AI.SignalProcessing.Fourier` в ядре AI. |
 | **`AI.DataPrepaire`** | Пайплайн подготовки данных (пре-/постпроцессинг изображений). |
 | **`AI.ONNX`** | Извлечение признаков через ONNX-модели (`ImgOnnxExtractor`). |
 | **SkiaSharp 3.x** | Декодирование/кодирование изображений, `SKBitmap` <-> `Matrix`/`Tensor`. |
@@ -36,7 +36,7 @@
 
 | Значение | Бэкенд | Зависимость |
 |----------|--------|-------------|
-| `Cpu` | `Parallel.For` + `Fft64` (in-place, double) | Всегда доступен |
+| `Cpu` | `AI.SignalProcessing.Fourier.Transform2D` (размер изображения, без дополнения до 2^k) | Всегда доступен |
 | `Cuda` | cuFFT Z2Z через P/Invoke | `cufft64_10–12` + `cudart64` |
 
 Переключение прозрачно: методы `FFT2D.Forward(image, backend)` и `FFT2D.Inverse(..., backend)` при `Cuda` пытаются выполнить расчёт на GPU, при неудаче автоматически откатываются на CPU. Класс **`CudaFftInfo`** кэширует результат пробы при первом обращении (`IsAvailable`, `StatusMessage`). Поддерживаются CUDA Toolkit 10.1 – 12.

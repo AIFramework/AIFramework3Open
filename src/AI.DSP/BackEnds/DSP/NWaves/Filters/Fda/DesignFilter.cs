@@ -1,7 +1,4 @@
-﻿using AI.BackEnds.DSP.NWaves.Filters.Base;
-using AI.BackEnds.DSP.NWaves.Signals;
-using AI.BackEnds.DSP.NWaves.Transforms;
-using AI.BackEnds.DSP.NWaves.Utils;
+﻿using AI.BackEnds.DSP.NWaves.Utils;
 using AI.BackEnds.DSP.NWaves.Windows;
 using System;
 using System.Collections.Generic;
@@ -15,7 +12,7 @@ namespace AI.BackEnds.DSP.NWaves.Filters.Fda
     /// </summary>
     [Serializable]
 
-    public static partial class DesignFilter
+    public static class DesignFilter
     {
         /// <summary>
         /// Метод создания идеального КИХ-фильтра нижних частот с использованием метода весового окна с функцией sin(x)/x
@@ -196,155 +193,5 @@ namespace AI.BackEnds.DSP.NWaves.Filters.Fda
         {
             return new Remez(order, new[] { 0, fp1, fa1, fa2, fp2, 0.5 }, new[] { 1, 0.0, 1 }, new[] { wp1, wa, wp2 }).Design();
         }
-
-        /// <summary>
-        /// FIR filter design using frequency sampling method
-        /// </summary>
-        /// <param name="order">Filter order</param>
-        /// <param name="magnitudeResponse">Magnitude response</param>
-        /// <param name="phaseResponse">Phase response</param>
-        /// <param name="window">Окно</param>
-        /// <returns>FIR filter kernel</returns>
-        public static double[] Fir(int order,
-                                   double[] magnitudeResponse,
-                                   double[] phaseResponse = null,
-                                   WindowTypes window = WindowTypes.Blackman)
-        {
-            Guard.AgainstEvenNumber(order, "Порядок фильтра");
-
-            int fftSize = MathUtilsDSP.NextPowerOfTwo(magnitudeResponse.Length);
-
-            double[] real = phaseResponse == null ?
-                       magnitudeResponse.PadZeros(fftSize) :
-                       magnitudeResponse.Zip(phaseResponse, (m, p) => m * Math.Cos(p)).ToArray();
-
-            double[] imag = phaseResponse == null ?
-                       new double[fftSize] :
-                       magnitudeResponse.Zip(phaseResponse, (m, p) => m * Math.Sin(p)).ToArray();
-
-            Fft64 fft = new Fft64(fftSize);
-            fft.Inverse(real, imag);
-
-            double[] kernel = new double[order];
-
-            double compensation = 2.0 / fftSize;
-            int middle = order / 2;
-            for (int i = 0; i <= middle; i++)
-            {
-                kernel[i] = real[middle - i] * compensation;
-                kernel[i + middle] = real[i] * compensation;
-            }
-
-            kernel.ApplyWindow(window);
-
-            return kernel;
-        }
-
-        /// <summary>
-        /// FIR filter design using frequency sampling method
-        /// </summary>
-        /// <param name="order">Filter order</param>
-        /// <param name="frequencyResponse">Complex frequency response</param>
-        /// <param name="window">Окно</param>
-        /// <returns>FIR filter kernel</returns>
-        public static double[] Fir(int order, ComplexDiscreteSignal frequencyResponse, WindowTypes window = WindowTypes.Blackman)
-        {
-            return Fir(order, frequencyResponse.Real, frequencyResponse.Imag, window);
-        }
-
-        /// <summary>
-        /// FIR filter design using frequency sampling method (32-bit precision)
-        /// </summary>
-        /// <param name="order">Filter order</param>
-        /// <param name="magnitudeResponse">Magnitude response</param>
-        /// <param name="phaseResponse">Phase response</param>
-        /// <param name="window">Окно</param>
-        /// <returns>FIR filter kernel</returns>
-        public static double[] Fir(int order,
-                                   float[] magnitudeResponse,
-                                   float[] phaseResponse = null,
-                                   WindowTypes window = WindowTypes.Blackman)
-        {
-            Guard.AgainstEvenNumber(order, "Порядок фильтра");
-
-            int fftSize = MathUtilsDSP.NextPowerOfTwo(magnitudeResponse.Length);
-
-            float[] real = phaseResponse == null ?
-                       magnitudeResponse.PadZeros(fftSize) :
-                       magnitudeResponse.Zip(phaseResponse, (m, p) => (float)(m * Math.Cos(p))).ToArray();
-
-            float[] imag = phaseResponse == null ?
-                       new float[fftSize] :
-                       magnitudeResponse.Zip(phaseResponse, (m, p) => (float)(m * Math.Sin(p))).ToArray();
-
-            Fft fft = new Fft(fftSize);
-            fft.Inverse(real, imag);
-
-            double[] kernel = new double[order];
-
-            double compensation = 2.0 / fftSize;
-            int middle = order / 2;
-            for (int i = 0; i <= middle; i++)
-            {
-                kernel[i] = real[middle - i] * compensation;
-                kernel[i + middle] = real[i] * compensation;
-            }
-
-            kernel.ApplyWindow(window);
-
-            return kernel;
-        }
-
-
-        #region Convert LowPass FIR filter kernel between band forms
-
-        /// <summary>
-        /// Method for making HP filter from the linear-phase LP filter
-        /// </summary>
-        /// <param name="kernel"></param>
-        /// <returns></returns>
-        public static double[] FirLpToHp(double[] kernel)
-        {
-            Guard.AgainstEvenNumber(kernel.Length, "Порядок фильтра");
-
-            double[] kernelHp = kernel.Select(k => -k).ToArray();
-            kernelHp[kernelHp.Length / 2] += 1.0;
-            return kernelHp;
-        }
-
-        /// <summary>
-        /// Method for making LP filter from the linear-phase HP filter
-        /// (not different from FirLpToHp method)
-        /// </summary>
-        /// <param name="kernel"></param>
-        /// <returns></returns>
-        public static double[] FirHpToLp(double[] kernel)
-        {
-            return FirLpToHp(kernel);
-        }
-
-        /// <summary>
-        /// Method for making BS filter from the linear-phase BP filter
-        /// (not different from FirLpToHp method)
-        /// </summary>
-        /// <param name="kernel"></param>
-        /// <returns></returns>
-        public static double[] FirBpToBs(double[] kernel)
-        {
-            return FirLpToHp(kernel);
-        }
-
-        /// <summary>
-        /// Method for making BP filter from the linear-phase BS filter
-        /// (not different from FirLpToHp method)
-        /// </summary>
-        /// <param name="kernel"></param>
-        /// <returns></returns>
-        public static double[] FirBsToBp(double[] kernel)
-        {
-            return FirLpToHp(kernel);
-        }
-
-        #endregion
     }
 }

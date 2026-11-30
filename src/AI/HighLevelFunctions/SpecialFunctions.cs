@@ -104,6 +104,10 @@ public static class SpecialFunctions
         return sum;
     }
 
+    /// <summary>Нормированный sinc: <c>sin(πx)/(πx)</c>, в нуле — 1 (как <c>numpy.sinc</c>).</summary>
+    /// <param name="x">Аргумент</param>
+    public static double Sinc(double x) => Math.Abs(x) < 1e-12 ? 1.0 : Math.Sin(Math.PI * x) / (Math.PI * x);
+
     /// <summary>Интеграл Френеля <c>C(x) = ∫₀ˣ cos(πt²/2) dt</c></summary>
     /// <param name="x">Аргумент</param>
     public static double FresnelC(double x) => Fresnel(x).C;

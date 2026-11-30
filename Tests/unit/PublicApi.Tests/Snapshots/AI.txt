@@ -1251,6 +1251,7 @@ namespace AI.HighLevelFunctions
         public static double RegularizedBeta(double a, double b, double x, double complement) { }
         public static double RegularizedGammaP(double a, double x) { }
         public static double RegularizedGammaQ(double a, double x) { }
+        public static double Sinc(double x) { }
     }
 }
 namespace AI.Insights

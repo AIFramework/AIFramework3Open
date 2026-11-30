@@ -39,7 +39,6 @@ public sealed partial class MathOneHomeRatchetTests
         // [Obsolete]-адаптеры Erf, Erfc, LogGamma
         ["src/AI/Statistics/StatInference.cs"] = 3,
         // [Obsolete]-адаптер Factorial во вставленном NWaves
-        ["src/AI.DSP/BackEnds/DSP/NWaves/Utils/MathUtils.cs"] = 1,
         // Привязка math.factorial к канону: имя функции скрипта, а не реализация
         ["src/AI.Script.Std/MathModule.cs"] = 1,
         // Узлы символьного выражения erf и erfc: конструкторы типов, значение считает канон
@@ -326,7 +325,6 @@ public sealed partial class MathOneHomeRatchetTests
     private static readonly Dictionary<string, int> s_gcd = new(StringComparer.Ordinal)
     {
         ["src/AI/HighLevelFunctions/IntegerMath.cs"] = 1,
-        ["src/AI.DSP/BackEnds/DSP/NWaves/Utils/MathUtils.cs"] = 1,
     };
 
     [Fact]
@@ -411,12 +409,7 @@ public sealed partial class MathOneHomeRatchetTests
     private static readonly Dictionary<string, int> s_decibels = new(StringComparer.Ordinal)
     {
         ["src/AI/Units/Decibels.cs"] = 4,
-        ["src/AI.DSP/BackEnds/DSP/NWaves/Filters/ChebyshevI/PrototypeChebyshevI.cs"] = 1,
-        ["src/AI.DSP/BackEnds/DSP/NWaves/Filters/ChebyshevII/PrototypeChebyshevII.cs"] = 1,
-        ["src/AI.DSP/BackEnds/DSP/NWaves/Filters/Elliptic/PrototypeElliptic.cs"] = 4,
         ["src/AI.DSP/BackEnds/DSP/NWaves/Filters/Fda/Remez.cs"] = 2,
-        ["src/AI.DSP/BackEnds/DSP/NWaves/Operations/SpectralSubtractor.cs"] = 1,
-        ["src/AI.DSP/BackEnds/DSP/NWaves/Utils/Scale.cs"] = 7,
     };
 
     [Fact]
@@ -429,13 +422,12 @@ public sealed partial class MathOneHomeRatchetTests
     /// Оконные функции по формуле: коэффициенты Блэкмана (0,42 / 0,5), Хэмминга (0,53836 или 0,54 / 0,46),
     /// Ханна (0,5·(1 ∓ cos)), плоской вершины, Бартлетта — Ханна (0,62 / 0,48), окно Кайзера (I₀(β·√…)).
     /// Было 9 реализаций (AI.DSP WindowForFFT, NWaves Window, встроенный Блэкман Solvers.Math, окно в
-    /// KaiserFir), стала одна — <c>AI.SignalProcessing.WindowFunctions</c>. Остаток — окно Ханна внутри
-    /// устаревшего ресемплера NWaves, уходит вместе с ним.
+    /// KaiserFir), стала одна — <c>AI.SignalProcessing.WindowFunctions</c>. Окно Ханна внутри
+    /// устаревшего ресемплера NWaves ушло вместе с ним (этап 7).
     /// </summary>
     private static readonly Dictionary<string, int> s_windows = new(StringComparer.Ordinal)
     {
         ["src/AI/SignalProcessing/WindowFunctions.cs"] = 7,
-        ["src/AI.DSP/BackEnds/DSP/NWaves/Operations/Resampler.cs"] = 1,
     };
 
     [Fact]
@@ -494,14 +486,11 @@ public sealed partial class MathOneHomeRatchetTests
     /// <summary>
     /// Ядро ДКП по формуле: cos(π·k·(2n + 1)/(2N)) — множитель (2n + 1) в аргументе косинуса.
     /// Было 3 реализации (AI.DSP DCT — матрица, NWaves Dct2/FastDct2 через DCT2NWaveWrapper), стала одна —
-    /// <c>AI.SignalProcessing.Dct</c> (через ДПФ, формулы в тексте нет). Остаток — NWaves Dct2/3/4 без потребителей,
-    /// уходят с NWaves.
+    /// <c>AI.SignalProcessing.Dct</c> (через ДПФ, формулы в тексте нет). NWaves Dct2/3/4 удалены вместе с
+    /// перенесённым NWaves (этап 7).
     /// </summary>
     private static readonly Dictionary<string, int> s_dct = new(StringComparer.Ordinal)
     {
-        ["src/AI.DSP/BackEnds/DSP/NWaves/Transforms/Dct/Dct2.cs"] = 2,
-        ["src/AI.DSP/BackEnds/DSP/NWaves/Transforms/Dct/Dct3.cs"] = 2,
-        ["src/AI.DSP/BackEnds/DSP/NWaves/Transforms/Dct/Dct4.cs"] = 1,
     };
 
     [Fact]
@@ -609,7 +598,6 @@ public sealed partial class MathOneHomeRatchetTests
         // метод Дормана — Принса: другой метод, свои коэффициенты
         ["src/AI.ClassicMath/MathUtils/ODE/DormandPrince.cs"] = 1,
         // переменная с тем же именем в расчёте банка фильтров
-        ["src/AI.DSP/BackEnds/DSP/NWaves/Filters/Fda/FilterBanks.Specific.cs"] = 1,
     };
 
     [Fact]
