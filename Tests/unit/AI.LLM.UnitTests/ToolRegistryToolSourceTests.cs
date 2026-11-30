@@ -16,7 +16,7 @@ public class ToolRegistryToolSourceTests
     [Fact]
     public void ToolRegistryToolSource_GetTools_ExposesOneToolPerAttributedMethod()
     {
-        var source = ToolRegistryToolSource.FromObjects(new SampleTools());
+        var source = ToolRegistryToolSource.FromObjects(ToolTextResult.Success, new SampleTools());
 
         List<IReActTool> tools = source.GetTools(new ReActRunContext("вопрос")).ToList();
 
@@ -29,7 +29,7 @@ public class ToolRegistryToolSourceTests
     public void ToolRegistryToolSource_GetTools_SeesToolRegisteredAfterSourceWasBuilt()
     {
         var registry = ToolRegistry.FromObjects(new SampleTools());
-        var source = new ToolRegistryToolSource(registry);
+        var source = new ToolRegistryToolSource(registry, ToolTextResult.Success);
 
         // Имя инструмента может приходить из данных, а не из кода: реестр потокобезопасен и
         // допускает регистрацию во время работы. Набор читается на каждом прогоне, поэтому
@@ -52,7 +52,7 @@ public class ToolRegistryToolSourceTests
         var policy = new Fakes.FakeReActPolicy { Fallback = ReActDecision.Final("готово") };
         ReActEngine engine = ReActAgentBuilder.Create()
             .WithPolicy(policy)
-            .WithToolRegistry(registry)
+            .WithToolRegistry(registry, ToolTextResult.Success)
             .Build();
 
         await engine.RunAsync("первый прогон");
@@ -66,7 +66,7 @@ public class ToolRegistryToolSourceTests
     [Fact]
     public void ToolRegistryToolSource_GetTools_CarriesSchemaFromReflection()
     {
-        var source = ToolRegistryToolSource.FromObjects(new SampleTools());
+        var source = ToolRegistryToolSource.FromObjects(ToolTextResult.Success, new SampleTools());
 
         IReActTool add = source.GetTools(new ReActRunContext("вопрос")).Single(t => t.Name == "add_numbers");
 
@@ -78,7 +78,7 @@ public class ToolRegistryToolSourceTests
     [Fact]
     public async Task ToolRegistryToolSource_ExecuteAsync_WrapsPlainStringForSingleParameterTool()
     {
-        var source = ToolRegistryToolSource.FromObjects(new SampleTools());
+        var source = ToolRegistryToolSource.FromObjects(ToolTextResult.Success, new SampleTools());
         IReActTool echo = source.GetTools(new ReActRunContext("вопрос")).Single(t => t.Name == "echo");
 
         ReActToolOutcome outcome = await RunAsync(echo, "привет");
@@ -91,7 +91,7 @@ public class ToolRegistryToolSourceTests
     [Fact]
     public async Task ToolRegistryToolSource_ExecuteAsync_PassesJsonArgumentThrough()
     {
-        var source = ToolRegistryToolSource.FromObjects(new SampleTools());
+        var source = ToolRegistryToolSource.FromObjects(ToolTextResult.Success, new SampleTools());
         IReActTool add = source.GetTools(new ReActRunContext("вопрос")).Single(t => t.Name == "add_numbers");
 
         ReActToolOutcome outcome = await RunAsync(add, """{"a":2,"b":3}""");
@@ -103,7 +103,7 @@ public class ToolRegistryToolSourceTests
     [Fact]
     public async Task ToolRegistryToolSource_ExecuteAsync_ReportsToolFailureAsFailedOutcome()
     {
-        var source = ToolRegistryToolSource.FromObjects(new SampleTools());
+        var source = ToolRegistryToolSource.FromObjects(ToolTextResult.Success, new SampleTools());
         IReActTool echo = source.GetTools(new ReActRunContext("вопрос")).Single(t => t.Name == "echo");
 
         ReActToolOutcome outcome = await RunAsync(echo, "взорвись");
@@ -121,7 +121,7 @@ public class ToolRegistryToolSourceTests
 
         ReActEngine engine = ReActAgentBuilder.Create()
             .WithPolicy(policy)
-            .WithAttributedTools(new SampleTools())
+            .WithAttributedTools(new SampleTools(), ToolTextResult.Success)
             .Build();
 
         ReActResult result = await engine.RunAsync("скажи что-нибудь");

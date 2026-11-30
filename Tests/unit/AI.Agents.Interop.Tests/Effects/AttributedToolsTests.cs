@@ -14,7 +14,7 @@ public sealed class AttributedToolsTests
     [Fact]
     public void WithAttribute_SpecCarriesActionAndIdempotency()
     {
-        IToolSet set = AttributedTools.AsToolSet([new Mailer()]);
+        IToolSet set = AttributedTools.AsToolSet([new Mailer()], ToolTextResult.Success);
 
         ToolSpec send = set.Available.Single(s => s.Name == "send_mail");
         Assert.Equal(ToolAction.Irreversible, send.Action);
@@ -29,7 +29,7 @@ public sealed class AttributedToolsTests
     public void WithoutAttribute_UnknownOnBothAxes_AndOneWarningPerTool()
     {
         var log = new CapturingLog();
-        IToolSet set = AttributedTools.AsToolSet([new Mailer()], log.Logger);
+        IToolSet set = AttributedTools.AsToolSet([new Mailer()], ToolTextResult.Success, log.Logger);
 
         for (int i = 0; i < 3; i++)
         {
@@ -47,7 +47,7 @@ public sealed class AttributedToolsTests
     [Fact]
     public void ReadAndIdempotent_NeverAppearByThemselves()
     {
-        IToolSet set = AttributedTools.AsToolSet([new Plain()]);
+        IToolSet set = AttributedTools.AsToolSet([new Plain()], ToolTextResult.Success);
 
         Assert.All(set.Available, spec =>
         {
@@ -61,14 +61,14 @@ public sealed class AttributedToolsTests
     [Fact]
     public void EffectWithoutAgentTool_IsAnError()
     {
-        var error = Assert.Throws<ArgumentException>(() => AttributedTools.AsToolSet([new Orphan()]));
+        var error = Assert.Throws<ArgumentException>(() => AttributedTools.AsToolSet([new Orphan()], ToolTextResult.Success));
         Assert.Contains("Orphan.Forgotten", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task Calls_GoThroughRegistry()
     {
-        IToolSet set = AttributedTools.AsToolSet([new Mailer()]);
+        IToolSet set = AttributedTools.AsToolSet([new Mailer()], ToolTextResult.Success);
 
         ToolResult result = Kit.Result(await Kit.ReadAll(set.CallAsync(
             new ToolCall { Id = "c1", Name = "send_mail", Arguments = Kit.Json("""{"to":"a@example.org"}""") },
@@ -82,7 +82,7 @@ public sealed class AttributedToolsTests
     public async Task AttributedSet_ThroughGate_DoesNotResendMail()
     {
         var mailer = new Mailer();
-        var gate = new EffectGate(AttributedTools.AsToolSet([mailer]));
+        var gate = new EffectGate(AttributedTools.AsToolSet([mailer], ToolTextResult.Success));
         var call = new ToolCall { Id = "c1", Name = "send_mail", Arguments = Kit.Json("""{"to":"a@example.org"}""") };
 
         await Kit.ReadAll(gate.CallAsync(call, Kit.Context()));

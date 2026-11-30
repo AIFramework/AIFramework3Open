@@ -164,11 +164,11 @@ Num("F{1/(1+x⁴)} при ω=0 = π/√2", ParseSpectrum(dc, "ω=0.000"), System
 Has("для затухающей функции окно не применяется", dc, "без окна");
 
 Console.WriteLine("\n--- Б.3 шаг численной производной ---");
-var derivative = NumericalEquationSolver.NumericalDerivative(System.Math.Sin);
+Func<double, double> derivative = x => AI.HighLevelFunctions.NumericalDifferentiation.Derivative(System.Math.Sin, x);
 Num("d/dx sin(x) при x=1", derivative(1.0), System.Math.Cos(1.0), 1e-9);
 // При больших |x| шаг масштабируется (иначе x±h не различимы в double),
 // и точность ограничена уже обрезанием ряда, а не округлением: ~h²/6 ≈ 6e-6.
-Num("d/dx sin(x) при x=1000", NumericalEquationSolver.NumericalDerivative(System.Math.Sin)(1000.0),
+Num("d/dx sin(x) при x=1000", AI.HighLevelFunctions.NumericalDifferentiation.Derivative(System.Math.Sin, 1000.0),
     System.Math.Cos(1000.0), 1e-5);
 
 Console.WriteLine("\n--- Б.4 корни не подменяются соседними ---");

@@ -8,6 +8,8 @@ using AI.LLM.Infrastructure.Http;
 using AI.LLM.Services.LLM;
 using Xunit;
 
+#pragma warning disable CS0618 // проверяется устаревший ClassifierWithLLM (адаптер прежнего входа)
+
 namespace AI.LLM.UnitTests;
 
 /// <summary>

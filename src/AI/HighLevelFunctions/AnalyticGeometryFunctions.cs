@@ -155,7 +155,7 @@ public static class AnalyticGeometryFunctions
     /// <param name="centr">Центр</param>
     public static Vector L2DistancesPoints2Center(IEnumerable<Vector> points, Vector centr)
     {
-        Vector dists = points.Select(point => DistanceFromAToB(point, centr)).ToArray();
+        Vector dists = points.Select(point => AI.Distances.BaseDist.EuclideanDistance(point, centr)).ToArray();
         return dists;
     }
 
@@ -168,7 +168,7 @@ public static class AnalyticGeometryFunctions
     public static Vector L2DistancesPoints2Center(IEnumerable<Vector> points)
     {
         Vector centr = Vector.Mean(points.ToArray());
-        Vector dists = points.Select(point => DistanceFromAToB(point, centr)).ToArray();
+        Vector dists = points.Select(point => AI.Distances.BaseDist.EuclideanDistance(point, centr)).ToArray();
         return dists;
     }
 

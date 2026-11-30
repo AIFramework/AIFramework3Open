@@ -206,7 +206,7 @@ public static partial class GeometryDemoRunner
         var R = RndMatrix(rng, n, n, 2);
         var A = R.Transpose() * R;
         for (int i = 0; i < n; i++) A[i, i] += n;
-        var L = AI.ClassicMath.MatrixUtils.Cholesky.Decompose(A);
+        var L = AI.HighLevelFunctions.CholeskyDecomposition.Decompose(A);
         var sb = new StringBuilder();
         sb.AppendLine("A (SPD) ="); FmtMat(sb, A);
         sb.AppendLine("L ="); FmtMat(sb, L);

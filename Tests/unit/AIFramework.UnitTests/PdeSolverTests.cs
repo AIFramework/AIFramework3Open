@@ -124,7 +124,7 @@ public class PdeSolverTests
         var upper = new Vector(1.0, 1.0, 0.0);
         var right = new Vector(4.0, 8.0, 8.0);
 
-        Vector solution = IterativeSolvers.SolveTridiagonal(lower, diagonal, upper, right);
+        Vector solution = AI.ClassicMath.MatrixUtils.Tridiagonal.Solve(lower, diagonal, upper, right);
 
         Assert.Equal(1.0, solution[0], tolerance: 1e-12);
         Assert.Equal(2.0, solution[1], tolerance: 1e-12);

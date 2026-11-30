@@ -228,7 +228,7 @@ public sealed class GeometryModule : LibraryModuleBase
                     ]),
                 new AlgoDef("cholesky_demo", "Холецкий",
                     "A = LLᵀ для симметричных положительно определённых матриц",
-                    "AI.ClassicMath.MatrixUtils.Cholesky",
+                    "AI.HighLevelFunctions.CholeskyDecomposition",
                     "cholesky.md",
                     [
                         new AlgoParam("n", "Размер", 2, 6, 3, 1, "", "Размер SPD-матрицы"),
