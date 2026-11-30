@@ -58,8 +58,7 @@ flowchart TB
   ML --> KNN
   AI --> FUZZ
   FUZZ --> ML
-  ML --> DSP
-  KNN --> DSP
+  AI --> DSP
   DSP --> CV
   AI --> Charts
   DSP --> Charts

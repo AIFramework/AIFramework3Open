@@ -45,6 +45,20 @@ public static partial class FunctionsForEachElements
 
         return A;
     }
+    /// <summary>
+    /// Ступенька Хевисайда с порогом: 1, если значение не меньше порога, иначе 0. Единственная реализация;
+    /// <c>ActivationFunctions.Threshold</c> в AI.ML и маски частот AI.DSP берут её отсюда.
+    /// </summary>
+    /// <param name="Inp">Вектор значений</param>
+    /// <param name="threshold">Порог</param>
+    public static Vector Heaviside(Vector Inp, double threshold = 0)
+    {
+        Vector A = new Vector(Inp.Count);
+        for (int i = 0; i < Inp.Count; i++)
+            A[i] = Inp[i] >= threshold ? 1 : 0;
+
+        return A;
+    }
     #endregion
 
     #region Утилиты (Matrix)

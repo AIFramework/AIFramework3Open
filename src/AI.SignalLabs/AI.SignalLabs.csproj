@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AI.DSP\AI.DSP.csproj" />
+    <!-- Поиск формант по Уэлчу сглаживает спектр регрессией KNN; перенесён из AI.DSP, чтобы та опиралась только на ядро -->
+    <ProjectReference Include="..\AI.KNN\AI.KNN.csproj" />
     <ProjectReference Include="..\AI\AI.csproj" />
   </ItemGroup>
 

@@ -1,5 +1,15 @@
 [assembly: System.Reflection.AssemblyMetadata("RepositoryUrl", "https://github.com/AIFramework/AIFramework3Open")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v9.0", FrameworkDisplayName=".NET 9.0")]
+namespace AI.DSP.Analyse
+{
+    public static class WelchFormantFinder
+    {
+        public static AI.DataStructs.Algebraic.Vector MaxIntervals;
+        public static AI.DataStructs.Algebraic.Vector MinIntervals;
+        public static AI.DataStructs.Algebraic.Vector FindFormants(AI.DataStructs.Algebraic.Vector welchData, AI.DataStructs.Algebraic.Vector freqs, double thresholdFactor = 1, double smoothParam = 0.03) { }
+        public static AI.DataStructs.Algebraic.Vector SignalSmooth(AI.DataStructs.Algebraic.Vector signal, int k = 10) { }
+    }
+}
 namespace AI.SignalLab.AGC.CustomAGC
 {
     public class LogAGC : AI.SignalLab.AGC.DirectAGC

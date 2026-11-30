@@ -8,8 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\AI.KNN\AI.KNN.csproj" />
-    <ProjectReference Include="..\AI.ML\AI.ML.csproj" />
+    <!-- AI.DSP опирается только на ядро (решение М12): поиск формант с KNN — в AI.SignalLabs -->
+    <ProjectReference Include="..\AI\AI.csproj" />
   </ItemGroup>
 
 </Project>

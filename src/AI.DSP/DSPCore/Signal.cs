@@ -158,7 +158,7 @@ public static class Signal
     /// <returns>Отсчеты сигнала</returns>
     public static Vector Rect(Vector t, double A, double f, double fi)
     {
-        return A * ActivationFunctions.Threshold(Sin(t, 1, f, fi), 0.1);
+        return A * FunctionsForEachElements.Heaviside(Sin(t, 1, f, fi), 0.1);
     }
 
     /// <summary>
@@ -171,7 +171,7 @@ public static class Signal
     /// <returns>Отсчеты сигнала</returns>
     public static Vector Rect(Vector t, Vector A, double f, double fi)
     {
-        return A * ActivationFunctions.Threshold(Sin(t, 1, f, fi), 0.1);
+        return A * FunctionsForEachElements.Heaviside(Sin(t, 1, f, fi), 0.1);
     }
 
     /// <summary>
@@ -184,7 +184,7 @@ public static class Signal
     /// <returns>Отсчеты сигнала</returns>
     public static Vector Rect(Vector t, double A, Vector f, double fi)
     {
-        return A * ActivationFunctions.Threshold(Sin(t, 1, f, fi), 0.1);
+        return A * FunctionsForEachElements.Heaviside(Sin(t, 1, f, fi), 0.1);
     }
 
     /// <summary>
@@ -197,7 +197,7 @@ public static class Signal
     /// <returns>Отсчеты сигнала</returns>
     public static Vector Rect(Vector t, double A, double f, Vector fi)
     {
-        return A * ActivationFunctions.Threshold(Sin(t, 1, f, fi), 0.1);
+        return A * FunctionsForEachElements.Heaviside(Sin(t, 1, f, fi), 0.1);
     }
 
 
@@ -210,7 +210,7 @@ public static class Signal
     /// <returns>Отсчеты сигнала</returns>
     public static Vector Rect(Vector t, double A, double f)
     {
-        return A * ActivationFunctions.Threshold(Sin(t, 1, f), 0.1);
+        return A * FunctionsForEachElements.Heaviside(Sin(t, 1, f), 0.1);
     }
 
 
@@ -223,7 +223,7 @@ public static class Signal
     /// <returns>Отсчеты сигнала</returns>
     public static Vector Rect(Vector t, double A, Vector f)
     {
-        return A * ActivationFunctions.Threshold(Sin(t, 1, f), 0.1);
+        return A * FunctionsForEachElements.Heaviside(Sin(t, 1, f), 0.1);
     }
 
 
@@ -236,7 +236,7 @@ public static class Signal
     /// <returns>Отсчеты сигнала</returns>
     public static Vector Rect(Vector t, Vector A, double f)
     {
-        return A * ActivationFunctions.Threshold(Sin(t, 1, f), 0.1);
+        return A * FunctionsForEachElements.Heaviside(Sin(t, 1, f), 0.1);
     }
 
 
@@ -248,7 +248,7 @@ public static class Signal
     /// <returns>Отсчеты сигнала</returns>
     public static Vector Rect(Vector t, double f)
     {
-        return ActivationFunctions.Threshold(Sin(t, f), 0.1);
+        return FunctionsForEachElements.Heaviside(Sin(t, f), 0.1);
     }
 
     /// <summary>
@@ -259,7 +259,7 @@ public static class Signal
     /// <returns>Отсчеты сигнала</returns>
     public static Vector Rect(Vector t, Vector f)
     {
-        return ActivationFunctions.Threshold(Sin(t, f), 0.1);
+        return FunctionsForEachElements.Heaviside(Sin(t, f), 0.1);
     }
     #endregion
 

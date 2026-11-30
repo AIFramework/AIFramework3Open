@@ -103,7 +103,7 @@ public static class Filters
     {
         Vector freq = Signal.Frequency(signal.Count, fd);
         double srNew = Statistic.MaximalValue(freq) - sr;
-        Vector kw = ActivationFunctions.Threshold(freq, srNew).Revers();
+        Vector kw = FunctionsForEachElements.Heaviside(freq, srNew).Revers();
         return Filter(signal, kw, true);
     }
     /// <summary>
@@ -158,7 +158,7 @@ public static class Filters
     public static Vector FilterHigh(Vector signal, double sr, int fd)
     {
         Vector freq = Signal.Frequency(signal.Count, fd);
-        Vector kw = ActivationFunctions.Threshold(freq, sr);
+        Vector kw = FunctionsForEachElements.Heaviside(freq, sr);
         return Filter(signal, kw);
     }
     /// <summary>
@@ -199,13 +199,13 @@ public static class Filters
 
 
         if (afh == AFHType.High)
-            kw = ActivationFunctions.Threshold(f, param[0]).CutAndZero(kw.Count);
+            kw = FunctionsForEachElements.Heaviside(f, param[0]).CutAndZero(kw.Count);
 
 
         if (afh == AFHType.Low)
         {
             double srNew = f[f.Count - 1] - param[0];
-            kw = ActivationFunctions.Threshold(f, srNew).Revers().CutAndZero(kw.Count); ;
+            kw = FunctionsForEachElements.Heaviside(f, srNew).Revers().CutAndZero(kw.Count); ;
         }
 
 

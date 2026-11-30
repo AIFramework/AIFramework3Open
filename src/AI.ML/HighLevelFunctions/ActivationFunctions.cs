@@ -71,16 +71,7 @@ public static class ActivationFunctions
     /// <param name="Inp">Входной вектор</param>
     /// <param name="threshold">Порог</param>
     public static Vector Threshold(Vector Inp, double threshold = 0)
-    {
-        Vector A = new Vector(Inp.Count);
-        for (int i = 0; i < Inp.Count; i++)
-            if (Inp[i] >= threshold)
-                A[i] = 1;
-            else
-                A[i] = 0;
-
-        return A;
-    }
+        => FunctionsForEachElements.Heaviside(Inp, threshold);
     /// <summary>
     /// Ограничение сверху и снизу
     /// </summary>

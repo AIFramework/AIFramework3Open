@@ -10,7 +10,7 @@ namespace AIFramework.UnitTests.Dsp;
 /// </summary>
 public sealed partial class DspOneHomeRatchetTests
 {
-    private static readonly string[] Homes = ["src/AI.DSP/Multirate/", "src/AI.DSP/IIR/", "src/AI.ClassicMath/MathUtils/SpecialFunction/"];
+    private static readonly string[] Homes = ["src/AI.DSP/Multirate/", "src/AI.DSP/IIR/", "src/AI.ClassicMath/MathUtils/SpecialFunction/", "src/AI/MathUtils/SpecialFunction/"];
 
     // Унаследованные файлы; список только сокращается
     private static readonly HashSet<string> Legacy =

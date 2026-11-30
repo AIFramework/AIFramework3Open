@@ -6,6 +6,17 @@
 
 ## 2026-12-01
 
+### AI.DSP опирается только на ядро (М12)
+
+Результаты функций не меняются; меняется, из какой сборки берутся типы (полные имена прежние):
+
+| Тип | Было | Стало |
+|---|---|---|
+| `AI.DSP.Analyse.WelchFormantFinder` | AI.DSP | AI.SignalLabs (ссылается на AI.KNN) |
+| `AI.MathUtils.SpecialFunction.EllipticFunctions` | AI.ClassicMath | ядро AI |
+| `ActivationFunctions.Threshold` (AI.ML) | своя реализация | вызывает новую `FunctionsForEachElements.Heaviside` ядра; AI.DSP берёт её напрямую |
+| AI.DSP | ссылки на AI.ML и AI.KNN (и транзитивно ClassicMath) | одна ссылка — AI; проекты, бравшие типы AI.ML через AI.DSP, подключают AI.ML сами |
+
 ### Статистика рядов в ядре: АКФ, скользящее и экспоненциальное среднее (Д6)
 
 Новые единственные реализации: `Statistic.Autocorrelation` / `AutocorrelationAt` (как statsmodels `acf`, adjusted=False),

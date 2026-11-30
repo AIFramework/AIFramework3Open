@@ -1630,13 +1630,6 @@ namespace AI.DSP.Analyse
         public AI.DataStructs.Algebraic.Vector HalfFreq { get; }
         public AI.DataStructs.Algebraic.Vector HalfPSD { get; }
     }
-    public static class WelchFormantFinder
-    {
-        public static AI.DataStructs.Algebraic.Vector MaxIntervals;
-        public static AI.DataStructs.Algebraic.Vector MinIntervals;
-        public static AI.DataStructs.Algebraic.Vector FindFormants(AI.DataStructs.Algebraic.Vector welchData, AI.DataStructs.Algebraic.Vector freqs, double thresholdFactor = 1, double smoothParam = 0.03) { }
-        public static AI.DataStructs.Algebraic.Vector SignalSmooth(AI.DataStructs.Algebraic.Vector signal, int k = 10) { }
-    }
     [System.Serializable]
     public enum WelchPSDType : byte
     {

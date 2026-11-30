@@ -1091,6 +1091,7 @@ namespace AI.HighLevelFunctions
         public static AI.DataStructs.Algebraic.Vector GenerateTheSequence(double began, double step, double end) { }
         public static AI.DataStructs.Algebraic.Vector GradToRad(AI.DataStructs.Algebraic.Vector Inp) { }
         public static double GradToRad(double grad) { }
+        public static AI.DataStructs.Algebraic.Vector Heaviside(AI.DataStructs.Algebraic.Vector Inp, double threshold = 0) { }
         public static AI.DataStructs.Algebraic.Matrix Ln(AI.DataStructs.Algebraic.Matrix inp) { }
         public static AI.DataStructs.Algebraic.Vector Ln(AI.DataStructs.Algebraic.Vector Inp) { }
         public static AI.DataStructs.Algebraic.Matrix Log10(AI.DataStructs.Algebraic.Matrix inp) { }
@@ -1295,6 +1296,20 @@ namespace AI.Insights
         Neutral = 2,
         Warning = 3,
         Critical = 4,
+    }
+}
+namespace AI.MathUtils.SpecialFunction
+{
+    public static class EllipticFunctions
+    {
+        public static double CompleteK(double m) { }
+        public static double CompleteKm1(double p) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Sn",
+                "Cn",
+                "Dn",
+                "Phi"})]
+        public static System.ValueTuple<double, double, double, double> Jacobi(double u, double m) { }
     }
 }
 namespace AI.Statistics
