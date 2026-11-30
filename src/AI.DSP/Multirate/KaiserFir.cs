@@ -1,6 +1,8 @@
 using System;
 using AI.BackEnds.DSP.NWaves.Utils;
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
+using AI.SignalProcessing;
 
 namespace AI.DSP.Multirate;
 
@@ -10,24 +12,11 @@ namespace AI.DSP.Multirate;
 public static class KaiserFir
 {
     /// <summary>
-    /// Модифицированная функция Бесселя первого рода нулевого порядка, ряд (2.9): Σ (x/2)^{2k} / (k!)².
+    /// Модифицированная функция Бесселя первого рода нулевого порядка, ряд (2.9).
     /// </summary>
-    /// <remarks>В исходном ноутбуке автора знаменатель был k!(k+1)! (таблица 3.1); здесь — верный ряд.</remarks>
     /// <param name="x">Аргумент.</param>
-    public static double BesselI0(double x)
-    {
-        double q = x * x / 4;
-        double term = 1;
-        double sum = 1;
-
-        for (int k = 1; term > sum * 1e-17; k++)
-        {
-            term *= q / ((double)k * k);
-            sum += term;
-        }
-
-        return sum;
-    }
+    [Obsolete("Используйте AI.HighLevelFunctions.SpecialFunctions.BesselI0 — единственную реализацию.")]
+    public static double BesselI0(double x) => SpecialFunctions.BesselI0(x);
 
     /// <summary>
     /// Параметр окна Кайзера по затуханию в полосе задерживания (Kaiser, 1974; при A &gt; 50 дБ — формула (2.18)).
@@ -65,21 +54,10 @@ public static class KaiserFir
     }
 
     /// <summary>
-    /// Окно Кайзера (2.8) длины n.
+    /// Окно Кайзера (2.8) длины n, симметричное.
     /// </summary>
-    public static Vector Window(int length, double beta)
-    {
-        var w = new double[length];
-        double i0Beta = BesselI0(beta);
-
-        for (int i = 0; i < length; i++)
-        {
-            double r = length == 1 ? 0 : (2.0 * i / (length - 1)) - 1;
-            w[i] = BesselI0(beta * Math.Sqrt(Math.Max(0, 1 - (r * r)))) / i0Beta;
-        }
-
-        return new Vector(w);
-    }
+    [Obsolete("Используйте AI.SignalProcessing.WindowFunctions.Kaiser — единственную реализацию.")]
+    public static Vector Window(int length, double beta) => WindowFunctions.Kaiser(length, beta);
 
     /// <summary>
     /// ФНЧ методом окна: sinc с окном Кайзера, нормированный на сумму коэффициентов.
@@ -90,7 +68,7 @@ public static class KaiserFir
     /// <param name="gain">Коэффициент передачи на нулевой частоте (P для интерполятора).</param>
     public static Vector LowPass(int length, double cutoff, double beta, double gain = 1.0)
     {
-        Vector w = Window(length, beta);
+        Vector w = WindowFunctions.Kaiser(length, beta);
         var h = new double[length];
         double sum = 0;
 

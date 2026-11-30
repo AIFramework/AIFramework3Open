@@ -8,6 +8,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using AI.Units;
+using AI.SignalProcessing;
 
 namespace AI.Charts.Forms;
 
@@ -397,7 +398,7 @@ public partial class FormChart : Form
     public void AddSpectrum(Vector x, Vector y, Color color, string name)
     {
         double dt = Statistic.MeanStep2(x);
-        Vector magn = FFT.CalcFFT(y * WindowForFFT.HammingWindow(y.Count)).MagnitudeVector;
+        Vector magn = FFT.CalcFFT(y * (Vector)WindowFunctions.Hamming(y.Count, periodic: true)).MagnitudeVector;
         Vector f = Signal.Frequency(magn.Count, 1.0 / dt);
         magn = magn.CutAndZero(magn.Count / 2);
         magn /= magn.Count;

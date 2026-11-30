@@ -11,10 +11,14 @@ internal static class DspGolden
 {
     private static readonly Lazy<JsonElement> MultirateData = new(() => Load("multirate.json"));
     private static readonly Lazy<JsonElement> IirData = new(() => Load("iir.json"));
+    private static readonly Lazy<JsonElement> PrimitivesData = new(() => Load("primitives.json"));
 
     public static JsonElement Multirate => MultirateData.Value;
 
     public static JsonElement Iir => IirData.Value;
+
+    /// <summary>Эталоны примитивов ядра: окна, БПФ, свёртка (Tools/DspGolden/export_primitives_golden.py).</summary>
+    public static JsonElement Primitives => PrimitivesData.Value;
 
     public static double[] Doubles(this JsonElement e) => [.. e.EnumerateArray().Select(v => v.GetDouble())];
 

@@ -9,6 +9,7 @@
 using AI.DataStructs.Algebraic;
 using System;
 using System.Collections.Generic;
+using AI.SignalProcessing;
 
 namespace AI.DSP.DSPCore;
 
@@ -51,7 +52,7 @@ public class GetSpectrEnerge
     public Vector GetAmplFreq(Vector inp)
     {
         FFT fft = new FFT(inp.Count);
-        Vector vect = fft.GetSpectrum(inp, WindowForFFT.BlackmanWindow);
+        Vector vect = fft.GetSpectrum(inp, n => WindowFunctions.Blackman(n, periodic: true));
         GetIntervalData(vect.Count * 2);
         return iD.GetVect(Functions.Summ, vect);
     }

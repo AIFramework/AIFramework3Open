@@ -1929,9 +1929,16 @@ namespace AI.DSP.DSPCore
     [System.Serializable]
     public static class WindowForFFT
     {
+        [System.Obsolete("Используйте AI.SignalProcessing.WindowFunctions.Blackman (periodic: true — для сп" +
+            "ектрального анализа).")]
         public static AI.DataStructs.Algebraic.Vector BlackmanWindow(int windowSize) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.WindowFunctions.Hamming (periodic: true — для спе" +
+            "ктрального анализа).")]
         public static AI.DataStructs.Algebraic.Vector HammingWindow(int windowSize) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.WindowFunctions.Hann (periodic: true — для спектр" +
+            "ального анализа).")]
         public static AI.DataStructs.Algebraic.Vector HannWindow(int windowSize) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.WindowFunctions.Rectangular.")]
         public static AI.DataStructs.Algebraic.Vector RectWindow(int windowSize) { }
     }
 }
@@ -2235,11 +2242,14 @@ namespace AI.DSP.Multirate
     }
     public static class KaiserFir
     {
+        [System.Obsolete("Используйте AI.HighLevelFunctions.SpecialFunctions.BesselI0 — единственную реализ" +
+            "ацию.")]
         public static double BesselI0(double x) { }
         public static double Beta(double attenuationDb) { }
         public static int Length(double attenuationDb, double transitionWidth) { }
         public static AI.DataStructs.Algebraic.Vector LowPass(int length, double cutoff, double beta, double gain = 1) { }
         public static AI.DataStructs.Algebraic.Vector LowPass(double sampleRate, double passEdge, double stopEdge, double attenuationDb, double gain = 1) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.WindowFunctions.Kaiser — единственную реализацию.")]
         public static AI.DataStructs.Algebraic.Vector Window(int length, double beta) { }
     }
     public sealed class LagrangeKernel : AI.DSP.Multirate.InterpolationKernel

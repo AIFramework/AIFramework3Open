@@ -409,13 +409,11 @@ public static partial class AdvancedSolver
 
             var samples = new System.Numerics.Complex[N];
             double windowSum = 0;
+            double[] blackman = windowed ? AI.SignalProcessing.WindowFunctions.Blackman(N) : AI.SignalProcessing.WindowFunctions.Rectangular(N);
 
             for (int n = 0; n < N; n++)
             {
-                double window = windowed
-                    ? 0.42 - (0.5 * System.Math.Cos(2 * System.Math.PI * n / (N - 1)))
-                           + (0.08 * System.Math.Cos(4 * System.Math.PI * n / (N - 1)))
-                    : 1.0;
+                double window = blackman[n];
                 windowSum += window;
                 samples[n] = new System.Numerics.Complex(values[n] * window, 0);
             }

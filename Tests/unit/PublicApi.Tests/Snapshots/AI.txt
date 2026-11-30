@@ -1219,6 +1219,7 @@ namespace AI.HighLevelFunctions
     public static class SpecialFunctions
     {
         public const int MaxFactorialArgument = 170;
+        public static double BesselI0(double x) { }
         public static double BesselJ0(double x) { }
         public static double Erf(double x) { }
         public static double Erfc(double x) { }
@@ -1310,6 +1311,28 @@ namespace AI.MathUtils.SpecialFunction
                 "Dn",
                 "Phi"})]
         public static System.ValueTuple<double, double, double, double> Jacobi(double u, double m) { }
+    }
+}
+namespace AI.SignalProcessing
+{
+    public static class WindowFunctions
+    {
+        public const double HammingAlpha = 0.53836D;
+        public static double[] BartlettHann(int length, bool periodic = false) { }
+        public static double[] Blackman(int length, bool periodic = false) { }
+        public static double[] ByName(string name, int length, bool periodic = false) { }
+        public static double[] FlatTop(int length, bool periodic = false) { }
+        public static double[] Gaussian(int length, double std, bool periodic = false) { }
+        public static double[] GeneralCosine(int length, System.ReadOnlySpan<double> coefficients, bool periodic = false) { }
+        public static double[] GeneralHamming(int length, double alpha, bool periodic = false) { }
+        public static double[] Hamming(int length, bool periodic = false) { }
+        public static double[] Hann(int length, bool periodic = false) { }
+        public static double[] Kaiser(int length, double beta, bool periodic = false) { }
+        public static double[] KaiserBesselDerived(int length, double beta) { }
+        public static double[] Lanczos(int length, bool periodic = false) { }
+        public static double[] PowerOfSine(int length, double alpha, bool periodic = false) { }
+        public static double[] Rectangular(int length) { }
+        public static double[] Triangular(int length, bool periodic = false) { }
     }
 }
 namespace AI.Statistics

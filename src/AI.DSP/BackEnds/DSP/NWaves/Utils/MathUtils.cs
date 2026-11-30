@@ -255,11 +255,11 @@ namespace AI.BackEnds.DSP.NWaves.Utils
         }
 
         /// <summary>
-        /// Modified Bessel function of the 1st kind (ряд (2.9), одна реализация — AI.DSP.Multirate.KaiserFir.BesselI0)
+        /// Modified Bessel function of the 1st kind (ряд (2.9), одна реализация — AI.HighLevelFunctions.SpecialFunctions.BesselI0)
         /// </summary>
         /// <param name="x">x</param>
         /// <returns>I0(x)</returns>
-        public static double I0(double x) => AI.DSP.Multirate.KaiserFir.BesselI0(x);
+        public static double I0(double x) => AI.HighLevelFunctions.SpecialFunctions.BesselI0(x);
 
 
         #region polynomials

@@ -3,6 +3,7 @@ using AI.DataStructs.WithComplexElements;
 using System;
 using Complex = System.Numerics.Complex;
 using Vector = AI.DataStructs.Algebraic.Vector;
+using AI.SignalProcessing;
 
 namespace AI.DSP.DSPCore;
 
@@ -375,7 +376,7 @@ public class FFT
         for (int i = 0; i < lenTime; i++)
         {
             vects[i] = Vector.GetIntervalDouble(i * lenFr, (i + 1) * lenFr, data);
-            vects[i] *= WindowForFFT.BlackmanWindow(vects[i].Count);
+            vects[i] *= (Vector)WindowFunctions.Blackman(vects[i].Count, periodic: true);
         }
 
         for (int i = 0; i < lenTime; i++)

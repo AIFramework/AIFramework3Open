@@ -56,7 +56,7 @@ public sealed partial class DspOneHomeRatchetTests
             .Where(p => I0Body().IsMatch(File.ReadAllText(p)))
             .Select(p => Path.GetRelativePath(root, p).Replace('\\', '/'))];
 
-        Assert.Equal(["src/AI.DSP/Multirate/KaiserFir.cs"], bodies);
+        Assert.Equal(["src/AI/HighLevelFunctions/SpecialFunctions.cs"], bodies);
     }
 
     [GeneratedRegex(@"(class|struct|record|interface)\s+\w*(Resampler|Resampling|Polyphase|Farrow|Cic[A-Z]|Decimator|Upsampl|UpSampling|Butterworth|Chebyshev|Elliptic|Kaiser|Biquad|BiQuad|IirDesign|FilterDesign|DesignFilter)\w*")]

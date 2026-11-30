@@ -3,6 +3,7 @@ using System.Numerics;
 using AI.DataStructs.Algebraic;
 using AI.Units;
 using Vector = AI.DataStructs.Algebraic.Vector;
+using AI.SignalProcessing;
 
 namespace AI.DSP.Multirate;
 
@@ -56,7 +57,7 @@ public static class CicDesign
             a[k] = w <= 2 * Math.PI * band ? Math.Pow(StageAmplitude(w / factor, length), -stages) : 0.0;
         }
 
-        Vector window = KaiserFir.Window(taps, beta);
+        Vector window = WindowFunctions.Kaiser(taps, beta);
         var h = new double[taps];
         for (int i = 0; i < taps; i++)
         {

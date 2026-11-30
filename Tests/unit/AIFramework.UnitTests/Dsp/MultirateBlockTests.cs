@@ -68,9 +68,9 @@ public sealed class MultirateBlockTests
         }
 
         JsonElement w = G.GetProperty("kaiser_window");
-        AssertClose(w.GetProperty("w").Doubles(), KaiserFir.Window(31, 5.0).ToArray(), 1e-14);
-        Assert.Equal(1.0, KaiserFir.BesselI0(0));
-        Assert.Equal(27.239871823604442, KaiserFir.BesselI0(5.0), 12);   // таблицы Абрамовица и Стиган
+        AssertClose(w.GetProperty("w").Doubles(), AI.SignalProcessing.WindowFunctions.Kaiser(31, 5.0), 1e-14);
+        Assert.Equal(1.0, AI.HighLevelFunctions.SpecialFunctions.BesselI0(0));
+        Assert.Equal(27.239871823604442, AI.HighLevelFunctions.SpecialFunctions.BesselI0(5.0), 12);   // таблицы Абрамовица и Стиган
     }
 
     [Fact]

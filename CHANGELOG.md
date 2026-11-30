@@ -4,6 +4,27 @@
 формула, другое значение по умолчанию, отказ там, где раньше был ответ. Новые функции без
 изменения старых сюда не попадают. Свежие записи сверху.
 
+## 2026-12-02
+
+### Окна: одна реализация, периодические для спектра (М2)
+
+Новая единственная реализация — `AI.SignalProcessing.WindowFunctions` в ядре (формулы scipy.signal.windows, сверка до
+1e-14): Ханн, Хэмминг («оптимальный» α = 0,53836 и `GeneralHamming`), Блэкман, плоская вершина, треугольное, Гаусс,
+Кайзер, Кайзер — Бессель производное, Бартлетт — Ханн, Ланцош, степень синуса; у всех параметр `periodic`. Функция I₀
+перенесена в ядро: `SpecialFunctions.BesselI0`. `WindowForFFT`, `KaiserFir.Window`, `KaiserFir.BesselI0` — адаптеры с
+`[Obsolete]`; NWaves `Window` и встроенный Блэкман `AdvancedSolver.Fourier` берут окна из ядра.
+
+| Место | Вход | Было | Стало |
+|---|---|---|---|
+| NWaves `Window.Hamming` (и `WindowTypes.Hamming` в `FiltersDecomp.FIRSincImpulseResponse`, `Stft`) | n = 64 | 0,54 / 0,46 | 0,53836 / 0,46164, как `WindowForFFT` (разница до 3,3e-3) |
+| NWaves `Window.Gaussian` | n = 8 | несимметрично: w[0] = 0,0439, w[7] = 0,0039 (центр 3, σ = 1,2) | симметрично: оба 0,0439 (центр 3,5, σ = 0,2·(n − 1) = 1,4) |
+| NWaves `Window.Triangular` | n = 9 | w[0] = 0,111 | 0,2, как scipy `triang` |
+| NWaves `Window.Flattop` | n = 64 | коэффициенты округлены до 3 знаков | коэффициенты scipy `flattop` (разница до 2e-3) |
+| NWaves `Window` (Hann, Hamming, Blackman, Kaiser, Lanczos, BartlettHann) | n = 1 | NaN | 1 |
+| NWaves `Window.Kbd` | нечётная длина | средний отсчёт не нормирован (сырая сумма I₀) | `ArgumentException`: окно определено только для чётной длины |
+| `dsp.welch`, `dsp.spectrogram` (`FFT.TimeFrTransformHalf`), `Kepstr.WelchFKT`, `GetSpectrEnerge`, спектр в графиках (`AddSpectrum`, `SpectrumWelchAnalyser`) | окно Ханна 256 | симметричное: сумма 127,5, w[128] = 0,99996 | периодическое: сумма 128, w[128] = 1 (как scipy `welch`/`spectrogram`); Блэкман 1024: сумма 429,66 → 430,08 |
+| `dsp.window` | — | hann, hamming, blackman, rect; только симметричные | ещё flattop, triangular, bartlett_hann, lanczos; параметр `periodic` (по умолчанию симметричное, как раньше) |
+
 ## 2026-12-01
 
 ### AI.DSP опирается только на ядро (М12)

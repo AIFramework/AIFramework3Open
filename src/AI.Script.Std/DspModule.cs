@@ -5,6 +5,7 @@ using AI.DSP.DSPCore;
 using AI.Script.Binding;
 using AI.Script.Runtime;
 using AI.Script.Semantics;
+using AI.SignalProcessing;
 
 namespace AI.Script.Std;
 
@@ -78,7 +79,7 @@ public static class DspModule
 
         context.CountAllocation(signal.Count);
 
-        Vector psd = AI.DSP.Analyse.Welch.WelchRun(signal, window, overlap, WindowForFFT.HannWindow(window));
+        Vector psd = AI.DSP.Analyse.Welch.WelchRun(signal, window, overlap, WindowFunctions.Hann(window, periodic: true));
         var data = new WelchData(psd, fs);
 
         return ScriptRecord.From(
@@ -185,21 +186,28 @@ public static class DspModule
         [ScriptParam("второй сигнал")] Vector b)
         => FastConv.FastCorrelation(a, b);
 
-    [ScriptFn("window", "Оконная функция: hann, hamming, blackman, rect", Example = "dsp.window(1024, kind: \"hann\")")]
+    [ScriptFn("window", "Оконная функция: hann, hamming, blackman, flattop, triangular, bartlett_hann, lanczos, rect; periodic — для спектрального анализа",
+        Example = "dsp.window(1024, kind: \"hann\", periodic: true)")]
     public static Vector Window(
         [ScriptParam("длина окна")] int size,
-        [ScriptParam("вид окна")] string kind = "hann")
-        => kind switch
+        [ScriptParam("вид окна")] string kind = "hann",
+        [ScriptParam("периодическое (для спектра, как scipy get_window) вместо симметричного (для синтеза фильтров)")] bool periodic = false)
+    {
+        if (size < 0)
+            throw new ScriptError(DiagnosticCodes.BadOperand, $"dsp.window: длина окна {size} отрицательна");
+
+        try
         {
-            "hann" => WindowForFFT.HannWindow(size),
-            "hamming" => WindowForFFT.HammingWindow(size),
-            "blackman" => WindowForFFT.BlackmanWindow(size),
-            "rect" => WindowForFFT.RectWindow(size),
-            _ => throw new ScriptError(
+            return WindowFunctions.ByName(kind, size, periodic);
+        }
+        catch (ArgumentException)
+        {
+            throw new ScriptError(
                 DiagnosticCodes.BadOperand,
                 $"dsp.window: неизвестное окно '{kind}'",
-                "известны: hann, hamming, blackman, rect"),
-        };
+                "известны: hann, hamming, blackman, flattop, triangular, bartlett_hann, lanczos, rect");
+        }
+    }
 
     private static void RequireNotEmpty(Vector signal, string what)
     {

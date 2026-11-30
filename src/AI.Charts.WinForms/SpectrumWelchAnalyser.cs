@@ -4,6 +4,7 @@ using AI.DSP.DSPCore;
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using AI.SignalProcessing;
 
 namespace AI.Charts.WinForms;
 
@@ -38,7 +39,7 @@ public partial class SpectrumWelchAnalyzer : UserControl
     /// <summary>
     /// Оконная функция (По-умолчанию окно Блэкмана)
     /// </summary>
-    public Func<int, Vector> WindowFunc = WindowForFFT.BlackmanWindow;
+    public Func<int, Vector> WindowFunc = n => WindowFunctions.Blackman(n, periodic: true);
 
     /// <summary>
     /// Анализ спектра методом Уэлча

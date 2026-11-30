@@ -1,6 +1,7 @@
 using AI.DataStructs.Algebraic;
 using AI.DSP.DSPCore;
 using System;
+using AI.SignalProcessing;
 
 namespace AI.DSP.Oversampling;
 
@@ -63,7 +64,7 @@ public static class UpSampling
 
         int newFd = fd * factor;
         Vector newSignal = signal.UnPooling(factor);
-        Vector blac = WindowForFFT.HannWindow(newSignal.Count) + 1e-2;
+        Vector blac = (Vector)WindowFunctions.Hann(newSignal.Count) + 1e-2;
         newSignal *= blac;
         int fFilter = newFd / (2 * factor);
         newSignal = Filters.FilterLowButterworthCFH(newSignal, fFilter, newFd, order) * factor;

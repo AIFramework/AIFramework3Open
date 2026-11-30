@@ -10,6 +10,7 @@ using AI.DataStructs.Algebraic;
 using AI.DataStructs.WithComplexElements;
 using AI.DSP.Analyse;
 using System;
+using AI.SignalProcessing;
 
 namespace AI.DSP.DSPCore;
 
@@ -37,7 +38,7 @@ public static class Cepstrum
     /// <param name="window_size_1">Размер окна для преобразования Welch1</param>
 	public static Vector WelchFKT(Vector signal, int window_size_1)
     {
-        Vector window_1 = WindowForFFT.BlackmanWindow(window_size_1);
+        Vector window_1 = WindowFunctions.Blackman(window_size_1, periodic: true);
 
         Vector spectrPow = Welch.WelchRun(signal, window_size_1, 0.5, window_1).Transform(x => Math.Log(Math.Max(x, 1e-30)));
         return FFT.CalcFFT(spectrPow).RealVector / spectrPow.Count;

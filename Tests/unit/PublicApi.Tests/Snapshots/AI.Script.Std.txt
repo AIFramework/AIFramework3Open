@@ -275,8 +275,10 @@ namespace AI.Script.Std
         public static AI.DataStructs.Algebraic.Matrix Spectrogram(AI.Script.Binding.IScriptContext context, [AI.Script.Binding.ScriptParam("сигнал")] AI.DataStructs.Algebraic.Vector signal, [AI.Script.Binding.ScriptParam("длина окна")] int window = 1024) { }
         [AI.Script.Binding.ScriptFn("welch", "Спектральная плотность мощности методом Уэлча", Example="dsp.welch(signal, fs: 8000, window: 1024)")]
         public static AI.Script.Runtime.ScriptRecord Welch(AI.Script.Binding.IScriptContext context, [AI.Script.Binding.ScriptParam("сигнал")] AI.DataStructs.Algebraic.Vector signal, [AI.Script.Binding.ScriptParam("частота дискретизации")] double fs = 1, [AI.Script.Binding.ScriptParam("длина окна")] int window = 256, [AI.Script.Binding.ScriptParam("доля перекрытия от 0 до 1")] double overlap = 0.5) { }
-        [AI.Script.Binding.ScriptFn("window", "Оконная функция: hann, hamming, blackman, rect", Example="dsp.window(1024, kind: \"hann\")")]
-        public static AI.DataStructs.Algebraic.Vector Window([AI.Script.Binding.ScriptParam("длина окна")] int size, [AI.Script.Binding.ScriptParam("вид окна")] string kind = "hann") { }
+        [AI.Script.Binding.ScriptFn("window", "Оконная функция: hann, hamming, blackman, flattop, triangular, bartlett_hann, lan" +
+            "czos, rect; periodic — для спектрального анализа", Example="dsp.window(1024, kind: \"hann\", periodic: true)")]
+        public static AI.DataStructs.Algebraic.Vector Window([AI.Script.Binding.ScriptParam("длина окна")] int size, [AI.Script.Binding.ScriptParam("вид окна")] string kind = "hann", [AI.Script.Binding.ScriptParam("периодическое (для спектра, как scipy get_window) вместо симметричного (для синте" +
+            "за фильтров)")] bool periodic = false) { }
     }
     [AI.Script.Binding.ScriptModule("econ", "Экономика: юнит-экономика, инвестиции, кредиты, риск, прогноз", Group="прогноз", Version="0.1")]
     public static class EconModule

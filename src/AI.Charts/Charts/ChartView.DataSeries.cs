@@ -9,6 +9,7 @@ using SkiaSharp;
 using System;
 using System.Collections.Generic;
 using AI.Units;
+using AI.SignalProcessing;
 namespace AI.Charts;
 
 public sealed partial class ChartView
@@ -292,7 +293,7 @@ public sealed partial class ChartView
     public void AddSpectrum(Vector x, Vector y, SKColor color, string name)
     {
         double dt = Statistic.MeanStep2(x);
-        Vector magn = FFT.CalcFFT(y * WindowForFFT.HammingWindow(y.Count)).MagnitudeVector;
+        Vector magn = FFT.CalcFFT(y * (Vector)WindowFunctions.Hamming(y.Count, periodic: true)).MagnitudeVector;
         Vector f = Signal.Frequency(magn.Count, 1.0 / dt);
         magn = magn.CutAndZero(magn.Count / 2);
         magn /= magn.Count;

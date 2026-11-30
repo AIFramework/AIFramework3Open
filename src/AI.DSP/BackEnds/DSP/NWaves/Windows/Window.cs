@@ -1,4 +1,5 @@
 ﻿using AI.BackEnds.DSP.NWaves.Utils;
+using AI.SignalProcessing;
 using System;
 using System.Linq;
 
@@ -61,166 +62,50 @@ namespace AI.BackEnds.DSP.NWaves.Windows
             }
         }
 
-        /// <summary>
-        /// Rectangular window
-        /// </summary>
+        // Все окна, кроме лифтера, — адаптеры над AI.SignalProcessing.WindowFunctions (единственная реализация, формулы scipy).
+
+        private static float[] Narrow(double[] w) => Array.ConvertAll(w, v => (float)v);
+
+        /// <summary>Rectangular window</summary>
+        public static float[] Rectangular(int length) => Narrow(WindowFunctions.Rectangular(length));
+
+        /// <summary>Triangular window (scipy triang)</summary>
+        public static float[] Triangular(int length) => Narrow(WindowFunctions.Triangular(length));
+
+        /// <summary>Hamming window (0,53836 / 0,46164)</summary>
+        public static float[] Hamming(int length) => Narrow(WindowFunctions.Hamming(length));
+
+        /// <summary>Blackman window</summary>
+        public static float[] Blackman(int length) => Narrow(WindowFunctions.Blackman(length));
+
+        /// <summary>Hann window</summary>
+        public static float[] Hann(int length) => Narrow(WindowFunctions.Hann(length));
+
+        /// <summary>Gaussian window, σ = 0,2·(n − 1)</summary>
+        public static float[] Gaussian(int length) =>
+            Narrow(WindowFunctions.Gaussian(length, length > 1 ? 0.2 * (length - 1) : 1));
+
+        /// <summary>Kaiser window</summary>
         /// <param name="length">Length of the window</param>
-        /// <returns>Rectangular window</returns>
-        public static float[] Rectangular(int length)
-        {
-            return Enumerable.Repeat(1.0f, length).ToArray();
-        }
+        /// <param name="alpha">Параметр β окна Кайзера</param>
+        public static float[] Kaiser(int length, double alpha = 12.0) => Narrow(WindowFunctions.Kaiser(length, alpha));
 
-        /// <summary>
-        /// Triangular window
-        /// </summary>
-        /// <param name="length">Length of the window</param>
-        /// <returns>Triangular window</returns>
-        public static float[] Triangular(int length)
-        {
-            int n = length - 1;
-            return Enumerable.Range(0, length)
-                             .Select(i => 1.0 - (2 * Math.Abs(i - (n / 2.0)) / length))
-                             .ToFloats();
-        }
+        /// <summary>Kaiser-Bessel Derived window (β = π·α)</summary>
+        public static float[] Kbd(int length, double alpha = 4.0) =>
+            Narrow(WindowFunctions.KaiserBesselDerived(length, Math.PI * alpha));
 
-        /// <summary>
-        /// Hamming window
-        /// </summary>
-        /// <param name="length">Length of the window</param>
-        /// <returns>Hamming window</returns>
-        public static float[] Hamming(int length)
-        {
-            double n = 2 * Math.PI / (length - 1);
-            return Enumerable.Range(0, length)
-                             .Select(i => 0.54 - (0.46 * Math.Cos(i * n)))
-                             .ToFloats();
-        }
+        /// <summary>Bartlett-Hann window</summary>
+        public static float[] BartlettHann(int length) => Narrow(WindowFunctions.BartlettHann(length));
 
-        /// <summary>
-        /// Blackman window
-        /// </summary>
-        /// <param name="length">Length of the window</param>
-        /// <returns>Blackman window</returns>
-        public static float[] Blackman(int length)
-        {
-            double n = 2 * Math.PI / (length - 1);
-            return Enumerable.Range(0, length)
-                             .Select(i => 0.42 - (0.5 * Math.Cos(i * n)) + (0.08 * Math.Cos(2 * i * n)))
-                             .ToFloats();
-        }
+        /// <summary>Lanczos window</summary>
+        public static float[] Lanczos(int length) => Narrow(WindowFunctions.Lanczos(length));
 
-        /// <summary>
-        /// Hann window
-        /// </summary>
-        /// <param name="length">Length of the window</param>
-        /// <returns>Hann window</returns>
-        public static float[] Hann(int length)
-        {
-            double n = 2 * Math.PI / (length - 1);
-            return Enumerable.Range(0, length)
-                             .Select(i => 0.5 * (1 - Math.Cos(i * n)))
-                             .ToFloats();
-        }
+        /// <summary>Sin-beta window: sin(πk/n)^α (периодическая форма)</summary>
+        public static float[] PowerOfSine(int length, double alpha = 1.5) =>
+            Narrow(WindowFunctions.PowerOfSine(length, alpha, periodic: true));
 
-        /// <summary>
-        /// Gaussian window
-        /// </summary>
-        /// <param name="length">Length of the window</param>
-        /// <returns>Gaussian window</returns>
-        public static float[] Gaussian(int length)
-        {
-            int n = (length - 1) / 2;
-            return Enumerable.Range(0, length)
-                             .Select(i => Math.Exp(-0.5 * Math.Pow((i - n) / (0.4 * n), 2)))
-                             .ToFloats();
-        }
-
-        /// <summary>
-        /// Kaiser window
-        /// </summary>
-        /// <param name="length">Length of the window</param>
-        /// <param name="alpha"></param>
-        /// <returns>Kaiser window</returns>
-        public static float[] Kaiser(int length, double alpha = 12.0)
-        {
-            double n = 2.0 / (length - 1);
-            return Enumerable.Range(0, length)
-                             .Select(i => MathUtilsDSP.I0(alpha * Math.Sqrt(1 - (((i * n) - 1) * ((i * n) - 1)))) / MathUtilsDSP.I0(alpha))
-                             .ToFloats();
-        }
-
-        /// <summary>
-        /// Kaiser-Bessel Derived window
-        /// </summary>
-        /// <param name="length">Length of the window</param>
-        /// <param name="alpha"></param>
-        /// <returns>KBD window</returns>
-        public static float[] Kbd(int length, double alpha = 4.0)
-        {
-            float[] kbd = new float[length];
-
-            double n = 4.0 / length;
-            double sum = 0.0;
-
-            for (int i = 0; i <= length / 2; i++)
-            {
-                sum += MathUtilsDSP.I0(Math.PI * alpha * Math.Sqrt(1 - (((i * n) - 1) * ((i * n) - 1))));
-                kbd[i] = (float)sum;
-            }
-
-            for (int i = 0; i < length / 2; i++)
-            {
-                kbd[i] = (float)Math.Sqrt(kbd[i] / sum);
-                kbd[length - 1 - i] = kbd[i];
-            }
-
-            return kbd;
-        }
-
-        /// <summary>
-        /// Bartlett-Hann window
-        /// </summary>
-        public static float[] BartlettHann(int length)
-        {
-            double n = 1.0 / (length - 1);
-            return Enumerable.Range(0, length)
-                             .Select(i => 0.62 - (0.48 * Math.Abs((i * n) - 0.5)) - (0.38 * Math.Cos(2 * Math.PI * i * n)))
-                             .ToFloats();
-        }
-
-        /// <summary>
-        /// Lanczos window
-        /// </summary>
-        public static float[] Lanczos(int length)
-        {
-            double n = 2.0 / (length - 1);
-            return Enumerable.Range(0, length)
-                             .Select(i => MathUtilsDSP.Sinc((i * n) - 1))
-                             .ToFloats();
-        }
-
-        /// <summary>
-        /// Sin-beta window
-        /// </summary>
-        public static float[] PowerOfSine(int length, double alpha = 1.5)
-        {
-            double n = Math.PI / length;
-            return Enumerable.Range(0, length)
-                             .Select(i => Math.Pow(Math.Sin(i * n), alpha))
-                             .ToFloats();
-        }
-
-        /// <summary>
-        /// Flat-top window
-        /// </summary>
-        public static float[] Flattop(int length)
-        {
-            double n = 2 * Math.PI / (length - 1);
-            return Enumerable.Range(0, length)
-                             .Select(i => 0.216 - (0.417 * Math.Cos(i * n)) + (0.278 * Math.Cos(2 * i * n)) - (0.084 * Math.Cos(3 * i * n)) + (0.007 * Math.Cos(4 * i * n)))
-                             .ToFloats();
-        }
+        /// <summary>Flat-top window (коэффициенты scipy flattop)</summary>
+        public static float[] Flattop(int length) => Narrow(WindowFunctions.FlatTop(length));
 
         /// <summary>
         /// Cepstrum liftering.

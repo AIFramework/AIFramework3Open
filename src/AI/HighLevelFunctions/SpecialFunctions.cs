@@ -78,6 +78,32 @@ public static class SpecialFunctions
         return sum / nodes;
     }
 
+    /// <summary>
+    /// Модифицированная функция Бесселя первого рода нулевого порядка: <c>I₀(x) = Σ (x/2)^{2k} / (k!)²</c>.
+    /// </summary>
+    /// <remarks>
+    /// Ряд сходится при любом x, все члены положительны — потери на вычитании нет. Нужна окну Кайзера
+    /// (и через него КИХ-дизайну AI.DSP.Multirate); сверена со scipy <c>special.i0</c> до 1e-15 отн.
+    /// Для очень больших x (свыше ~700) переполняется, как и сама функция.
+    /// </remarks>
+    /// <param name="x">Аргумент</param>
+    public static double BesselI0(double x)
+    {
+        if (double.IsNaN(x)) return double.NaN;
+
+        double q = x * x / 4;
+        double term = 1;
+        double sum = 1;
+
+        for (int k = 1; term > sum * 1e-17; k++)
+        {
+            term *= q / ((double)k * k);
+            sum += term;
+        }
+
+        return sum;
+    }
+
     /// <summary>Интеграл Френеля <c>C(x) = ∫₀ˣ cos(πt²/2) dt</c></summary>
     /// <param name="x">Аргумент</param>
     public static double FresnelC(double x) => Fresnel(x).C;

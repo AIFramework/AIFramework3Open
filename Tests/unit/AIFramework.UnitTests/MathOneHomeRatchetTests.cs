@@ -426,6 +426,25 @@ public sealed partial class MathOneHomeRatchetTests
         s_decibels);
 
     /// <summary>
+    /// Оконные функции по формуле: коэффициенты Блэкмана (0,42 / 0,5), Хэмминга (0,53836 или 0,54 / 0,46),
+    /// Ханна (0,5·(1 ∓ cos)), плоской вершины, Бартлетта — Ханна (0,62 / 0,48), окно Кайзера (I₀(β·√…)).
+    /// Было 9 реализаций (AI.DSP WindowForFFT, NWaves Window, встроенный Блэкман Solvers.Math, окно в
+    /// KaiserFir), стала одна — <c>AI.SignalProcessing.WindowFunctions</c>. Остаток — окно Ханна внутри
+    /// устаревшего ресемплера NWaves, уходит вместе с ним.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_windows = new(StringComparer.Ordinal)
+    {
+        ["src/AI/SignalProcessing/WindowFunctions.cs"] = 5,
+        ["src/AI.DSP/BackEnds/DSP/NWaves/Operations/Resampler.cs"] = 1,
+    };
+
+    [Fact]
+    public void Windows_AreDefinedInOneHome() => AssertRatchet(
+        "оконные функции — AI.SignalProcessing.WindowFunctions (как scipy.signal.windows)",
+        new Regex(@"0\.42\s*[-,]\s*\(?\s*0\.50?|0\.5383\d*|0\.54\s*-\s*\(?\s*0\.46|0\.5\s*\*\s*\(\s*1(?:\.0)?\s*[-+]\s*\(?[\w.]*Cos\(|0\.5\s*-\s*\(?0\.5\s*\*\s*[\w.]*Cos\(|0\.2155789|0\.216\s*-|I0\(\s*\w+\s*\*\s*(?:System\.)?Math\.Sqrt|0\.62\s*-\s*\(?0\.48"),
+        s_windows);
+
+    /// <summary>
     /// Минимум функции одной переменной: золотое сечение по формуле — (3 − √5)/2, (√5 − 1)/2 или 0,618…
     /// Было 3 копии (AI.DSP Brent internal, AI.Biology TreeLikelihood, AI.Physics DecayChain), стала одна —
     /// <c>AI.HighLevelFunctions.ScalarMinimizer</c>.

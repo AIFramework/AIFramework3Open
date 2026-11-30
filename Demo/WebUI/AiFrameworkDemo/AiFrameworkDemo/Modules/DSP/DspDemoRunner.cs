@@ -12,6 +12,7 @@ using static AiFrameworkDemo.Core.DemoRunnerBase;
 using SkiaSharp;
 using Vector = AI.DataStructs.Algebraic.Vector;
 using AIFunctions = AI.Functions;
+using AI.SignalProcessing;
 
 namespace AiFrameworkDemo.Modules.DSP;
 
@@ -52,7 +53,7 @@ public static class DspDemoRunner
                 double f1 = N("f1", 100), f2 = N("f2", 350), noise = N("noise", 0.4);
                 int win = Clamp((int)N("win", 256), 32, n);
                 var sig    = Sin(t, 1, f1) + Sin(t, 0.6, f2) + WhiteNoise(n, noise);
-                var window = WindowForFFT.HannWindow(win);
+                var window = (Vector)WindowFunctions.Hann(win, periodic: true);
                 var psd    = Welch.WelchRun(sig, win, 0.5, window);
                 int half   = psd.Count / 2;
                 var freqs  = Signal.Frequency(psd.Count, fd).CutAndZero(half);
@@ -409,7 +410,7 @@ public static class DspDemoRunner
         int half    = order / 2;
         double wc   = 2 * Math.PI * fCut / fd;
         var ht      = new Vector(order + 1);
-        var window  = WindowForFFT.HannWindow(order + 1);
+        var window  = (Vector)WindowFunctions.Hann(order + 1);
         for (int i = 0; i <= order; i++)
         {
             int m  = i - half;
