@@ -69,11 +69,45 @@ def export_fft():
     return out, two
 
 
+def export_convolution():
+    """scipy.signal.convolve/correlate (full, same, valid; прямой и через ДПФ), scipy.ndimage.convolve/correlate (режимы края)."""
+    from scipy import signal, ndimage
+    rng = np.random.default_rng(7)
+    one = []
+    for n, m in ((50, 7), (7, 50), (700, 120), (1, 1), (64, 64)):
+        x = rng.standard_normal(n)
+        h = rng.standard_normal(m)
+        case = {'n': n, 'm': m, 'x': arr(x), 'h': arr(h)}
+        for mode in ('full', 'same', 'valid'):
+            case['conv_' + mode] = arr(signal.convolve(x, h, mode=mode, method='direct'))
+            case['corr_' + mode] = arr(signal.correlate(x, h, mode=mode, method='direct'))
+        one.append(case)
+    xc = rng.standard_normal(40) + 1j * rng.standard_normal(40)
+    yc = rng.standard_normal(9) + 1j * rng.standard_normal(9)
+    zc = signal.correlate(xc, yc, mode='full', method='direct')
+    complex_case = {'x_re': arr(xc.real), 'x_im': arr(xc.imag), 'y_re': arr(yc.real), 'y_im': arr(yc.imag),
+                    'z_re': arr(zc.real), 'z_im': arr(zc.imag)}
+    two = []
+    img = rng.standard_normal((23, 31))
+    kernels = {'k3x3': rng.standard_normal((3, 3)), 'k4x2': rng.standard_normal((4, 2)), 'k31x29': rng.standard_normal((31, 29))}
+    for kname, k in kernels.items():
+        for mode in ('reflect', 'mirror', 'nearest', 'constant', 'wrap'):
+            two.append({'kernel': kname, 'mode': mode, 'kh': k.shape[0], 'kw': k.shape[1], 'k': arr(k),
+                        'corr': arr(ndimage.correlate(img, k, mode=mode, cval=0.0)),
+                        'conv': arr(ndimage.convolve(img, k, mode=mode, cval=0.0))})
+    sep_r = rng.standard_normal(5)
+    sep_c = rng.standard_normal(3)
+    sep = ndimage.convolve1d(ndimage.convolve1d(img, sep_r, axis=1, mode='reflect'), sep_c, axis=0, mode='reflect')
+    return {'one': one, 'complex': complex_case, 'image': arr(img), 'h': 23, 'w': 31, 'two': two,
+            'sep_row': arr(sep_r), 'sep_col': arr(sep_c), 'sep': arr(sep)}
+
+
 def main():
     path = OUT / 'primitives.json'
     g = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     g['windows'] = export_windows()
     g['fft'], g['fft2'] = export_fft()
+    g['conv'] = export_convolution()
     path.write_text(json.dumps(g, ensure_ascii=False, allow_nan=False), encoding='utf-8')
     print('written', path)
 

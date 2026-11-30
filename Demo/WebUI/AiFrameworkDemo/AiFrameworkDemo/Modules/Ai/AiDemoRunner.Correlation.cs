@@ -99,7 +99,7 @@ public static partial class AiDemoRunner
                         break;
                     default: for (int i = 0; i < n; i++) signal[i] = Math.Sin(2 * Math.PI * freq * i); break;
                 }
-                var acf = Correlation.AutoCorrelation(signal);
+                var acf = AI.SignalProcessing.Convolver.Correlate(signal - signal.Mean(), signal - signal.Mean());
                 var tAcf = new Vector(acf.Count); for (int i = 0; i < acf.Count; i++) tAcf[i] = i - acf.Count / 2;
                 cv.ChartName = $"АКФ: {name}";
                 cv.LabelX = "отставание τ"; cv.LabelY = "R(τ)";
@@ -123,7 +123,7 @@ public static partial class AiDemoRunner
                     double w = (j >= 0 && j < n) ? Math.Sin(2 * Math.PI * 0.05 * j) + 0.5 * Math.Sin(2 * Math.PI * 0.11 * j) : 0;
                     b[i] = w + RandomEngine.NextGaussian(rng) * noise;
                 }
-                var xc = Correlation.CrossCorrelation(a, b);
+                var xc = AI.SignalProcessing.Convolver.Correlate(a - a.Mean(), b - b.Mean());
                 int argmax = 0; double mx = xc[0];
                 for (int i = 1; i < xc.Count; i++) if (xc[i] > mx) { mx = xc[i]; argmax = i; }
                 int estLag = argmax - xc.Count / 2;
@@ -148,7 +148,7 @@ public static partial class AiDemoRunner
                 double half = (kw - 1) / 2.0, ks = 0;
                 for (int i = 0; i < kw; i++) { double x = i - half; ker[i] = Math.Exp(-x * x / (2 * sigma * sigma)); ks += ker[i]; }
                 ker /= ks;
-                var res = Convolution.DirectConvolution(sig, ker);
+                var res = AI.SignalProcessing.Convolver.Convolve(sig, ker);
                 int outLen = res.Count, offset = (outLen - n) / 2;
                 var tSig = new Vector(n); for (int i = 0; i < n; i++) tSig[i] = i;
                 var tRes = new Vector(outLen); for (int i = 0; i < outLen; i++) tRes[i] = i - offset;

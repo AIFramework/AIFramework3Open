@@ -11,19 +11,32 @@ namespace AI
     [System.Serializable]
     public static class Convolution
     {
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve.")]
         public static AI.DataStructs.Algebraic.Vector ConvolutionNormal(AI.DataStructs.Algebraic.Vector signal, AI.DataStructs.Algebraic.Vector Ht) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve.")]
         public static AI.DataStructs.Algebraic.Vector DirectConvolution(AI.DataStructs.Algebraic.Vector signal, AI.DataStructs.Algebraic.Vector Ht) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve.")]
         public static AI.DataStructs.WithComplexElements.ComplexVector DirectConvolution(AI.DataStructs.WithComplexElements.ComplexVector A, AI.DataStructs.WithComplexElements.ComplexVector B) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve и умножьте на 1/fd.")]
         public static AI.DataStructs.Algebraic.Vector DirectConvolution(AI.DataStructs.Algebraic.Vector signal, AI.DataStructs.Algebraic.Vector ht, double fd) { }
+        [System.Obsolete("Вспомогательная функция прежней свёртки; используйте AI.SignalProcessing.Convolve" +
+            "r.")]
         public static AI.DataStructs.Algebraic.Vector StWithHt(AI.DataStructs.Algebraic.Vector st, int htLen) { }
+        [System.Obsolete("Вспомогательная функция прежней свёртки; используйте AI.SignalProcessing.Convolve" +
+            "r.")]
         public static AI.DataStructs.WithComplexElements.ComplexVector StWithHt(AI.DataStructs.WithComplexElements.ComplexVector st, int htLen) { }
     }
     [System.Serializable]
     public static class Correlation
     {
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Correlate или Statistic.Autocorrelation" +
+            ".")]
         public static AI.DataStructs.Algebraic.Vector AutoCorrelation(AI.DataStructs.Algebraic.Vector A) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Correlate.")]
         public static AI.DataStructs.WithComplexElements.ComplexVector AutoCorrelation(AI.DataStructs.WithComplexElements.ComplexVector A) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Correlate.")]
         public static AI.DataStructs.Algebraic.Vector CrossCorrelation(AI.DataStructs.Algebraic.Vector A, AI.DataStructs.Algebraic.Vector B) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Correlate.")]
         public static AI.DataStructs.WithComplexElements.ComplexVector CrossCorrelation(AI.DataStructs.WithComplexElements.ComplexVector A, AI.DataStructs.WithComplexElements.ComplexVector B) { }
     }
     [System.Serializable]
@@ -1315,6 +1328,37 @@ namespace AI.MathUtils.SpecialFunction
 }
 namespace AI.SignalProcessing
 {
+    public enum BoundaryMode
+    {
+        Reflect = 0,
+        Mirror = 1,
+        Nearest = 2,
+        Constant = 3,
+        Wrap = 4,
+    }
+    public enum ConvolutionMode
+    {
+        Full = 0,
+        Same = 1,
+        Valid = 2,
+    }
+    public static class Convolver
+    {
+        public static int BoundaryIndex(int i, int n, AI.SignalProcessing.BoundaryMode boundary) { }
+        public static AI.DataStructs.Algebraic.Vector Convolve(AI.DataStructs.Algebraic.Vector x, AI.DataStructs.Algebraic.Vector h, AI.SignalProcessing.ConvolutionMode mode = 0) { }
+        public static System.Numerics.Complex[] Convolve(System.ReadOnlySpan<System.Numerics.Complex> x, System.ReadOnlySpan<System.Numerics.Complex> h, AI.SignalProcessing.ConvolutionMode mode = 0) { }
+        public static double[] Convolve(System.ReadOnlySpan<double> x, System.ReadOnlySpan<double> h, AI.SignalProcessing.ConvolutionMode mode = 0) { }
+        public static double[] Convolve(double[] x, double[] h, AI.SignalProcessing.ConvolutionMode mode = 0) { }
+        public static double[] Convolve2D(double[] image, double[] kernel, AI.SignalProcessing.BoundaryMode boundary = 0, double constant = 0) { }
+        public static double[] ConvolveCircular(System.ReadOnlySpan<double> x, System.ReadOnlySpan<double> h) { }
+        public static double[] ConvolveSeparable(double[] image, System.ReadOnlySpan<double> column, System.ReadOnlySpan<double> row, AI.SignalProcessing.BoundaryMode boundary = 0, double constant = 0) { }
+        public static AI.DataStructs.Algebraic.Vector Correlate(AI.DataStructs.Algebraic.Vector x, AI.DataStructs.Algebraic.Vector y, AI.SignalProcessing.ConvolutionMode mode = 0) { }
+        public static System.Numerics.Complex[] Correlate(System.ReadOnlySpan<System.Numerics.Complex> x, System.ReadOnlySpan<System.Numerics.Complex> y, AI.SignalProcessing.ConvolutionMode mode = 0) { }
+        public static double[] Correlate(System.ReadOnlySpan<double> x, System.ReadOnlySpan<double> y, AI.SignalProcessing.ConvolutionMode mode = 0) { }
+        public static double[] Correlate(double[] x, double[] y, AI.SignalProcessing.ConvolutionMode mode = 0) { }
+        public static double[] Correlate2D(double[] image, double[] kernel, AI.SignalProcessing.BoundaryMode boundary = 0, double constant = 0) { }
+        public static int FastLength(int n) { }
+    }
     public static class Fourier
     {
         public static AI.DataStructs.WithComplexElements.ComplexVector Forward(AI.DataStructs.Algebraic.Vector x) { }

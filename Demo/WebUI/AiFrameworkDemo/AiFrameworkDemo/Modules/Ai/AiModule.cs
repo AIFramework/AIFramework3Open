@@ -352,7 +352,7 @@ public sealed class AiModule : LibraryModuleBase
                 new AlgoDef(
                     "autocorr", "Автокорреляция",
                     "АКФ для синусоиды, белого шума и AR(1)-процесса",
-                    "AI.Correlation.AutoCorrelation",
+                    "AI.SignalProcessing.Convolver.Correlate",
                     "autocorr.md",
                     [
                         new AlgoParam("n",    "Длина ряда",    64, 2000, 256, 16, "шт.", "Число точек сигнала"),
@@ -366,7 +366,7 @@ public sealed class AiModule : LibraryModuleBase
                 new AlgoDef(
                     "crosscorr", "Взаимная корреляция",
                     "ВКФ двух сигналов с заданной задержкой — определяется пик корреляции",
-                    "AI.Correlation.CrossCorrelation",
+                    "AI.SignalProcessing.Convolver.Correlate",
                     "crosscorr.md",
                     [
                         new AlgoParam("n",     "Длина ряда",    64, 1024, 256, 16, "шт.", "Число точек"),
@@ -378,7 +378,7 @@ public sealed class AiModule : LibraryModuleBase
                 new AlgoDef(
                     "convolution", "Свёртка",
                     "Прямая линейная свёртка прямоугольного импульса с ядром Гаусса — эффект сглаживания",
-                    "AI.Convolution.DirectConvolution",
+                    "AI.SignalProcessing.Convolver.Convolve",
                     "convolution.md",
                     [
                         new AlgoParam("n",     "Длина сигнала", 32, 512, 128, 8,   "шт.", "Число точек входного сигнала"),

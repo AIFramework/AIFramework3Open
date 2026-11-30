@@ -2,6 +2,7 @@ using AI.DataStructs.Algebraic;
 using AI.DSP.DSPCore;
 using AI.HighLevelFunctions;
 using System;
+using AI.SignalProcessing;
 
 namespace AI.DSP.FIR;
 
@@ -52,10 +53,10 @@ public class FIRFilter : IFilter
 
         Vector outp = convType switch
         {
-            FIRCalcConvType.Simple => Convolution.DirectConvolution(input, _ht, _fd),
-            FIRCalcConvType.WithFFT => FastConv.FastConvolution(input, _ht, _fd),
-            FIRCalcConvType.Sectional => FastConv.SectionalConvolution(_ht, input) / _fd,
-            FIRCalcConvType.Sectional4 => FastConv.SectionalConvolution(_ht, input, 4) / _fd,
+            // Все виды — одна свёртка Convolver (метод она выбирает сама); прежде прямая была сдвинута на отсчёт,
+            // секционная — с неверным перекрытием
+            FIRCalcConvType.Simple or FIRCalcConvType.WithFFT or FIRCalcConvType.Sectional or FIRCalcConvType.Sectional4
+                => Convolver.Convolve(input, _ht) / _fd,
             _ => throw new InvalidOperationException("Unknown convolution type"),
         };
 

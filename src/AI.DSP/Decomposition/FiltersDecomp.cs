@@ -4,6 +4,7 @@ using AI.DataStructs.Algebraic;
 using AI.DSP.DSPCore;
 using System;
 using System.Threading.Tasks;
+using AI.SignalProcessing;
 
 namespace AI.DSP.Decomposition;
 
@@ -154,6 +155,6 @@ public class FiltersDecomp
     public static Vector RunFirFilter(Vector signal, Vector impulseResponse)
     {
         int orderHalf = impulseResponse.Count / 2;
-        return FastConv.FastConvolution(signal, impulseResponse).GetInterval(orderHalf, signal.Count + orderHalf);
+        return Convolver.Convolve(signal, impulseResponse).GetInterval(orderHalf, signal.Count + orderHalf);
     }
 }

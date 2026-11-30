@@ -463,6 +463,35 @@ public sealed partial class MathOneHomeRatchetTests
         s_fourier);
 
     /// <summary>
+    /// Свёртка и корреляция по формуле: накопление произведения, где у одного множителя индекс со смещением
+    /// (<c>y[i] += x[i + j]·h[j]</c>, <c>sum += k[a]·img[row + x]</c>). Считается в сборках сигналов и изображений
+    /// (ядро, AI.DSP без NWaves, AI.ComputerVision, AI.ImageEditor, AI.Script.*). Было: AI Convolution/Correlation
+    /// (со сдвигом на отсчёт), FastConv (5 методов, секционная с неверным перекрытием); стала одна —
+    /// <c>AI.SignalProcessing.Convolver</c>. Остаток: свёртки CV — следующий коммит этапа; градиент свёрточного слоя
+    /// в Matrix — нейросети (вне задачи); NDTensor — индексная арифметика, не свёртка.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_convolution = new(StringComparer.Ordinal)
+    {
+        ["src/AI.ComputerVision/ComputerVision/Filters.cs"] = 3,
+        ["src/AI/DataStructs/Algebraic/Matrix.Methods.cs"] = 1,
+        ["src/AI/DataStructs/Algebraic/NDTensor.cs"] = 1,
+    };
+
+    private const string Indexed = @"[\w.]+\[[^\]\[;]*\]";
+    private const string Offset = @"[\w.]+\[[^\]\[;]*\w\s*[+-]\s*\w[^\]\[;]*\]";
+    private const string Target = @"[\w.]+(?:\[[^\]\[;]*\])?";
+
+    [Fact]
+    public void Convolution_IsComputedInOneHome() => AssertRatchet(
+        "свёртка и корреляция — AI.SignalProcessing.Convolver (как scipy.signal / scipy.ndimage)",
+        new Regex($@"{Target}\s*\+=\s*\(?{Offset}\s*\*\s*{Indexed}|{Target}\s*\+=\s*\(?{Indexed}\s*\*\s*{Offset}"),
+        s_convolution,
+        path => !path.Contains("/NWaves/", StringComparison.Ordinal)
+            && (path.StartsWith("src/AI/", StringComparison.Ordinal) || path.StartsWith("src/AI.DSP/", StringComparison.Ordinal)
+                || path.StartsWith("src/AI.ComputerVision/", StringComparison.Ordinal) || path.StartsWith("src/AI.ImageEditor/", StringComparison.Ordinal)
+                || path.StartsWith("src/AI.Script.", StringComparison.Ordinal)));
+
+    /// <summary>
     /// Минимум функции одной переменной: золотое сечение по формуле — (3 − √5)/2, (√5 − 1)/2 или 0,618…
     /// Было 3 копии (AI.DSP Brent internal, AI.Biology TreeLikelihood, AI.Physics DecayChain), стала одна —
     /// <c>AI.HighLevelFunctions.ScalarMinimizer</c>.
@@ -727,12 +756,14 @@ public sealed partial class MathOneHomeRatchetTests
 
     // --- механика храповика ---
 
-    private static void AssertRatchet(string concept, Regex pattern, IReadOnlyDictionary<string, int> allowed)
+    private static void AssertRatchet(string concept, Regex pattern, IReadOnlyDictionary<string, int> allowed, Func<string, bool>? scope = null)
     {
         var found = new Dictionary<string, int>(StringComparer.Ordinal);
 
         foreach ((string path, string code) in s_sources.Value)
         {
+            if (scope != null && !scope(path)) continue;
+
             int count = pattern.Matches(code).Count;
 
             if (count > 0) found[path] = count;

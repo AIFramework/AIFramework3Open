@@ -1771,14 +1771,26 @@ namespace AI.DSP.DSPCore
     [System.Serializable]
     public static class FastConv
     {
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve.")]
         public static AI.DataStructs.Algebraic.Vector FastConvolution(AI.DataStructs.Algebraic.Vector signal, AI.DataStructs.Algebraic.Vector ht) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve и умножьте на 1/fd.")]
         public static AI.DataStructs.Algebraic.Vector FastConvolution(AI.DataStructs.Algebraic.Vector signal, AI.DataStructs.Algebraic.Vector ht, double fd) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve.")]
         public static AI.DataStructs.Algebraic.Vector FastConvolutionNorm(AI.DataStructs.Algebraic.Vector signal, AI.DataStructs.Algebraic.Vector ht) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Correlate (или Statistic.Autocorrelatio" +
+            "n для лагов ≥ 0).")]
         public static AI.DataStructs.Algebraic.Vector FastCorrelation(AI.DataStructs.Algebraic.Vector signal) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Correlate (или Statistic.Autocorrelatio" +
+            "n для лагов ≥ 0).")]
         public static double[] FastCorrelation(double[] signal) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Correlate (порядок лагов как numpy.corr" +
+            "elate).")]
         public static AI.DataStructs.Algebraic.Vector FastCorrelation(AI.DataStructs.Algebraic.Vector signal, AI.DataStructs.Algebraic.Vector ht) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Correlate.")]
         public static AI.DataStructs.Algebraic.Vector FastNormCrossCorrelation(AI.DataStructs.Algebraic.Vector signal, AI.DataStructs.Algebraic.Vector ht) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve.")]
         public static AI.DataStructs.Algebraic.Vector SectionalConvolution(AI.DataStructs.Algebraic.Vector pattern, AI.DataStructs.Algebraic.Vector signal, int num = 2) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve.")]
         public static AI.DataStructs.Algebraic.Vector SectionalConvolutionNorm(AI.DataStructs.Algebraic.Vector pattern, AI.DataStructs.Algebraic.Vector signal, int num = 2) { }
     }
     public static class FastHilbert

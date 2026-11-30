@@ -296,7 +296,7 @@ public static class DspDemoRunner
                 int order   = Clamp((int)N("firOrder", 32), 4, n / 4);
                 var sig     = Sin(t, 1, fSig) + Sin(t, 0.7, fSig * 4) + WhiteNoise(n, 0.15);
                 var ht      = SincLowpass(order, fCut, fd);
-                var result  = FastConv.FastConvolution(sig, ht).CutAndZero(n);
+                var result  = Convolver.Convolve(sig, ht).CutAndZero(n);
 
                 cv.ChartName = $"Быстрая свёртка: КИХ-ФНЧ {fCut} Гц, {order} кап.";
                 cv.LabelX = "Время, с"; cv.LabelY = "Амплитуда";
@@ -308,7 +308,7 @@ public static class DspDemoRunner
             {
                 double fSig = N("fSig", 100), noise = N("noise", 0.5);
                 var sig      = Sin(t, 1, fSig) + WhiteNoise(n, noise);
-                var autocorr = FastConv.FastCorrelation(sig, sig);
+                var autocorr = Convolver.Correlate(sig - sig.Mean(), sig - sig.Mean());
                 int half     = autocorr.Count / 2;
                 int len      = half + 1;
                 var acfPos   = new Vector(len);

@@ -6,6 +6,23 @@
 
 ## 2026-12-02
 
+### Свёртка и корреляция 1D: одна реализация (Р9)
+
+Новая единственная реализация — `AI.SignalProcessing.Convolver` в ядре: `Convolve` / `Correlate` (как `scipy.signal`,
+режимы full / same / valid, вещественные и комплексные с сопряжением), `ConvolveCircular`, двумерные `Convolve2D` /
+`Correlate2D` с режимами края scipy.ndimage (по умолчанию reflect; mirror, nearest, constant, wrap) и `ConvolveSeparable`.
+Метод выбирается сам: маленькие ядра — прямой счёт с `Vector<T>`, большие — через ДПФ. `AI.Convolution`,
+`AI.Correlation`, `FastConv` — `[Obsolete]`-адаптеры; `FIRFilter`, `FiltersDecomp`, `dsp.convolve`, `dsp.correlate` — на канон.
+
+| Место | Было | Стало |
+|---|---|---|
+| `Convolution.DirectConvolution` (и `FIRFilter` с `Simple`) | выход сдвинут на отсчёт, последний потерян (отн. ошибка 1,0) | = scipy `convolve` до 1e-11 |
+| `Convolution.DirectConvolution(ComplexVector)` | не свёртка (отн. 1,08) | свёртка комплексных последовательностей |
+| `Correlation.CrossCorrelation`, `FastConv.FastNormCrossCorrelation` | сдвиг на 1 лаг | лаги −(m − 1)…n − 1, как numpy `correlate` |
+| `Correlation.CrossCorrelation(ComplexVector)` | без сопряжения; «нормированная» \|r\| до 1,43 | с сопряжением второго, \|r\| ≤ 1 |
+| `FastConv.SectionalConvolution` (и `FIRFilter` с `Sectional`/`Sectional4`) | перекрытие M/2 вместо M − 1: неверные длина и значения | полная свёртка, длина n + m − 1 |
+| `dsp.correlate` | лаги в обратном порядке (Correlate(b, a)) | порядок numpy `correlate(a, b)` (сигналы по-прежнему центрируются) |
+
 ### БПФ: одна реализация честной длины (М1, М6)
 
 Новая единственная реализация ДПФ — `AI.SignalProcessing.Fourier` в ядре (соглашения numpy.fft, сверка до 1e-13 на

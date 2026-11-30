@@ -243,7 +243,7 @@ public sealed class DspModule : LibraryModuleBase
         new("convolution", "Свёртка и корреляция",
             "FastConv · Автокорреляция",
             [
-                new("conv_fast", "Быстрая свёртка", "FastConv.FastConvolution", "FastConv", "Convolution.md",
+                new("conv_fast", "Быстрая свёртка", "Convolver.Convolve", "Convolver", "Convolution.md",
                 [
                     new("fd",       "f<sub>д</sub>", 500, 8000, 2000, 100, "Гц",
                         Hint: "Частота дискретизации"),
@@ -256,7 +256,7 @@ public sealed class DspModule : LibraryModuleBase
                     new("firOrder", "Порядок КИХ",     16,128,   32,   8,
                         Hint: "Число коэффициентов фильтра"),
                 ]),
-                new("conv_autocorr", "Автокорреляция", "FastConv.FastCorrelation", "FastConv", "Convolution.md",
+                new("conv_autocorr", "Автокорреляция", "Convolver.Correlate", "Convolver", "Convolution.md",
                 [
                     new("fd",    "f<sub>д</sub>", 500, 8000, 2000, 100, "Гц",
                         Hint: "Частота дискретизации"),

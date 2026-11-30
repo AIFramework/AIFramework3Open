@@ -174,17 +174,17 @@ public static class DspModule
         [ScriptParam("прореживание")] int decimation = 1)
         => Filters.GetEnvelope(signal, decimation);
 
-    [ScriptFn("convolve", "Свёртка сигнала с ядром", Example = "dsp.convolve(signal, kernel)")]
+    [ScriptFn("convolve", "Полная свёртка сигнала с ядром (длина n + m − 1, как scipy.signal.convolve)", Example = "dsp.convolve(signal, kernel)")]
     public static Vector Convolve(
         [ScriptParam("сигнал")] Vector signal,
         [ScriptParam("ядро")] Vector kernel)
-        => FastConv.FastConvolution(signal, kernel);
+        => Convolver.Convolve(signal, kernel);
 
-    [ScriptFn("correlate", "Взаимная корреляция двух сигналов", Example = "dsp.correlate(a, b)")]
+    [ScriptFn("correlate", "Взаимная корреляция центрированных сигналов, лаги −(m − 1)…n − 1 (порядок numpy.correlate)", Example = "dsp.correlate(a, b)")]
     public static Vector Correlate(
         [ScriptParam("первый сигнал")] Vector a,
         [ScriptParam("второй сигнал")] Vector b)
-        => FastConv.FastCorrelation(a, b);
+        => Convolver.Correlate(a - a.Mean(), b - b.Mean());
 
     [ScriptFn("window", "Оконная функция: hann, hamming, blackman, flattop, triangular, bartlett_hann, lanczos, rect; periodic — для спектрального анализа",
         Example = "dsp.window(1024, kind: \"hann\", periodic: true)")]

@@ -255,9 +255,10 @@ namespace AI.Script.Std
         [System.Obsolete("АЧХ аналогового Баттерворта через БПФ; цифровой фильтр по ТЗ — AI.DSP.IIR.IirDesi" +
             "gn.")]
         public static AI.DataStructs.Algebraic.Vector Butterworth([AI.Script.Binding.ScriptParam("сигнал")] AI.DataStructs.Algebraic.Vector signal, [AI.Script.Binding.ScriptParam("частота среза")] double cutoff, [AI.Script.Binding.ScriptParam("частота дискретизации")] int fs, [AI.Script.Binding.ScriptParam("порядок фильтра")] int order = 3) { }
-        [AI.Script.Binding.ScriptFn("convolve", "Свёртка сигнала с ядром", Example="dsp.convolve(signal, kernel)")]
+        [AI.Script.Binding.ScriptFn("convolve", "Полная свёртка сигнала с ядром (длина n + m − 1, как scipy.signal.convolve)", Example="dsp.convolve(signal, kernel)")]
         public static AI.DataStructs.Algebraic.Vector Convolve([AI.Script.Binding.ScriptParam("сигнал")] AI.DataStructs.Algebraic.Vector signal, [AI.Script.Binding.ScriptParam("ядро")] AI.DataStructs.Algebraic.Vector kernel) { }
-        [AI.Script.Binding.ScriptFn("correlate", "Взаимная корреляция двух сигналов", Example="dsp.correlate(a, b)")]
+        [AI.Script.Binding.ScriptFn("correlate", "Взаимная корреляция центрированных сигналов, лаги −(m − 1)…n − 1 (порядок numpy.c" +
+            "orrelate)", Example="dsp.correlate(a, b)")]
         public static AI.DataStructs.Algebraic.Vector Correlate([AI.Script.Binding.ScriptParam("первый сигнал")] AI.DataStructs.Algebraic.Vector a, [AI.Script.Binding.ScriptParam("второй сигнал")] AI.DataStructs.Algebraic.Vector b) { }
         [AI.Script.Binding.ScriptFn("envelope", "Огибающая сигнала", Example="signal |> dsp.envelope()")]
         public static AI.DataStructs.Algebraic.Vector Envelope([AI.Script.Binding.ScriptParam("сигнал")] AI.DataStructs.Algebraic.Vector signal, [AI.Script.Binding.ScriptParam("прореживание")] int decimation = 1) { }

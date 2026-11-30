@@ -1,317 +1,98 @@
-
-using AI.DataStructs.WithComplexElements;
 using AI.HighLevelFunctions;
-using System;
-using System.Numerics;
-using System.Runtime.CompilerServices;
-using System.Threading.Tasks;
-using Vector = AI.DataStructs.Algebraic.Vector;
 using AI.SignalProcessing;
-
+using System;
+using Vector = AI.DataStructs.Algebraic.Vector;
 
 namespace AI.DSP.DSPCore;
 
 /// <summary>
-/// Реализация быстрых сверток
+/// Быстрые свёртка и корреляция. Адаптеры над <see cref="Convolver"/> — единственной реализацией
+/// (метод — прямой или через ДПФ — выбирается там сам).
 /// </summary>
 [Serializable]
 public static class FastConv
 {
     /// <summary>
-    /// Быстрая свертка
+    /// Быстрая свертка (полная, длина n + m − 1)
     /// </summary>
     /// <param name="signal">Сигнал</param>
     /// <param name="ht">Импульсивный ответ</param>
-    /// <returns></returns>
-    public static Vector FastConvolution(Vector signal, Vector ht)
-    {
-        int nMax = signal.Count + ht.Count - 1;
-
-        ComplexVector cs = Fourier.Forward(signal, nMax)
-            * Fourier.Forward(ht, nMax);
-
-
-        Vector outp = Fourier.Inverse(cs, nMax).RealVector.CutAndZero(nMax);
-        return outp;
-    }
+    [Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve.")]
+    public static Vector FastConvolution(Vector signal, Vector ht) => Convolver.Convolve(signal, ht);
 
     /// <summary>
-    /// Быстрая свертка
+    /// Быстрая свертка, умноженная на шаг дискретизации 1/fd
     /// </summary>
     /// <param name="signal">Сигнал</param>
     /// <param name="ht">Импульсивный ответ</param>
     /// <param name="fd">Частота дискретизации</param>
-    /// <returns></returns>
-    public static Vector FastConvolution(Vector signal, Vector ht, double fd)
-    {
-        int nMax = signal.Count + ht.Count - 1;
-
-        ComplexVector cs = Fourier.Forward(signal, nMax)
-            * Fourier.Forward(ht, nMax);
-
-        Vector outp = Fourier.Inverse(cs, nMax).RealVector.CutAndZero(nMax);
-
-        double dt = 1 / fd;
-
-        return outp * dt;
-    }
+    [Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve и умножьте на 1/fd.")]
+    public static Vector FastConvolution(Vector signal, Vector ht, double fd) => (Vector)Convolver.Convolve(signal, ht) / fd;
 
     /// <summary>
-    /// Быстрая нормированная свертка
+    /// Быстрая нормированная свертка: свёртка, делённая на произведение норм
     /// </summary>
     /// <param name="signal">Сигнал</param>
     /// <param name="ht">Импульсивный ответ</param>
-    /// <returns></returns>
-    public static Vector FastConvolutionNorm(Vector signal, Vector ht)
-    {
-
-        Vector outp = FastConvolution(signal, ht);
-
-        double e1 = AnalyticGeometryFunctions.NormVect(signal);
-        double e2 = AnalyticGeometryFunctions.NormVect(ht);
-        outp /= e1 * e2;
-
-        return outp;
-    }
-
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static unsafe double Expend(double[] vector)
-    {
-        double summ = 0;
-        int size = vector.Length;
-
-        fixed (double* pV = vector)
-        {
-
-            for (int i = 0; i < size; i++)
-                summ += pV[i];
-            return summ / size;
-        }
-    }
-
-
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static unsafe double Dp(double[] vector)
-    {
-        double summ = 0;
-        int size = vector.Length;
-
-        fixed (double* pV = vector)
-        {
-
-            for (int i = 0; i < size; i++)
-                summ += pV[i] * pV[i];
-            return summ;
-        }
-    }
-
-
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static unsafe double[] Fastdif(double[] a, double b)
-    {
-        int size = a.Length;
-        double[] dbs = new double[size];
-
-        fixed (double* resPointer = dbs)
-        {
-            fixed (double* pointerA = a)
-            {
-                for (int i = 0; i < size; i++)
-                    resPointer[i] = pointerA[i] - b;
-            }
-        }
-
-        return dbs;
-    }
-
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static unsafe void fastdiv(double[] a, double b)
-    {
-        int size = a.Length;
-        fixed (double* pointerA = a)
-        {
-            for (int i = 0; i < size; i++)
-                pointerA[i] = pointerA[i] / b;
-        }
-
-
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static unsafe Complex[] fastMult(Complex[] a, Complex[] b)
-    {
-        int size = a.Length;
-        Complex[] dbs = new Complex[size];
-
-        fixed (Complex* resPointer = dbs)
-        {
-            fixed (Complex* pointerA = a)
-            {
-                fixed (Complex* pointerB = b)
-                {
-                    for (int i = 0; i < size; i++)
-                        resPointer[i] = pointerA[i] * pointerB[i];
-                }
-            }
-        }
-
-        return dbs;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static unsafe double[] fastRevers(double[] inp)
-    {
-        int size = inp.Length;
-        double[] dbs = new double[size];
-
-        fixed (double* resPointer = dbs)
-        {
-            fixed (double* pointer = inp)
-            {
-                for (int i = 0; i < size; i++)
-                    resPointer[i] = pointer[size - 1 - i];
-            }
-        }
-
-        return dbs;
-    }
-
-
+    [Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve.")]
+    public static Vector FastConvolutionNorm(Vector signal, Vector ht) =>
+        (Vector)Convolver.Convolve(signal, ht) / (AnalyticGeometryFunctions.NormVect(signal) * AnalyticGeometryFunctions.NormVect(ht));
 
     /// <summary>
-    /// Быстрая корреляция (перегрузка для Vector)
+    /// Нормированная двусторонняя автокорреляция центрированного сигнала (длина 2n − 1, в центре 1)
     /// </summary>
     /// <param name="signal">Вектор сигнала</param>
-    public static Vector FastCorrelation(Vector signal)
-        => new Vector(FastCorrelation(signal.ToArray()));
+    [Obsolete("Используйте AI.SignalProcessing.Convolver.Correlate (или Statistic.Autocorrelation для лагов ≥ 0).")]
+    public static Vector FastCorrelation(Vector signal) => new Vector(FastCorrelation(signal.ToArray()));
 
     /// <summary>
-    /// Быстрая корреляция
+    /// Нормированная двусторонняя автокорреляция центрированного сигнала (длина 2n − 1, в центре 1)
     /// </summary>
     /// <param name="signal">Сигнал</param>
-    /// <returns></returns>
+    [Obsolete("Используйте AI.SignalProcessing.Convolver.Correlate (или Statistic.Autocorrelation для лагов ≥ 0).")]
     public static double[] FastCorrelation(double[] signal)
     {
-        int nMax = (2 * signal.Length) - 1;
-
-        double[] signal2 = Fastdif(signal, Expend(signal));
-
-        double[] res = Array.ConvertAll(Fourier.Inverse(fastMult(
-            Fourier.ForwardReal(signal2, nMax),
-            Fourier.ForwardReal(fastRevers(signal2), nMax))), c => c.Real);
-
-        double d = Dp(signal2);
-        fastdiv(res, d);
-
-        return res;
-
+        Vector centered = new Vector(signal);
+        centered -= centered.Mean();
+        return (Vector)Convolver.Correlate(centered, centered) / (centered * centered).Sum();
     }
 
     /// <summary>
-    /// Быстрый алгоритм расчета нормированной ВКФ
+    /// Нормированная взаимная корреляция центрированных сигналов, лаги −(m − 1)…n − 1 (как numpy.correlate)
     /// </summary>
-    /// <param name="signal"></param>
-    /// <param name="ht"></param>
-    /// <returns></returns>
+    /// <param name="signal">Сигнал</param>
+    /// <param name="ht">Образец</param>
+    [Obsolete("Используйте AI.SignalProcessing.Convolver.Correlate.")]
     public static Vector FastNormCrossCorrelation(Vector signal, Vector ht)
     {
-        int nMax = signal.Count + ht.Count - 1;
-        Vector signal2 = signal - signal.Mean();
-        signal2 = signal2.Shift(1);
-        Vector ht2 = ht.Revers() - ht.Mean();
-
-        ComplexVector cs = Fourier.Forward(signal2, nMax)
-           * Fourier.Forward(ht2, nMax);
-
-        double e1 = AnalyticGeometryFunctions.NormVect(signal2);
-        double e2 = AnalyticGeometryFunctions.NormVect(ht2);
-
-        Vector outp = Fourier.Inverse(cs, nMax).RealVector.CutAndZero(nMax);
-
-        outp /= e1 * e2;
-        return outp;
-    }
-
-
-
-
-
-    /// <summary>
-    /// Быстрая нормированная корреляция
-    /// </summary>
-    /// <param name="signal">Сигнал</param>
-    /// <param name="ht">Патерн</param>
-    /// <returns></returns>
-    public static Vector FastCorrelation(Vector signal, Vector ht)
-    {
-        int nMax = signal.Count + ht.Count - 1;
-
-        ComplexVector cs = Fourier.Forward(signal.Revers() - signal.Mean(), nMax)
-            * Fourier.Forward(ht - ht.Mean(), nMax);
-
-        Vector outp = Fourier.Inverse(cs, nMax).RealVector.CutAndZero(nMax);
-
-        return outp;
+        Vector a = signal - signal.Mean(), b = ht - ht.Mean();
+        return (Vector)Convolver.Correlate(a, b) / (AnalyticGeometryFunctions.NormVect(a) * AnalyticGeometryFunctions.NormVect(b));
     }
 
     /// <summary>
-    /// Быстрая секционная свертка
+    /// Корреляция центрированных сигналов в обратном порядке лагов: элемент k — лаг m − 1 − k (Correlate(ht, signal))
     /// </summary>
     /// <param name="signal">Сигнал</param>
-    /// <param name="pattern">Паттерн (участок в разы меньше сигнала)</param>
-    /// <param name="num">Число секций</param>
-    public static Vector SectionalConvolutionNorm(Vector pattern, Vector signal, int num = 2)
-    {
-        Vector sig = signal.CutAndZero(signal.Count + 4);
-
-        int w = signal.Count / num;
-
-        Vector[] data = Vector.GetWindows(sig, w, w);
-
-        _ = Parallel.For(0, data.Length, new ParallelOptions() { MaxDegreeOfParallelism = 4 }, i =>
-        {
-            data[i] = FastConvolution(data[i], pattern);
-        });
-
-
-        double e1 = AnalyticGeometryFunctions.NormVect(signal);
-        double e2 = AnalyticGeometryFunctions.NormVect(pattern);
-
-        Vector outp = Vector.SummWithCollision(data, pattern.Count / 2);
-
-        outp /= e1 * e2;
-
-        return outp;
-    }
+    /// <param name="ht">Образец</param>
+    [Obsolete("Используйте AI.SignalProcessing.Convolver.Correlate (порядок лагов как numpy.correlate).")]
+    public static Vector FastCorrelation(Vector signal, Vector ht) => Convolver.Correlate(ht - ht.Mean(), signal - signal.Mean());
 
     /// <summary>
-    /// Быстрая секционная свертка
+    /// Секционная свертка (результат — полная свёртка, длина n + m − 1)
     /// </summary>
     /// <param name="signal">Сигнал</param>
-    /// <param name="pattern">Паттерн (участок в разы меньше сигнала)</param>
-    /// <param name="num">Число секций</param>
-    public static Vector SectionalConvolution(Vector pattern, Vector signal, int num = 2)
-    {
-        Vector sig = signal.CutAndZero(signal.Count + 4);
+    /// <param name="pattern">Паттерн</param>
+    /// <param name="num">Число секций (не влияет на результат)</param>
+    [Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve.")]
+    public static Vector SectionalConvolutionNorm(Vector pattern, Vector signal, int num = 2) =>
+        (Vector)Convolver.Convolve(signal, pattern) / (AnalyticGeometryFunctions.NormVect(signal) * AnalyticGeometryFunctions.NormVect(pattern));
 
-        int w = signal.Count / num;
-
-        Vector[] data = Vector.GetWindows(sig, w, w);
-
-
-
-        _ = Parallel.For(0, data.Length, new ParallelOptions() { MaxDegreeOfParallelism = 4 }, i =>
-        {
-            data[i] = FastConvolution(data[i], pattern);
-        });
-
-
-        Vector outp = Vector.SummWithCollision(data, pattern.Count / 2);
-
-        return outp;
-    }
+    /// <summary>
+    /// Секционная свертка (результат — полная свёртка, длина n + m − 1)
+    /// </summary>
+    /// <param name="signal">Сигнал</param>
+    /// <param name="pattern">Паттерн</param>
+    /// <param name="num">Число секций (не влияет на результат)</param>
+    [Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve.")]
+    public static Vector SectionalConvolution(Vector pattern, Vector signal, int num = 2) => Convolver.Convolve(signal, pattern);
 }

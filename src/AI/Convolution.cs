@@ -1,5 +1,6 @@
 using AI.DataStructs.WithComplexElements;
 using AI.HighLevelFunctions;
+using AI.SignalProcessing;
 using System;
 using System.Numerics;
 using Vector = AI.DataStructs.Algebraic.Vector;
@@ -8,108 +9,67 @@ using Vector = AI.DataStructs.Algebraic.Vector;
 namespace AI;
 
 /// <summary>
-/// A class that implements the folding of sequences
+/// Свёртка последовательностей. Адаптеры над <see cref="Convolver"/> — единственной реализацией.
 /// </summary>
 [Serializable]
 public static class Convolution
 {
     /// <summary>
-    /// Свертка
+    /// Полная линейная свертка (длина n + m − 1)
     /// </summary>
     /// <param name="signal">Сигнал</param>
     /// <param name="Ht">Импульсивный ответ</param>
-    public static Vector DirectConvolution(Vector signal, Vector Ht)
-    {
-        Vector ht = Ht.Revers();
-        int nMax = signal.Count + ht.Count - 1;
-        Vector st = StWithHt(signal, ht.Count);
-        Vector outp = new Vector(nMax);
+    [Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve.")]
+    public static Vector DirectConvolution(Vector signal, Vector Ht) => Convolver.Convolve(signal, Ht);
 
-
-        for (int i = 0; i < nMax; i++)
-            for (int j = 0; j < ht.Count; j++)
-                outp[i] += st[i + j] * ht[j];
-
-        return outp;
-    }
     /// <summary>
-    /// Свертка
+    /// Полная линейная свертка, делённая на произведение норм
     /// </summary>
     /// <param name="signal">Сигнал</param>
     /// <param name="Ht">Импульсивный ответ</param>
-    public static Vector ConvolutionNormal(Vector signal, Vector Ht)
-    {
-        Vector ht = Ht.Revers();
-        int nMax = signal.Count + ht.Count - 1;
-        Vector st = StWithHt(signal, ht.Count);
-        Vector outp = new Vector(nMax);
+    [Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve.")]
+    public static Vector ConvolutionNormal(Vector signal, Vector Ht) =>
+        Convolver.Convolve(signal, Ht) / (AnalyticGeometryFunctions.NormVect(signal) * AnalyticGeometryFunctions.NormVect(Ht));
 
-
-        for (int i = 0; i < nMax; i++)
-            for (int j = 0; j < ht.Count; j++)
-                outp[i] += st[i + j] * ht[j];
-
-        double e1 = AnalyticGeometryFunctions.NormVect(signal);
-        double e2 = AnalyticGeometryFunctions.NormVect(ht);
-
-        return outp / (e1 * e2);
-    }
     /// <summary>
-    /// Свертка
+    /// Полная линейная свертка, делённая на частоту дискретизации
     /// </summary>
     /// <param name="signal">Сигнал</param>
     /// <param name="ht">Импульсивный ответ</param>
     /// <param name="fd">Частота дискретизации</param>
-	public static Vector DirectConvolution(Vector signal, Vector ht, double fd)
-    {
-        return DirectConvolution(signal, ht) / fd;
-    }
+    [Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve и умножьте на 1/fd.")]
+    public static Vector DirectConvolution(Vector signal, Vector ht, double fd) => Convolver.Convolve(signal, ht) / fd;
+
     /// <summary>
-    /// Создание нового опорного вектора сигнала
+    /// Сигнал, дополненный нулями по htLen с каждой стороны
     /// </summary>
     /// <param name="st">Сигнал</param>
     /// <param name="htLen">Длинна импульсной характеристики</param>
+    [Obsolete("Вспомогательная функция прежней свёртки; используйте AI.SignalProcessing.Convolver.")]
     public static Vector StWithHt(Vector st, int htLen)
     {
-        int nMax = st.Count + (2 * htLen);
-        double[] stN = new double[nMax];
-
-        for (int j = htLen, max = j + st.Count, i = 0; j < max; j++)
-            stN[j] = st[i++];
-
+        double[] stN = new double[st.Count + (2 * htLen)];
+        Array.Copy(st.ToArray(), 0, stN, htLen, st.Count);
         return new Vector(stN);
     }
+
     /// <summary>
-    /// Создание нового опорного вектора сигнала
+    /// Сигнал, дополненный нулями по htLen с каждой стороны
     /// </summary>
     /// <param name="st">Сигнал</param>
     /// <param name="htLen">Длинна импульсной характеристики</param>
+    [Obsolete("Вспомогательная функция прежней свёртки; используйте AI.SignalProcessing.Convolver.")]
     public static ComplexVector StWithHt(ComplexVector st, int htLen)
     {
-        int nMax = st.Count + (2 * htLen);
-        Complex[] stN = new Complex[nMax];
-
-        for (int j = htLen, max = j + st.Count, i = 0; j < max; j++)
-            stN[j] = st[i++];
+        Complex[] stN = new Complex[st.Count + (2 * htLen)];
+        Array.Copy((Complex[])st, 0, stN, htLen, st.Count);
         return new ComplexVector(stN);
     }
+
     /// <summary>
-    /// Прямая свертка комплексного вектора
+    /// Полная линейная свертка комплексных векторов
     /// </summary>
-    public static ComplexVector DirectConvolution(ComplexVector A, ComplexVector B)
-    {
-        int nMax = A.Count + B.Count - 1;
-        ComplexVector st, ht;
-        Complex[] convolut = new Complex[nMax];
-
-
-        for (int n = 0; n < nMax; n++)
-        {
-            st = A.CutAndZero(n);
-            ht = B.CutAndZero(n);
-            ht.ComplexConjugateSelf();
-            convolut[n] = Functions.Summ(st * ht);
-        }
-        return new ComplexVector(convolut);
-    }
+    [Obsolete("Используйте AI.SignalProcessing.Convolver.Convolve.")]
+    public static ComplexVector DirectConvolution(ComplexVector A, ComplexVector B) =>
+        new(Convolver.Convolve((Complex[])A, (Complex[])B));
 }
