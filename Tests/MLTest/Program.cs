@@ -48,7 +48,7 @@ internal static class Program
 
         var optim = new Adam(model.Parameters(), lr: 1e-2f);
 
-        Tensor x = MatrixToTensor(data);
+        Tensor x = Tensor.FromMatrix(data);
 
         for (int epoch = 0; epoch < Epochs; epoch++)
         {
@@ -63,7 +63,7 @@ internal static class Program
         using (TapeContext.NoGrad())
             latent = encoder.Forward(x);
 
-        Matrix latentMatrix = TensorToMatrix(latent);
+        Matrix latentMatrix = latent;
 
         Console.WriteLine("\n=== AutoEncoder (V2, MSE) ===");
         Console.WriteLine("Ковариационная матрица до автоэнкодера:");
@@ -126,29 +126,5 @@ internal static class Program
         double y2 = svm.Classify(X[1]);
         Console.WriteLine("\n=== SVMBinary ===");
         Console.WriteLine($"cl:0 y = {y}; cl:1 y = {y2}");
-    }
-
-    private static Tensor MatrixToTensor(Matrix m)
-    {
-        int rows = m.Height;
-        int cols = m.Width;
-        float[] flat = new float[rows * cols];
-        for (int i = 0; i < rows; i++)
-            for (int j = 0; j < cols; j++)
-                flat[i * cols + j] = (float)m[i, j];
-        return Tensor.From(flat, new Shape(rows, cols));
-    }
-
-    private static Matrix TensorToMatrix(Tensor t)
-    {
-        int rows = t.Shape[0];
-        int cols = t.Shape[1];
-        var contig = t.IsContiguous ? t : t.Contiguous();
-        var span = contig.AsSpan<float>();
-        var m = new Matrix(rows, cols);
-        for (int i = 0; i < rows; i++)
-            for (int j = 0; j < cols; j++)
-                m[i, j] = span[i * cols + j];
-        return m;
     }
 }

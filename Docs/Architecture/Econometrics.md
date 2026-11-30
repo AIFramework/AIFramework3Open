@@ -28,7 +28,7 @@
 ## Почему `Numerics` — internal
 
 Подложка работает с `double[,]` и `double[]`, а публичный API фреймворка по
-[CODING_STANDARD](../../CODING_STANDARD.md) допускает только `Vector`, `Matrix` и `NDTensor`.
+[CODING_STANDARD](../../CODING_STANDARD.md) допускает только `Vector` и `Matrix` (тензоры — `V2.Tensor` нейросетей).
 Публиковать её значило бы нарушить стандарт, а копировать в `AI.Economics` — завести вторую
 реализацию МНК. Поэтому типы остаются `internal`, а экономике выдан
 `InternalsVisibleTo`: одна реализация, стандарт не нарушен.

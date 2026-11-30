@@ -242,9 +242,7 @@ namespace RLTest
         {
             if (inp.Count != _inputDim)
                 throw new ArgumentException($"Ожидался вектор длины {_inputDim}, получено {inp.Count}.");
-            var data = new float[_inputDim];
-            for (int j = 0; j < _inputDim; j++) data[j] = (float)inp[j];
-            return _net.Forward(V2Tensor.From(data, new V2Shape(1, _inputDim))).Reshape(_numClasses);
+            return _net.Forward(V2Tensor.FromVector(inp).Reshape(1, _inputDim)).Reshape(_numClasses);
         }
 
         public void Save(string path) =>

@@ -461,12 +461,11 @@ public sealed partial class MathOneHomeRatchetTests
     /// (ядро, AI.DSP без NWaves, AI.ComputerVision, AI.ImageEditor, AI.Script.*). Было: AI Convolution/Correlation
     /// (со сдвигом на отсчёт), FastConv (5 методов, секционная с неверным перекрытием); стала одна —
     /// <c>AI.SignalProcessing.Convolver</c>. Свёртки CV (SpatialFilter, Convolve3x3, Conv16Gray) — тоже на нём. Остаток: градиент свёрточного слоя
-    /// в Matrix — нейросети (вне задачи); NDTensor — индексная арифметика, не свёртка.
+    /// в Matrix — нейросети (вне задачи). NDTensor удалён (волна 6, Н3).
     /// </summary>
     private static readonly Dictionary<string, int> s_convolution = new(StringComparer.Ordinal)
     {
         ["src/AI/DataStructs/Algebraic/Matrix.Methods.cs"] = 1,
-        ["src/AI/DataStructs/Algebraic/NDTensor.cs"] = 1,
     };
 
     private const string Indexed = @"[\w.]+\[[^\]\[;]*\]";

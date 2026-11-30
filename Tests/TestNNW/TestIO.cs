@@ -7,7 +7,7 @@ using V2 = AI.ML.NeuralNetworks.V2;
 namespace TestNNW;
 
 /// <summary>
-/// IO-демо для core-структур (Vector/Matrix/NDTensor) и V2 <see cref="V2.Tensor"/>.
+/// IO-демо для core-структур (Vector/Matrix) и V2 <see cref="V2.Tensor"/>.
 /// </summary>
 public static class TestIO
 {

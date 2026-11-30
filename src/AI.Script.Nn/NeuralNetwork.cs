@@ -314,26 +314,10 @@ public sealed class NeuralNetwork
         return (int)max + 1;
     }
 
-    private static Tensor Features(Matrix x)
-    {
-        var data = new float[x.Height * x.Width];
+    // Мост ядра и V2 — Tensor.FromMatrix / FromVector (один на фреймворк); сеть считает во float32
+    private static Tensor Features(Matrix x) => Tensor.FromMatrix(x, DType.Float32);
 
-        for (int i = 0; i < x.Height; i++)
-        {
-            for (int j = 0; j < x.Width; j++) data[(i * x.Width) + j] = (float)x[i, j];
-        }
-
-        return Tensor.From(data, new Shape(x.Height, x.Width));
-    }
-
-    private static Tensor Response(Vector y)
-    {
-        var data = new float[y.Count];
-
-        for (int i = 0; i < y.Count; i++) data[i] = (float)y[i];
-
-        return Tensor.From(data, new Shape(y.Count, 1));
-    }
+    private static Tensor Response(Vector y) => Tensor.FromVector(y, DType.Float32).Reshape(y.Count, 1);
 
     private static Tensor Labels(Vector y, int classes)
     {

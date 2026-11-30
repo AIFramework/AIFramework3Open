@@ -20,6 +20,7 @@ public static class NnLibrary
     public static ScriptHost UseNeuralNetworks(this ScriptHost host)
     {
         ArgumentNullException.ThrowIfNull(host);
+        Marshaller.RegisterTensorType(typeof(AI.ML.NeuralNetworks.V2.Tensor));
 
         return host.Use(Module);
     }

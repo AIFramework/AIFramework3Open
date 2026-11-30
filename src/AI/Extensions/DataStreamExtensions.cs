@@ -230,58 +230,6 @@ public static class DataStreamExtensions
         return stream;
     }
     /// <summary>
-    /// Reads NDTensor from the stream
-    /// </summary>
-    /// <param name="stream">Поток</param>
-    /// <returns></returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static NDTensor ReadNDTensor(this InMemoryDataStream stream)
-    {
-        return NDTensor.FromDataStream(stream);
-    }
-    /// <summary>
-    /// Reads NDTensor from the stream
-    /// </summary>
-    /// <param name="stream">Поток</param>
-    /// <param name="result"></param>
-    /// <returns></returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static InMemoryDataStream ReadNDTensor(this InMemoryDataStream stream, out NDTensor result)
-    {
-        result = NDTensor.FromDataStream(stream);
-        return stream;
-    }
-    /// <summary>
-    /// Reads NDTensor array from the stream
-    /// </summary>
-    /// <param name="stream">Поток</param>
-    /// <returns></returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static NDTensor[] ReadNDTensors(this InMemoryDataStream stream)
-    {
-        int length = stream.ReadInt();
-        NDTensor[] result = new NDTensor[length];
-
-        for (int i = 0; i < length; i++)
-        {
-            result[i] = ReadNDTensor(stream);
-        }
-
-        return result;
-    }
-    /// <summary>
-    /// Reads NDTensor array from the stream
-    /// </summary>
-    /// <param name="stream">Поток</param>
-    /// <param name="result"></param>
-    /// <returns></returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static InMemoryDataStream ReadNDTensors(this InMemoryDataStream stream, out NDTensor[] result)
-    {
-        result = ReadNDTensors(stream);
-        return stream;
-    }
-    /// <summary>
     /// Reads complex vector from the stream
     /// </summary>
     /// <param name="stream">Поток</param>

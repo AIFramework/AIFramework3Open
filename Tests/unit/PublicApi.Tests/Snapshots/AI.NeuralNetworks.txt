@@ -160,6 +160,8 @@ namespace AI.ML.NeuralNetworks.V2
         public static AI.ML.NeuralNetworks.V2.Tensor From(float[] data) { }
         public static AI.ML.NeuralNetworks.V2.Tensor From<T>(T[] data, AI.ML.NeuralNetworks.V2.Shape shape)
             where T :  unmanaged { }
+        public static AI.ML.NeuralNetworks.V2.Tensor FromMatrix(AI.DataStructs.Algebraic.Matrix matrix, AI.ML.NeuralNetworks.V2.DType dtype = 0) { }
+        public static AI.ML.NeuralNetworks.V2.Tensor FromVector(AI.DataStructs.Algebraic.Vector vector, AI.ML.NeuralNetworks.V2.DType dtype = 0) { }
         public static AI.ML.NeuralNetworks.V2.Tensor Full(AI.ML.NeuralNetworks.V2.Shape shape, double value, AI.ML.NeuralNetworks.V2.DType dt = 0, AI.ML.NeuralNetworks.V2.Device? device = default) { }
         public static AI.ML.NeuralNetworks.V2.Tensor Ones(AI.ML.NeuralNetworks.V2.Shape shape, AI.ML.NeuralNetworks.V2.DType dt = 0, AI.ML.NeuralNetworks.V2.Device? device = default) { }
         public static AI.ML.NeuralNetworks.V2.Tensor Rand(AI.ML.NeuralNetworks.V2.Shape shape, System.Random rng = null, AI.ML.NeuralNetworks.V2.DType dt = 0, AI.ML.NeuralNetworks.V2.Device? device = default) { }
@@ -167,6 +169,10 @@ namespace AI.ML.NeuralNetworks.V2
         public static AI.ML.NeuralNetworks.V2.Tensor Scalar(float value) { }
         public static AI.ML.NeuralNetworks.V2.Tensor Zeros(params int[] dims) { }
         public static AI.ML.NeuralNetworks.V2.Tensor Zeros(AI.ML.NeuralNetworks.V2.Shape shape, AI.ML.NeuralNetworks.V2.DType dt = 0, AI.ML.NeuralNetworks.V2.Device? device = default) { }
+        public static AI.ML.NeuralNetworks.V2.Tensor op_Implicit(AI.DataStructs.Algebraic.Matrix matrix) { }
+        public static AI.ML.NeuralNetworks.V2.Tensor op_Implicit(AI.DataStructs.Algebraic.Vector vector) { }
+        public static AI.DataStructs.Algebraic.Vector op_Implicit(AI.ML.NeuralNetworks.V2.Tensor tensor) { }
+        public static AI.DataStructs.Algebraic.Matrix op_Implicit(AI.ML.NeuralNetworks.V2.Tensor tensor) { }
         public static AI.ML.NeuralNetworks.V2.Tensor operator *(AI.ML.NeuralNetworks.V2.Tensor a, AI.ML.NeuralNetworks.V2.Tensor b) { }
         public static AI.ML.NeuralNetworks.V2.Tensor operator *(AI.ML.NeuralNetworks.V2.Tensor a, float s) { }
         public static AI.ML.NeuralNetworks.V2.Tensor operator *(float s, AI.ML.NeuralNetworks.V2.Tensor a) { }

@@ -19,6 +19,21 @@ namespace AI.Script.Binding;
 /// </remarks>
 public static class Marshaller
 {
+    private static Type? s_tensorType;
+
+    /// <summary>
+    /// Тип CLR, который язык видит как <c>tensor</c>. Ядро скрипта нейросетей не знает, поэтому тип называет подключаемая
+    /// библиотека (AI.Script.Nn — <c>AI.ML.NeuralNetworks.V2.Tensor</c>). Один тип на процесс: второй другой — ошибка.
+    /// </summary>
+    /// <param name="type">Тип тензора.</param>
+    public static void RegisterTensorType(Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        Type? previous = Interlocked.CompareExchange(ref s_tensorType, type, null);
+        if (previous != null && previous != type)
+            throw new InvalidOperationException($"Тип tensor уже назначен: {previous.FullName}");
+    }
+
     /// <summary>Допуск при переводе вещественного значения в целочисленный параметр.</summary>
     private const double IntegerTolerance = 1e-9;
 
@@ -42,7 +57,7 @@ public static class Marshaller
         if (type == typeof(Vector) || type == typeof(double[])) return ScriptType.Vec;
         if (type == typeof(Matrix)) return ScriptType.Mat;
         if (type == typeof(ScriptTable)) return ScriptType.Table;
-        if (type == typeof(NDTensor)) return ScriptType.Tensor;
+        if (s_tensorType != null && s_tensorType.IsAssignableFrom(type)) return ScriptType.Tensor;
         if (type == typeof(ScriptList) || type == typeof(ScriptValue[]) || type == typeof(string[])) return ScriptType.List;
         if (type == typeof(ScriptRecord)) return ScriptType.Record;
         if (type == typeof(ScriptRange)) return ScriptType.Range;
@@ -89,6 +104,8 @@ public static class Marshaller
         if (target == typeof(string[])) return ToStringArray(value, what);
         if (typeof(ScriptCallable).IsAssignableFrom(target)) return value.AsCallable(what);
         if (target == typeof(ScriptHandle)) return value.AsHandle(what);
+
+        if (value.Type == ScriptType.Tensor && target.IsInstanceOfType(value.RawReference)) return value.RawReference;
 
         if (value.Type == ScriptType.Handle)
         {
@@ -155,6 +172,7 @@ public static class Marshaller
         IEnumerable<double> numbers => ScriptValue.Vec(new Vector(numbers)),
         IEnumerable<string> strings => ScriptValue.List(ScriptList.From(strings.Select(ScriptValue.Str))),
         IEnumerable<ScriptValue> values => ScriptValue.List(ScriptList.From(values)),
+        _ when s_tensorType != null && s_tensorType.IsInstanceOfType(value) => ScriptValue.Tensor(value),
         _ => ScriptValue.Handle(new ScriptHandle(handleType ?? value.GetType().Name, value)),
     };
 

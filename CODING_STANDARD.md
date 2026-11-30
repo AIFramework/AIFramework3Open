@@ -40,7 +40,7 @@
 ### Правило
 
 > В публичных сигнатурах (`public`, `protected`) используются **только** типы из `AI.DataStructs`:
-> `Vector`, `Matrix`, `NDTensor`, `ComplexVector`, `ComplexMatrix`.
+> `Vector`, `Matrix`, `ComplexVector`, `ComplexMatrix`; в нейросетях — `AI.ML.NeuralNetworks.V2.Tensor`.
 >
 > `double[]`, `double[,]`, `float[]` — допустимы только в `internal` и `private` коде.
 
@@ -56,8 +56,11 @@
 
 | Тип | Область применения |
 |-----|--------------------|
-| `NDTensor` (ядро `AI`) | Универсальный многомерный тензор для данных и ML |
-| `Tensor` (`AI.NeuralNetworks.V2`) | Autograd-тензор; **не экспортируется** за пределы `AI.NeuralNetworks` |
+| `Vector`, `Matrix` (ядро `AI`, double) | Данные, классическое ML, ядро и AI-скрипт |
+| `Tensor` (`AI.NeuralNetworks.V2`, float32, автоград, CPU/GPU) | Нейросети; тип `tensor` AI-скрипта |
+
+Мир два, мост один: неявные преобразования `Vector`/`Matrix` ↔ `V2.Tensor`, объявленные в самом `V2.Tensor`
+(решение Н2). Самодельные переводы через `double[]`/`float[]` не пишутся. `NDTensor` удалён (Н3).
 
 ## 5. Архитектура алгоритмов
 

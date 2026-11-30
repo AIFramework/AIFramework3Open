@@ -11,7 +11,7 @@ namespace AI.DataStructs;
 /// <remarks>
 /// Используйте вместо него <see cref="SafeSerializer"/>:
 /// <list type="bullet">
-///   <item>Для Vector / Matrix / Tensor / ComplexVector / NDTensor —
+///   <item>Для Vector / Matrix / Tensor / ComplexVector —
 ///         <c>SafeSerializer.SaveBytes(path, obj.GetBytes())</c> /
 ///         <c>Type.FromBytes(SafeSerializer.LoadBytes(path))</c></item>
 ///   <item>Для ML-моделей (NN, KNNCl и др.) — используйте методы Save / Load

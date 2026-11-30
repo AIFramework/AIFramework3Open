@@ -222,48 +222,6 @@ namespace AI.DataStructs.Algebraic
         Image = 0,
         MatStruct = 1,
     }
-    [System.Diagnostics.DebuggerDisplay("Shape = {Shape.ToString(),nq}")]
-    [System.Serializable]
-    public class NDTensor : AI.DataStructs.Algebraic.IAlgebraicStructure<double>, AI.DataStructs.IByteConvertable, AI.DataStructs.ISavable, System.IEquatable<AI.DataStructs.Algebraic.NDTensor>
-    {
-        public NDTensor(AI.DataStructs.Shapes.Shape shape) { }
-        public NDTensor(int[] shape) { }
-        public double[] Data { get; }
-        public double this[int[] indexes] { get; set; }
-        public AI.DataStructs.Shapes.Shape Shape { get; }
-        public bool Equals(AI.DataStructs.Algebraic.NDTensor other) { }
-        public override bool Equals(object obj) { }
-        public byte[] GetBytes() { }
-        public override int GetHashCode() { }
-        public AI.DataStructs.Algebraic.NDTensor Reshape(AI.DataStructs.Shapes.Shape new_shape) { }
-        public void Save(System.IO.Stream stream) { }
-        public void Save(string path) { }
-        public AI.DataStructs.Algebraic.Matrix ToMatrix() { }
-        public AI.DataStructs.Algebraic.Tensor ToTensor() { }
-        public AI.DataStructs.Algebraic.Vector ToVector() { }
-        public static AI.DataStructs.Algebraic.NDTensor FromBytes(byte[] data) { }
-        public static AI.DataStructs.Algebraic.NDTensor FromDataStream(AI.DataStructs.InMemoryDataStream dataStream) { }
-        public static AI.DataStructs.Algebraic.NDTensor FromIAlgStruct(AI.DataStructs.Algebraic.IAlgebraicStructure<double> alg_structure) { }
-        public static AI.DataStructs.Algebraic.NDTensor Load(System.IO.Stream stream) { }
-        public static AI.DataStructs.Algebraic.NDTensor Load(string path) { }
-        public static bool operator !=(AI.DataStructs.Algebraic.NDTensor left, AI.DataStructs.Algebraic.NDTensor right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator %(AI.DataStructs.Algebraic.NDTensor left, AI.DataStructs.Algebraic.NDTensor right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator %(AI.DataStructs.Algebraic.NDTensor left, double right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator %(double left, AI.DataStructs.Algebraic.NDTensor right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator *(AI.DataStructs.Algebraic.NDTensor left, AI.DataStructs.Algebraic.NDTensor right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator *(AI.DataStructs.Algebraic.NDTensor left, double right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator *(double left, AI.DataStructs.Algebraic.NDTensor right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator +(AI.DataStructs.Algebraic.NDTensor left, AI.DataStructs.Algebraic.NDTensor right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator +(AI.DataStructs.Algebraic.NDTensor left, double right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator +(double left, AI.DataStructs.Algebraic.NDTensor right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator -(AI.DataStructs.Algebraic.NDTensor left, AI.DataStructs.Algebraic.NDTensor right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator -(AI.DataStructs.Algebraic.NDTensor left, double right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator -(double left, AI.DataStructs.Algebraic.NDTensor right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator /(AI.DataStructs.Algebraic.NDTensor left, AI.DataStructs.Algebraic.NDTensor right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator /(AI.DataStructs.Algebraic.NDTensor left, double right) { }
-        public static AI.DataStructs.Algebraic.NDTensor operator /(double left, AI.DataStructs.Algebraic.NDTensor right) { }
-        public static bool operator ==(AI.DataStructs.Algebraic.NDTensor left, AI.DataStructs.Algebraic.NDTensor right) { }
-    }
     [System.Diagnostics.DebuggerDisplay("Height = {Height}, Width = {Width}, Depth = {Depth}")]
     [System.Serializable]
     public class Tensor : AI.DataStructs.Algebraic.IAlgebraicStructure<double>, AI.DataStructs.IByteConvertable, AI.DataStructs.ISavable, System.IEquatable<AI.DataStructs.Algebraic.Tensor>
@@ -656,7 +614,6 @@ namespace AI.DataStructs
         public const string ComplexMatrix = "complmatr";
         public const string ComplexVector = "complvect";
         public const string Matrix = "matr";
-        public const string NDTensor = "ndt";
         public const string Tensor = "tens";
         public const string Vector = "vect";
     }
@@ -988,10 +945,6 @@ namespace AI.Extensions
         public static AI.DataStructs.InMemoryDataStream ReadMatrices(this AI.DataStructs.InMemoryDataStream stream, out AI.DataStructs.Algebraic.Matrix[] result) { }
         public static AI.DataStructs.Algebraic.Matrix ReadMatrix(this AI.DataStructs.InMemoryDataStream stream) { }
         public static AI.DataStructs.InMemoryDataStream ReadMatrix(this AI.DataStructs.InMemoryDataStream stream, out AI.DataStructs.Algebraic.Matrix result) { }
-        public static AI.DataStructs.Algebraic.NDTensor ReadNDTensor(this AI.DataStructs.InMemoryDataStream stream) { }
-        public static AI.DataStructs.InMemoryDataStream ReadNDTensor(this AI.DataStructs.InMemoryDataStream stream, out AI.DataStructs.Algebraic.NDTensor result) { }
-        public static AI.DataStructs.Algebraic.NDTensor[] ReadNDTensors(this AI.DataStructs.InMemoryDataStream stream) { }
-        public static AI.DataStructs.InMemoryDataStream ReadNDTensors(this AI.DataStructs.InMemoryDataStream stream, out AI.DataStructs.Algebraic.NDTensor[] result) { }
         public static AI.DataStructs.Algebraic.Tensor ReadTensor(this AI.DataStructs.InMemoryDataStream stream) { }
         public static AI.DataStructs.InMemoryDataStream ReadTensor(this AI.DataStructs.InMemoryDataStream stream, out AI.DataStructs.Algebraic.Tensor result) { }
         public static AI.DataStructs.Algebraic.Tensor[] ReadTensors(this AI.DataStructs.InMemoryDataStream stream) { }

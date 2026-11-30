@@ -80,7 +80,7 @@ flowchart TB
 
 ## Стандарт кода
 
-Единые правила для всех 24 библиотек описаны в **[../../CODING_STANDARD.md](../../CODING_STANDARD.md)**: форматирование, именование, публичный API (`Vector`/`Matrix`/`NDTensor`), интерфейсы (`IAlgorithm`, `IEstimator`, `ITransformer`), XML-документация.
+Единые правила для всех 24 библиотек описаны в **[../../CODING_STANDARD.md](../../CODING_STANDARD.md)**: форматирование, именование, публичный API (`Vector`/`Matrix`, в нейросетях `V2.Tensor`), интерфейсы (`IAlgorithm`, `IEstimator`, `ITransformer`), XML-документация.
 
 ---
 

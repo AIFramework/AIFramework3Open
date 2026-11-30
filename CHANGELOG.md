@@ -6,6 +6,23 @@
 
 ## 2026-12-03
 
+### Тензоры: NDTensor удалён, один мост ядро ↔ V2, тип `tensor` скрипта — V2 (Н2, Н3)
+
+Решение владельца Н2: два мира — `Vector`/`Matrix` (double, ядро и скрипт) и `V2.Tensor` (нейросети), мост один и
+объявлен в самом `V2.Tensor`. Н3: `NDTensor` удалён (согласие владельца; потребителей не было, конструктор ранга 1,
+индексатор и `==` были сломаны).
+
+| Место | Было | Стало |
+|---|---|---|
+| `AI.DataStructs.Algebraic.NDTensor`, `DataStreamExtensions.ReadNDTensor(s)`, `KeyWords.NDTensor` | публичные | удалены; данные с ключом `ndt` больше не читаются |
+| мост `Vector`/`Matrix` → `V2.Tensor` | публичного не было, 4 самодельных в src и тестах | неявные `Tensor(Vector)`, `Tensor(Matrix)` → Float64 без потери точности; обратно — неявные `Vector(Tensor)`, `Matrix(Tensor)` из Float32/Float64 ранга 1 и 2; в float32 для сети — явные `Tensor.FromVector/FromMatrix(…, DType.Float32)` |
+| тип `tensor` AI-скрипта | `NDTensor` (ни одна функция его не принимала) | `V2.Tensor`: AI.Script.Nn регистрирует тип (`Marshaller.RegisterTensorType`), значение языка — `ScriptValue.Tensor` |
+| `nn.fit/predict/proba/score` | свои переводы матрицы и вектора во float | мост `Tensor.FromMatrix/FromVector` — результат тот же (те же округления до float) |
+
+Копия при переводе неизбежна: хранилище тензора — собственный байтовый буфер, а `Vector` — список; общий буфер с
+`Matrix` дал бы скрытое изменение матрицы шагом оптимизатора. Храповик `TensorBridgeRatchetTests`: в src самодельных мостов
+нет; в Demo и Tests остались окна временных рядов и сетки графиков (34 приведения, только уменьшаются).
+
 ### Геометрия: одна реализация на `Vector3`, допуски относительно масштаба (Д13, Д14)
 
 Каждый алгоритм старого слоя AI.Geometry написан один раз на `Vector3`; перегрузки на `Vector` (2D или 3D) — мосты с проверкой

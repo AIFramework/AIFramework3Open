@@ -83,6 +83,9 @@ public readonly struct ScriptValue : IEquatable<ScriptValue>
     /// <summary>Создаёт дескриптор.</summary>
     public static ScriptValue Handle(ScriptHandle value) => new(ScriptType.Handle, 0, value);
 
+    /// <summary>Создаёт тензор: объект типа, зарегистрированного <see cref="Binding.Marshaller.RegisterTensorType"/>.</summary>
+    public static ScriptValue Tensor(object value) => new(ScriptType.Tensor, 0, value ?? throw new ArgumentNullException(nameof(value)));
+
     /// <summary>Является ли значение отсутствующим.</summary>
     public bool IsNone => Type == ScriptType.None;
 

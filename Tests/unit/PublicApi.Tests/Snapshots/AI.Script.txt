@@ -59,6 +59,7 @@ namespace AI.Script.Binding
     {
         public static AI.Script.Runtime.ScriptValue FromClr(object? value, string? handleType = null) { }
         public static bool IsSupported(System.Type type) { }
+        public static void RegisterTensorType(System.Type type) { }
         public static object? ToClr(AI.Script.Runtime.ScriptValue value, System.Type target, string what) { }
         public static AI.Script.Runtime.ScriptType TypeOf(System.Type type) { }
         public static object? Unwrap(AI.Script.Runtime.ScriptValue value) { }
@@ -1038,6 +1039,7 @@ namespace AI.Script.Runtime
         public static AI.Script.Runtime.ScriptValue Record(AI.Script.Runtime.ScriptRecord value) { }
         public static AI.Script.Runtime.ScriptValue Str(string value) { }
         public static AI.Script.Runtime.ScriptValue Table(AI.Script.Runtime.ScriptTable value) { }
+        public static AI.Script.Runtime.ScriptValue Tensor(object value) { }
         public static AI.Script.Runtime.ScriptValue Vec(AI.DataStructs.Algebraic.Vector value) { }
     }
     public static class ScriptValueCodec
