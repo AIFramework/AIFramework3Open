@@ -109,16 +109,7 @@ internal static class Program
 
         X = Vector.ScaleData(X);
 
-        var svm = new SVMBinary(3)
-        {
-            MinimalMargin = 0.2,
-            L2 = 0.1,
-            L1 = 0.01,
-            C = 2,
-            LearningRate = 0.1,
-            NumSupportVectors = 1,
-            EpochesToPass = 200
-        };
+        var svm = new SupportVectorClassifier { Kernel = SvmKernel.Linear, C = 2 };
 
         svm.Train(X, t);
 

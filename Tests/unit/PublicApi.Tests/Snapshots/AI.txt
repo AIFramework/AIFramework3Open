@@ -2212,6 +2212,10 @@ namespace AI.Statistics.MixtureModeling
         public AI.Statistics.MixtureModeling.MixtureModel ToMixtureModel() { }
         public static AI.Statistics.MixtureModeling.GaussianMixture From1D(double[] weights, double[] means, double[] stds) { }
     }
+    public static class KMeansPlusPlus
+    {
+        public static AI.DataStructs.Algebraic.Vector[] Seed(System.Collections.Generic.IReadOnlyList<AI.DataStructs.Algebraic.Vector> data, int k, System.Random rng) { }
+    }
     [System.Serializable]
     public class MixtureModel : AI.Statistics.Distributions.IDistributionWithoutParams, AI.Statistics.Distributions.ISamplableDistribution
     {

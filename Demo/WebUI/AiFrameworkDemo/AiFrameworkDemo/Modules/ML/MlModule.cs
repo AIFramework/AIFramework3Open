@@ -43,8 +43,8 @@ public class MlModule : LibraryModuleBase
 
                 new AlgoDef(
                     "fast_kmeans", "Fast K-Means",
-                    "Ускоренный K-Means с BallTree для быстрого поиска ближайшего центроида",
-                    "AI.ML.Clustering.FastKMeans",
+                    "Прежнее имя K-Means: тот же алгоритм (k-means++ и Ллойд)",
+                    "AI.ML.Clustering.KMeans",
                     "fast_kmeans.md",
                     [
                         new AlgoParam("k",       "Число кластеров", 2, 6,   3, 1, "", "Количество кластеров K"),
@@ -132,7 +132,7 @@ public class MlModule : LibraryModuleBase
                 new AlgoDef(
                     "svm_binary", "SVM бинарный",
                     "Машина опорных векторов с отбором опорных векторов и градиентным обучением",
-                    "AI.ML.Classification.SVMBinary",
+                    "AI.ML.Classification.SupportVectorClassifier",
                     "svm_binary.md",
                     [
                         new AlgoParam("n",       "Число точек",        40, 400, 120, 10, "шт.", "Суммарный объём выборки"),

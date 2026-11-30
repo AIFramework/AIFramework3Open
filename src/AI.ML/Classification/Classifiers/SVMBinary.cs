@@ -1,118 +1,60 @@
 using AI.DataStructs.Algebraic;
-using AI.HighLevelFunctions;
-using AI.ML.Classification.LinearModelTools;
-using AI.ML.DataHandling.DataSets;
 using System;
 
 namespace AI.ML.Classification;
 
 /// <summary>
-/// Машина опорных векторов (для 2 классов)
+/// Прежний «линейный SVM» — адаптер над <see cref="SupportVectorClassifier"/> с линейным ядром.
 /// </summary>
+/// <remarks>
+/// Прежде это был линейный классификатор со своим градиентным спуском по нескольким «опорным» точкам эпохи, а не
+/// SVM: двойственную задачу он не решал, итог зависел от скорости и числа эпох. Теперь — SMO двойственной задачи
+/// (как sklearn <c>SVC(kernel="linear")</c>); параметры спуска ни на что не влияют.
+/// </remarks>
 [Serializable]
+[Obsolete("Используйте SupportVectorClassifier — SVM с двойственной задачей, SMO и ядрами (linear, RBF, полиномиальное).")]
 public class SVMBinary : BaseClassifier<SVMBinary>
 {
-    /// <summary>
-    /// Скорость обучения
-    /// </summary>
+    /// <summary>Не используется: двойственная задача решается SMO.</summary>
     public double LearningRate { get; set; } = 0.01;
-    /// <summary>
-    /// Число эпох
-    /// </summary>
+
+    /// <summary>Не используется: двойственная задача решается SMO.</summary>
     public int EpochesToPass { get; set; } = 10;
-    /// <summary>
-    /// Регуляризация L1
-    /// </summary>
-    public double L1 { get; set; } = 0;
-    /// <summary>
-    /// Регуляризация L2
-    /// </summary>
-    public double L2 { get; set; } = 0;
-    /// <summary>
-    /// Минимальный отступ
-    /// </summary>
-    public double MinimalMargin { get; set; } = 0;
-    /// <summary>
-    /// 
-    /// </summary>
+
+    /// <summary>Не используется.</summary>
+    public double L1 { get; set; }
+
+    /// <summary>Не используется.</summary>
+    public double L2 { get; set; }
+
+    /// <summary>Не используется.</summary>
+    public double MinimalMargin { get; set; }
+
+    /// <summary>Штраф за нарушение зазора.</summary>
     public double C { get; set; } = 1;
-    /// <summary>
-    /// Число опорных векторов
-    /// </summary>
+
+    /// <summary>Не используется: опорные векторы определяет решение двойственной задачи.</summary>
     public int NumSupportVectors { get; set; } = 2;
 
-    private Vector w;
-    private double b = 0, nW;
+    /// <summary>Обученная машина.</summary>
+    public SupportVectorClassifier Machine { get; set; } = new() { Kernel = SvmKernel.Linear };
 
-    /// <summary>
-    /// Машина опорных векторов (для 2 классов)
-    /// </summary>
+    /// <summary>Создать.</summary>
+    /// <param name="dim">Размерность (не используется).</param>
     public SVMBinary(int dim)
     {
-        w = new Vector(dim) + (0.1 / dim);
-        nW = Math.Sqrt(dim);
     }
 
-    /// <summary>
-    /// Классификация
-    /// </summary>
-    /// <param name="inp"></param>
-    /// <returns></returns>
-    public override int Classify(Vector inp)
-    {
-        double outp = Margin.OutputLinModel(inp, w, b);
-        return outp >= 0 ? 1 : 0;
-    }
+    /// <inheritdoc/>
+    public override int Classify(Vector inp) => Machine.Classify(inp);
 
-    /// <summary>
-    /// Классификация (вектор вероятностей)
-    /// </summary>
-    /// <param name="inp"></param>
-    /// <returns></returns>
-    public override Vector ClassifyProbVector(Vector inp)
-    {
-        double outp = Margin.OutputLinModel(inp, w, b);
-        outp /= nW + 1e-20;
+    /// <inheritdoc/>
+    public override Vector ClassifyProbVector(Vector inp) => Machine.ClassifyProbVector(inp);
 
-        return ActivationFunctions.Softmax(new Vector(0.0 - outp, 0 + outp));
-    }
-
-    /// <summary>
-    /// Обучение
-    /// </summary>
-    /// <param name="features"></param>
-    /// <param name="classes"></param>
+    /// <inheritdoc/>
     public override void Train(Vector[] features, int[] classes)
     {
-        GradientMargin<Vector, double> data;
-
-        for (int i = 0; i < EpochesToPass; i++)
-        {
-            Tuple<Vector[], int[]> sv = GetSupportVectors(features, classes); // Получение опорных векторов
-
-            data = Margin.GetAverageMarginWithGradient(sv.Item2, sv.Item1, w, b, C, L1, L2, MinimalMargin); // Расчет градиента по опрным векторам
-
-            w -= LearningRate * data.GradientW;
-            b -= LearningRate * data.GradientBias;
-        }
-
-        nW = AnalyticGeometryFunctions.NormVect(w);
+        Machine = new SupportVectorClassifier { Kernel = SvmKernel.Linear, C = C };
+        Machine.Train(features, classes);
     }
-
-    private Tuple<Vector[], int[]> GetSupportVectors(Vector[] features, int[] classes)
-    {
-        VectorDatasetItem[] data = Margin.GetSupportVector(classes, features, w, b, NumSupportVectors);
-        Vector[] feats = new Vector[data.Length];
-        int[] marks = new int[data.Length];
-
-        for (int i = 0; i < data.Length; i++)
-        {
-            feats[i] = data[i].Features;
-            marks[i] = data[i].ClassMark;
-        }
-
-        return new Tuple<Vector[], int[]>(feats, marks);
-    }
-
-
 }

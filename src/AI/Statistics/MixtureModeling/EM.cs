@@ -92,7 +92,7 @@ public static class EM
         Random rng = RandomEngine.Create(seed);
 
         // ---------- инициализация: k-means++ по средним + глобальная дисперсия ----------
-        Vector[] means = KMeansPlusPlusInit(data, k, rng);
+        Vector[] means = KMeansPlusPlus.Seed(data, k, rng);
         // globalMean используется как сдвиг для центрирования моментов в E-шаге:
         // без него формула дисперсии E[x²] − (E[x])² катастрофически теряет
         // точность при большом |E[x]| (например, данные порядка 1e6)
@@ -294,52 +294,6 @@ public static class EM
     #endregion
 
     #region Инициализация: k-means++
-
-    // Стандартная k-means++ схема:
-    // 1) выбрать случайный центр из data;
-    // 2) выбрать следующий центр с вероятностью, пропорциональной
-    //    квадрату расстояния до ближайшего уже выбранного;
-    // 3) повторить до k центров.
-    private static Vector[] KMeansPlusPlusInit(IReadOnlyList<Vector> data, int k, Random rng)
-    {
-        int n = data.Count;
-        Vector[] centers = new Vector[k];
-        double[] d2 = new double[n];
-
-        int firstIdx = rng.Next(n);
-        centers[0] = data[firstIdx].Clone();
-        for (int i = 0; i < n; i++) d2[i] = AI.Distances.BaseDist.SquaredEuclidean(data[i], centers[0]);
-
-        for (int c = 1; c < k; c++)
-        {
-            double total = 0;
-            for (int i = 0; i < n; i++) total += d2[i];
-            if (total <= 0)
-            {
-                // все точки уже совпадают с выбранными центрами — добираем случайными
-                centers[c] = data[rng.Next(n)].Clone();
-                continue;
-            }
-
-            double u = rng.NextDouble() * total;
-            double acc = 0;
-            int picked = n - 1;
-            for (int i = 0; i < n; i++)
-            {
-                acc += d2[i];
-                if (acc >= u) { picked = i; break; }
-            }
-
-            centers[c] = data[picked].Clone();
-            for (int i = 0; i < n; i++)
-            {
-                double cand = AI.Distances.BaseDist.SquaredEuclidean(data[i], centers[c]);
-                if (cand < d2[i]) d2[i] = cand;
-            }
-        }
-
-        return centers;
-    }
 
     // mean возвращается наружу: используется как сдвиг для центрирования
     // моментов в E/M-шагах (численная устойчивость дисперсии)

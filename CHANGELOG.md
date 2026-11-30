@@ -6,6 +6,17 @@
 
 ## 2026-12-03
 
+### Классическое ML по sklearn: k-средних, SVM, LDA (Н6)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `KMeans.Train` (`ml.kmeans`) | флаг остановки перезаписывала каждая точка (решала последняя); центры 2…k по D, а не D²; пустой кластер — NaN; инерция хуже Ллойда в 30 из 30 запусков (1755 против 971 по разведке) | k-means++ по D² (канон ядра `AI.Statistics.MixtureModeling.KMeansPlusPlus`, им же пользуется EM) и Ллойд до неподвижных меток; пустой кластер получает самую далёкую точку; новые `Inertia`, `Iterations` | sklearn `KMeans(algorithm="lloyd")`: лучший из 100 запусков даёт ту же инерцию (до 1e-10) и центры (до 1e-9) на двух выборках |
+| `KMeans.OnlineTuning` | c ← c + lr·x | c ← c + lr·(x − c) | — |
+| `FastKMeans` (`ml.fast_kmeans`) | одна итерация, дерево шаров не использовалось | `[Obsolete]`-адаптер над `KMeans`; `ml.fast_kmeans` = `ml.kmeans` | — |
+| `ml.svm`, `SVMBinary` | линейный классификатор с градиентным спуском по нескольким «опорным» точкам эпохи (параметры `lr`, `epochs`), только два класса | `SupportVectorClassifier`: двойственная задача, SMO с выбором пары по второму порядку (LIBSVM WSS3), ядра linear/RBF/poly, «один против одного»; `ml.svm(x, y, c, kernel, gamma, degree, coef0)` — параметров `lr`/`epochs` больше нет; `SVMBinary` — `[Obsolete]`-адаптер (линейное ядро) | sklearn `SVC(tol=1e-8)`: γ="scale" до 1e-12, число опорных векторов и предсказания совпадают, решающая функция — до 2e-5 |
+| `BankruptcyPredictor` (вид SVM) | `SVMBinary` со спуском (200 эпох) | `SupportVectorClassifier` с линейным ядром | тесты Economics без изменений |
+| LDA Фишера | не было | `LinearDiscriminant` и `ml.lda` | sklearn `LinearDiscriminantAnalysis(solver="lsqr")`: коэффициенты и свободные члены до 1e-10, вероятности до 1e-12 |
+
 ### Обучение V2 по соглашениям PyTorch: оптимизаторы, GELU, планировщики, один цикл (Н1, Н5)
 
 Сверка с PyTorch 2.10 на тех же входах — `Tests/NNW.V2.Tests/TorchTrainingGoldenTests` (эталон

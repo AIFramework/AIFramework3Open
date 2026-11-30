@@ -46,13 +46,13 @@ public static partial class MlDemoRunner
                 int n = Math.Max(30, (int)N("n", 150));
                 int seed = (int)N("seed", 42);
                 var data = MakeClusterData(n, k, seed, (int)N("dataset", 0));
-                var fkm = new FastKMeans(k);
+                var fkm = new KMeans(k);
                 fkm.Train(data, seed);
                 var bounds = GetBounds(data, padding: 0.6);
                 var centroids = ExtractCentroids(fkm.Centroids, k);
                 var clLabels = fkm.Classify(data);
                 cv.SetBackgroundImage(RenderVoronoi(centroids, bounds, 380, 320, Palette, 55));
-                cv.ChartName = $"Fast K-Means (BallTree)  —  {k} кластера, {n} точек";
+                cv.ChartName = $"K-Means (прежний Fast K-Means)  —  {k} кластера, {n} точек";
                 cv.LabelX = "x₁"; cv.LabelY = "x₂";
                 PlotClusters(cv, data, clLabels, k);
                 PlotCentroids(cv, centroids, "Центроиды");

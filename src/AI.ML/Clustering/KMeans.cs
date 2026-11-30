@@ -113,108 +113,119 @@ public class KMeans : IClustering
     }
 
     /// <summary>
-    /// Обучение кластеризации
+    /// Обучение: начальные центры k-means++ (канон ядра <see cref="AI.Statistics.MixtureModeling.KMeansPlusPlus"/>, выбор по
+    /// D²), затем алгоритм Ллойда до неподвижных меток или <see cref="MaxCount"/> итераций — как sklearn
+    /// <c>KMeans(algorithm="lloyd")</c>.
     /// </summary>
+    /// <remarks>
+    /// Прежде флаг остановки перезаписывала каждая точка (решала последняя), центры второго и далее выбирались по D, а
+    /// не по D², пустой кластер давал NaN. Пустой кластер теперь получает точку, дальше всех отстоящую от своего центра
+    /// (как в sklearn).
+    /// </remarks>
     /// <param name="dataset">Векторы</param>
-    /// <param name="seed">Seed</param>
+    /// <param name="seed">Зерно генератора начальных центров</param>
     public void Train(Vector[] dataset, int seed = 10)
     {
         Initialize();
+        ArgumentNullException.ThrowIfNull(dataset);
+        if (dataset.Length == 0)
+            throw new ArgumentException("Пустая выборка", nameof(dataset));
 
         int vectorDim = dataset[0].Count;
         ValidateData(vectorDim, dataset);
-
-        Centroids = new Vector[GroupCount];
         DimensionOfData = vectorDim;
 
-        Random random = new Random(seed);
-        int vectorCount = dataset.Length;
+        var random = new Random(seed);
+        Centroids = AI.Statistics.MixtureModeling.KMeansPlusPlus.Seed(dataset, GroupCount, random);
 
-        //ToDo: сделать замер времени
-        // K-means поиск цендроидов 
-        Centroids[0] = dataset[random.Next(vectorCount)];
-        for (int groupIndex = 1; groupIndex < GroupCount; groupIndex++)
+        int n = dataset.Length;
+        var labels = new int[n];
+        for (int i = 0; i < n; i++)
+            labels[i] = NearestVector(dataset[i]);
+
+        Iterations = 0;
+        while (Iterations < MaxCount)
         {
-            double distSum = 0;
-            double[] dist_list = new double[vectorCount];
+            Iterations++;
+            Centroids = Means(dataset, labels);
 
-            for (int vectorIndex = 0; vectorIndex < vectorCount; vectorIndex++)
+            bool changed = false;
+            for (int i = 0; i < n; i++)
             {
-                double dist_min = double.PositiveInfinity;
-
-                for (int cluster_index = 0; cluster_index < groupIndex; cluster_index++)
+                int label = NearestVector(dataset[i]);
+                if (label != labels[i])
                 {
-                    double dist = DistanceFunction(dataset[vectorIndex], Centroids[cluster_index]);
-                    if (dist < dist_min) dist_min = dist;
+                    labels[i] = label;
+                    changed = true;
                 }
-
-                distSum += dist_list[vectorIndex] = dist_min;
             }
 
-            double r = random.NextDouble() * distSum;
-
-            for (int vectorIndex = 0; vectorIndex < vectorCount; vectorIndex++)
-            {
-                r -= dist_list[vectorIndex];
-                if (r < 0)
-                {
-                    Centroids[groupIndex] = dataset[vectorIndex];
-                    break;
-                }
-                Centroids[groupIndex] = dataset[vectorCount - 1];
-            }
+            if (!changed)
+                break;
         }
 
-        // Cluster allocation
-        VectorDatasetItem[] labeledVectors = dataset.Select((vector) => new VectorDatasetItem { Features = vector, ClassMark = NearestVector(vector) }).ToArray();
-        bool isChangedLabel = true;
-        int count = 0;
-
-        // k-mean convergence loop
-        while (isChangedLabel && count < MaxCount)
-        {
-            isChangedLabel = false;
-            count++;
-
-            for (int clusterIndex = 0; clusterIndex < Centroids.Length; clusterIndex++)
-                Centroids[clusterIndex] = new Vector(DimensionOfData);
-
-            int[] labedCount = new int[Centroids.Length];
-
-            foreach (VectorDatasetItem vector in labeledVectors)
-            {
-                Centroids[vector.ClassMark] += vector.Features;
-                labedCount[vector.ClassMark]++;
-            }
-
-            for (int clusterIndex = 0; clusterIndex < Centroids.Length; clusterIndex++)
-            {
-                Centroids[clusterIndex] /= labedCount[clusterIndex];
-            }
-
-            for (int vectorIndex = 0; vectorIndex < vectorCount; vectorIndex++)
-            {
-                VectorDatasetItem labeled_vector = labeledVectors[vectorIndex];
-
-                int label_old = labeled_vector.ClassMark;
-                int labelNew = NearestVector(labeled_vector.Features);
-
-                isChangedLabel = label_old != labelNew;
-                labeled_vector.ClassMark = labelNew;
-            }
-
-        }
+        Inertia = 0;
+        for (int i = 0; i < n; i++)
+            Inertia += AI.Distances.BaseDist.SquaredEuclidean(dataset[i], Centroids[labels[i]]);
     }
 
+    /// <summary>Сумма квадратов расстояний точек обучающей выборки до своих центров (inertia_ в sklearn).</summary>
+    public double Inertia { get; private set; }
+
+    /// <summary>Число итераций Ллойда последнего обучения (n_iter_ в sklearn).</summary>
+    public int Iterations { get; private set; }
+
     /// <summary>
-    /// Доучивание
+    /// Доучивание на одном векторе: ближайший центр сдвигается к нему, c ← c + lr·(x − c)
+    /// (прежде было c ← c + lr·x — центр уезжал от данных).
     /// </summary>
     /// <param name="vect">Вектор</param>
     /// <param name="lr">Скорость обучения</param>
     public void OnlineTuning(Vector vect, double lr = 0.01)
     {
         int index = Classify(vect);
-        Centroids[index] += lr * vect;
+        Centroids[index] += lr * (vect - Centroids[index]);
+    }
+
+    /// <summary>Центры кластеров по меткам; пустой кластер получает самую далёкую от своего центра точку</summary>
+    private Vector[] Means(Vector[] dataset, int[] labels)
+    {
+        var sums = new Vector[GroupCount];
+        var counts = new int[GroupCount];
+        for (int c = 0; c < GroupCount; c++)
+            sums[c] = new Vector(DimensionOfData);
+
+        for (int i = 0; i < dataset.Length; i++)
+        {
+            sums[labels[i]] += dataset[i];
+            counts[labels[i]]++;
+        }
+
+        for (int c = 0; c < GroupCount; c++)
+        {
+            if (counts[c] > 0)
+            {
+                sums[c] /= counts[c];
+                continue;
+            }
+
+            int farthest = 0;
+            double worst = -1;
+            for (int i = 0; i < dataset.Length; i++)
+            {
+                double d = AI.Distances.BaseDist.SquaredEuclidean(dataset[i], Centroids[labels[i]]);
+                if (d > worst)
+                {
+                    worst = d;
+                    farthest = i;
+                }
+            }
+
+            sums[c] = dataset[farthest].Clone();
+            labels[farthest] = c;
+        }
+
+        return sums;
     }
 
     /// <summary>Инизиализация</summary>

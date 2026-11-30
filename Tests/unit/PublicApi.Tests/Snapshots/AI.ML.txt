@@ -112,6 +112,23 @@ namespace AI.ML.Classification
         public override void Train(AI.DataStructs.Algebraic.Vector[] features, int[] classes) { }
     }
     [System.Serializable]
+    public class LinearDiscriminant : AI.DataStructs.IAlgorithm, AI.DataStructs.IEstimator<AI.DataStructs.Algebraic.Vector, int>, AI.DataStructs.ISavable, AI.ML.Classification.IClassifier
+    {
+        public LinearDiscriminant() { }
+        public AI.DataStructs.Algebraic.Vector[] Coefficients { get; set; }
+        public AI.DataStructs.Algebraic.Vector Intercepts { get; set; }
+        public AI.DataStructs.Algebraic.Vector[] Means { get; set; }
+        public AI.DataStructs.Algebraic.Vector Priors { get; set; }
+        public int Classify(AI.DataStructs.Algebraic.Vector inp) { }
+        public AI.DataStructs.Algebraic.Vector ClassifyProbVector(AI.DataStructs.Algebraic.Vector inp) { }
+        public AI.DataStructs.Algebraic.Vector Decision(AI.DataStructs.Algebraic.Vector inp) { }
+        public void Save(System.IO.Stream stream) { }
+        public void Save(string path) { }
+        public void Train(AI.ML.DataHandling.DataSets.VectorDataset dataset) { }
+        public void Train(AI.DataStructs.Algebraic.Vector[] features, int[] classes) { }
+        public static AI.ML.Classification.LinearDiscriminant Load(string path) { }
+    }
+    [System.Serializable]
     public class NN : AI.DataStructs.IAlgorithm, AI.DataStructs.IEstimator<AI.DataStructs.Algebraic.Vector, int>, AI.DataStructs.ISavable, AI.ML.Classification.IClassifier
     {
         public NN() { }
@@ -132,6 +149,8 @@ namespace AI.ML.Classification
         public static AI.ML.Classification.NN Load(System.IO.Stream stream) { }
         public static AI.ML.Classification.NN Load(string path) { }
     }
+    [System.Obsolete("Используйте SupportVectorClassifier — SVM с двойственной задачей, SMO и ядрами (l" +
+        "inear, RBF, полиномиальное).")]
     [System.Serializable]
     public class SVMBinary : AI.ML.Classification.BaseClassifier<AI.ML.Classification.SVMBinary>
     {
@@ -141,6 +160,7 @@ namespace AI.ML.Classification
         public double L1 { get; set; }
         public double L2 { get; set; }
         public double LearningRate { get; set; }
+        public AI.ML.Classification.SupportVectorClassifier Machine { get; set; }
         public double MinimalMargin { get; set; }
         public int NumSupportVectors { get; set; }
         public override int Classify(AI.DataStructs.Algebraic.Vector inp) { }
@@ -159,6 +179,47 @@ namespace AI.ML.Classification
         public void Save(string path) { }
         public static AI.ML.Classification.StructClasses Load(System.IO.Stream stream) { }
         public static AI.ML.Classification.StructClasses Load(string path) { }
+    }
+    [System.Serializable]
+    public class SupportVectorClassifier : AI.DataStructs.IAlgorithm, AI.DataStructs.IEstimator<AI.DataStructs.Algebraic.Vector, int>, AI.DataStructs.ISavable, AI.ML.Classification.IClassifier
+    {
+        public SupportVectorClassifier() { }
+        public double C { get; set; }
+        public int Classes { get; set; }
+        public double Coef0 { get; set; }
+        public int Degree { get; set; }
+        public double FittedGamma { get; set; }
+        public double Gamma { get; set; }
+        public AI.ML.Classification.SvmKernel Kernel { get; set; }
+        public System.Collections.Generic.List<AI.ML.Classification.SupportVectorClassifier.BinaryMachine> Machines { get; set; }
+        public int MaxIterations { get; set; }
+        public AI.DataStructs.Algebraic.Vector[] SupportVectors { get; set; }
+        public double Tolerance { get; set; }
+        public int Classify(AI.DataStructs.Algebraic.Vector inp) { }
+        public AI.DataStructs.Algebraic.Vector ClassifyProbVector(AI.DataStructs.Algebraic.Vector inp) { }
+        public double[] Decision(AI.DataStructs.Algebraic.Vector inp) { }
+        public void Save(System.IO.Stream stream) { }
+        public void Save(string path) { }
+        public void Train(AI.ML.DataHandling.DataSets.VectorDataset dataset) { }
+        public void Train(AI.DataStructs.Algebraic.Vector[] features, int[] classes) { }
+        public static AI.ML.Classification.SupportVectorClassifier Load(string path) { }
+        [System.Serializable]
+        public sealed class BinaryMachine
+        {
+            public BinaryMachine() { }
+            public double[] DualCoefficients { get; set; }
+            public double Intercept { get; set; }
+            public int Iterations { get; set; }
+            public int Negative { get; set; }
+            public int Positive { get; set; }
+            public int[] Support { get; set; }
+        }
+    }
+    public enum SvmKernel
+    {
+        Linear = 0,
+        Rbf = 1,
+        Polynomial = 2,
     }
 }
 namespace AI.ML.Classification.LinearModelTools
@@ -223,22 +284,13 @@ namespace AI.ML.Clustering
         public AI.DataStructs.Algebraic.Vector Centr { get; set; }
         public AI.DataStructs.Algebraic.Vector[] Dataset { get; set; }
     }
+    [System.Obsolete("Используйте KMeans — единственный k-средних (k-means++ и алгоритм Ллойда); прежни" +
+        "й FastKMeans делал одну итерацию.")]
     [System.Serializable]
-    public class FastKMeans : AI.DataStructs.IAlgorithm, AI.ML.Clustering.IClustering
+    public class FastKMeans : AI.ML.Clustering.KMeans
     {
         public FastKMeans(int groupCount) { }
-        public AI.DataStructs.Algebraic.Vector[] Centroids { get; protected set; }
-        public AI.ML.Clustering.Cluster[] Clusters { get; }
-        public System.Func<AI.DataStructs.Algebraic.Vector, AI.DataStructs.Algebraic.Vector, double> DistanceFunction { get; set; }
-        public int GroupCount { get; }
-        public int MaxCount { get; set; }
-        public int Classify(AI.DataStructs.Algebraic.Vector vector) { }
-        public int[] Classify(System.Collections.Generic.IEnumerable<AI.DataStructs.Algebraic.Vector> vectors) { }
-        public void Initialize() { }
-        protected int NearestVector(AI.DataStructs.Algebraic.Vector vector) { }
         public int NearestVector(AI.DataStructs.Algebraic.Vector vector, AI.ML.Clustering.BallTree ballTree) { }
-        public void OnlineTuning(AI.DataStructs.Algebraic.Vector vect, double lr = 0.01) { }
-        public void Train(AI.DataStructs.Algebraic.Vector[] dataset, int seed = 10) { }
     }
     [System.Serializable]
     public class Forel : AI.DataStructs.IAlgorithm, AI.ML.Clustering.IClustering
@@ -269,6 +321,8 @@ namespace AI.ML.Clustering
         public int DimensionOfData { get; }
         public System.Func<AI.DataStructs.Algebraic.Vector, AI.DataStructs.Algebraic.Vector, double> DistanceFunction { get; set; }
         public int GroupCount { get; }
+        public double Inertia { get; }
+        public int Iterations { get; }
         public int MaxCount { get; set; }
         [System.Obsolete("Используйте Centroids")]
         public AI.DataStructs.Algebraic.Vector[] Сentroids { get; }

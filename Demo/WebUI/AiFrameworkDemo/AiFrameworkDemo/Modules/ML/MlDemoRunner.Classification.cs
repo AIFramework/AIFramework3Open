@@ -64,9 +64,9 @@ public static partial class MlDemoRunner
                 int numSv = Math.Max(2, (int)N("numSv", 6));
                 int ds = (int)N("dataset", 0);
                 (var feats, var labels) = MakeClassificationData(n, seed, ds);
-                var cls = new SVMBinary(2) { EpochesToPass = epochs, LearningRate = 0.02, NumSupportVectors = numSv };
+                var cls = new SupportVectorClassifier { Kernel = SvmKernel.Linear, C = 1 };
                 cls.Train(feats, labels);
-                RunClassifierDemo(cv, cls, feats, labels, $"SVM  —  {numSv} опорных векторов, {epochs} эпох", ds, out textOut, out plotly);
+                RunClassifierDemo(cv, cls, feats, labels, $"SVM (SMO)  —  {cls.SupportVectors.Length} опорных векторов", ds, out textOut, out plotly);
                 break;
             }
             case "corr_cls":

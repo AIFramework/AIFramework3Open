@@ -495,7 +495,7 @@ public sealed class BankruptcyPredictor
 
         IClassifier classifier = kind == BankruptcyModelKind.Bayesian
             ? new BayesianClassifier()
-            : new SVMBinary(design[0].Count) { EpochesToPass = 200, LearningRate = 0.05 };
+            : new SupportVectorClassifier { Kernel = SvmKernel.Linear };
 
         classifier.Train(design, targets);
         _classifier = classifier;

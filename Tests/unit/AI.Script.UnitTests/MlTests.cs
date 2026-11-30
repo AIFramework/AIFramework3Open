@@ -106,11 +106,25 @@ public sealed class MlTests
         Diagnostic error = Script.FailsWith("""
             let x = mat.of([<0>, <1>, <2>])
             let y = <0, 1, 2>
-            emit r = ml.svm(x, y)
+            emit r = ml.linear_cls(x, y)
             """);
 
         Assert.Equal(DiagnosticCodes.BadOperand, error.Code);
         Assert.Contains("ml.knn", error.Hint, StringComparison.Ordinal);
+    }
+
+    /// <summary>ml.svm — настоящий SVM с ядрами: три класса («один против одного»), RBF разделяет кольцо.</summary>
+    [Fact]
+    public void Ml_Svm_HandlesThreeClassesAndKernels()
+    {
+        RunResult result = Script.RunOk("""
+            let x = mat.of([<0, 0>, <0.2, 0.1>, <5, 5>, <5.1, 4.9>, <0, 6>, <0.3, 6.2>])
+            let y = <0, 0, 1, 1, 2, 2>
+            let m = ml.svm(x, y, c: 10, kernel: "rbf")
+            emit p = m.predict(x)
+            """);
+
+        Assert.Equal(new double[] { 0, 0, 1, 1, 2, 2 }, ((AI.DataStructs.Algebraic.Vector)result.Emitted["p"]!).ToArray());
     }
 
     [Fact]

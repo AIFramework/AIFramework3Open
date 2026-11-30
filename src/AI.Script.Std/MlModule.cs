@@ -58,22 +58,15 @@ public static class MlModule
         return new ScriptHandle(ClusteringHandle, model, $"k-means, k={k}, обучена на {data.Height}×{data.Width}");
     }
 
-    [ScriptFn("fast_kmeans", "Быстрая кластеризация k-средних на дереве шаров", Returns = ClusteringHandle,
+    [ScriptFn("fast_kmeans", "Прежнее имя ml.kmeans: тот же k-средних (k-means++ и Ллойд)", Returns = ClusteringHandle,
         Example = "ml.fast_kmeans(x, k: 8)")]
     public static ScriptHandle FastKMeans(
         IScriptContext context,
         [ScriptParam("матрица объект × признак")] Matrix data,
         [ScriptParam("число кластеров")] int k,
         [ScriptParam("зерно ГСЧ; 0 — из options.seed")] int seed = 0)
-    {
-        _ = Datasets.RequireNotEmpty(data, "ml.fast_kmeans");
-        RequireClusters(k, data.Height, "ml.fast_kmeans");
-
-        var model = new FastKMeans(k);
-        model.Train(Datasets.Rows(data), seed == 0 ? context.Seed : seed);
-
-        return new ScriptHandle(ClusteringHandle, model, $"fast k-means, k={k}");
-    }
+        // Прежний FastKMeans делал одну итерацию; теперь это тот же канон k-средних, что ml.kmeans
+        => KMeans(context, data, k, seed);
 
     [ScriptFn("forel", "Кластеризация ФОРЭЛ: число кластеров определяется радиусом", Returns = ClusteringHandle,
         Example = "ml.forel(x, radius: 2)")]
@@ -167,29 +160,55 @@ public static class MlModule
         return new ScriptHandle(ClassifierHandle, model, $"байесовский, классов: {Distinct(classes)}");
     }
 
-    /// <summary>
-    /// Линейный классификатор с зазором (SVM).
-    /// </summary>
-    /// <remarks>
-    /// Реализация во фреймворке двухклассовая, поэтому метки проверяются заранее: молча
-    /// обучиться на трёх классах и выдать бессмысленные предсказания — худший из исходов.
-    /// </remarks>
-    [ScriptFn("svm", "Линейный классификатор с зазором (двухклассовый)", Returns = ClassifierHandle,
-        Example = "ml.svm(x, y, c: 1.0)")]
-    public static ScriptHandle Svm(
+    [ScriptFn("lda", "Линейный дискриминантный анализ Фишера (общая ковариация классов)", Returns = ClassifierHandle,
+        Example = "let m = ml.lda(x, y)\nlet p = m.predict_proba(x)")]
+    public static ScriptHandle Lda(
         [ScriptParam("матрица объект × признак")] Matrix data,
-        [ScriptParam("метки классов: ровно два значения")] Vector labels,
-        [ScriptParam("коэффициент регуляризации")] double c = 1.0,
-        [ScriptParam("скорость обучения")] double lr = 0.01,
-        [ScriptParam("число эпох")] int epochs = 10)
+        [ScriptParam("метки классов 0…K−1")] Vector labels)
     {
-        Prepare(data, labels, "ml.svm", out Vector[] rows, out int[] classes);
-        RequireBinary(classes, "ml.svm");
+        Prepare(data, labels, "ml.lda", out Vector[] rows, out int[] classes);
 
-        var model = new SVMBinary(data.Width) { C = c, LearningRate = lr, EpochesToPass = epochs };
+        var model = new LinearDiscriminant();
         model.Train(rows, classes);
 
-        return new ScriptHandle(ClassifierHandle, model, $"SVM, C={c}, признаков: {data.Width}");
+        return new ScriptHandle(ClassifierHandle, model, $"LDA, классов: {Distinct(classes)}, признаков: {data.Width}");
+    }
+
+    /// <summary>
+    /// Машина опорных векторов: двойственная задача, SMO, ядра — как sklearn <c>svm.SVC</c>.
+    /// </summary>
+    /// <remarks>
+    /// Прежде здесь был линейный классификатор с градиентным спуском (параметры lr и epochs) и только два класса.
+    /// Больше двух классов — «один против одного».
+    /// </remarks>
+    [ScriptFn("svm", "Машина опорных векторов (SMO, ядра linear/rbf/poly; классов сколько угодно)", Returns = ClassifierHandle,
+        Example = "ml.svm(x, y, c: 1.0, kernel: \"rbf\")")]
+    public static ScriptHandle Svm(
+        [ScriptParam("матрица объект × признак")] Matrix data,
+        [ScriptParam("метки классов 0…K−1")] Vector labels,
+        [ScriptParam("штраф за нарушение зазора C")] double c = 1.0,
+        [ScriptParam("ядро: \"linear\", \"rbf\" или \"poly\"")] string kernel = "linear",
+        [ScriptParam("γ ядер rbf и poly; 0 — как sklearn gamma=\"scale\"")] double gamma = 0,
+        [ScriptParam("степень ядра poly")] int degree = 3,
+        [ScriptParam("свободный член ядра poly")] double coef0 = 0)
+    {
+        Prepare(data, labels, "ml.svm", out Vector[] rows, out int[] classes);
+
+        SvmKernel kind = kernel switch
+        {
+            "linear" => SvmKernel.Linear,
+            "rbf" => SvmKernel.Rbf,
+            "poly" => SvmKernel.Polynomial,
+            _ => throw new ScriptError(DiagnosticCodes.BadOperand, $"ml.svm: неизвестное ядро '{kernel}'", "известны: linear, rbf, poly"),
+        };
+
+        if (!(c > 0))
+            throw new ScriptError(DiagnosticCodes.BadOperand, "ml.svm: C должно быть положительным");
+
+        var model = new SupportVectorClassifier { Kernel = kind, C = c, Gamma = gamma, Degree = degree, Coef0 = coef0 };
+        model.Train(rows, classes);
+
+        return new ScriptHandle(ClassifierHandle, model, $"SVM ({kernel}), C={c}, опорных векторов: {model.SupportVectors.Length}");
     }
 
     [ScriptFn("linear_cls", "Линейный классификатор (двухклассовый)", Returns = ClassifierHandle,
