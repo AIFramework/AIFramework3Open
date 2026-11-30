@@ -1159,23 +1159,24 @@ namespace AI.Economics.Forecasting
         public AI.DataStructs.Algebraic.Vector AutoRegressive { get; }
         public AI.DataStructs.Algebraic.Vector ExogenousCoefficients { get; }
         public AI.DataStructs.Algebraic.Vector MovingAverage { get; }
-        public AI.Economics.Forecasting.ArimaOrder Order { get; }
+        public AI.Econometrics.ArimaOrder Order { get; }
         public double Sigma { get; }
-        public AI.Economics.Forecasting.ForecastResult Fit(AI.DataStructs.Algebraic.Vector series, AI.Economics.Forecasting.ArimaOrder order, int horizon, AI.DataStructs.Algebraic.Matrix? exogenous = null, double confidenceLevel = 0.9) { }
+        public AI.Economics.Forecasting.ForecastResult Fit(AI.DataStructs.Algebraic.Vector series, AI.Econometrics.ArimaOrder order, int horizon, AI.DataStructs.Algebraic.Matrix? exogenous = null, double confidenceLevel = 0.9) { }
         public static AI.Economics.Forecasting.ForecastResult AutoFit(AI.DataStructs.Algebraic.Vector series, int horizon, int season = 1, int maxOrder = 2, double confidenceLevel = 0.9) { }
     }
+    [System.Obsolete("Используйте AI.Econometrics.ArimaOrder.")]
     public sealed record ArimaOrder : System.IEquatable<AI.Economics.Forecasting.ArimaOrder>
     {
         public ArimaOrder() { }
         public int D { get; init; }
         public int P { get; init; }
-        public int ParameterCount { get; }
         public int Q { get; init; }
         public int Season { get; init; }
         public int SeasonalD { get; init; }
         public int SeasonalP { get; init; }
         public int SeasonalQ { get; init; }
         public override string ToString() { }
+        public static AI.Econometrics.ArimaOrder op_Implicit(AI.Economics.Forecasting.ArimaOrder order) { }
     }
     public sealed record BacktestResult : AI.Insights.IInterpretable, System.IEquatable<AI.Economics.Forecasting.BacktestResult>
     {
@@ -1240,7 +1241,9 @@ namespace AI.Economics.Forecasting
         public double Beta { get; }
         public double Gamma { get; }
         public double Phi { get; }
-        public AI.Economics.Forecasting.ForecastResult Fit(AI.DataStructs.Algebraic.Vector series, int horizon, int season = 1, AI.Economics.Forecasting.SeasonalityType seasonality = 0, bool damped = true, bool withTrend = true, double confidenceLevel = 0.9) { }
+        [System.Obsolete("Используйте перегрузку с AI.Econometrics.SeasonalityType.")]
+        public AI.Economics.Forecasting.ForecastResult Fit(AI.DataStructs.Algebraic.Vector series, int horizon, int season, AI.Economics.Forecasting.SeasonalityType seasonality, bool damped = true, bool withTrend = true, double confidenceLevel = 0.9) { }
+        public AI.Economics.Forecasting.ForecastResult Fit(AI.DataStructs.Algebraic.Vector series, int horizon, int season = 1, AI.Econometrics.SeasonalityType seasonality = 0, bool damped = true, bool withTrend = true, double confidenceLevel = 0.9) { }
         public static AI.Economics.Forecasting.ForecastResult AutoFit(AI.DataStructs.Algebraic.Vector series, int horizon, int season = 1, double confidenceLevel = 0.9) { }
     }
     public static class ForecastBacktest
@@ -1278,6 +1281,7 @@ namespace AI.Economics.Forecasting
         public double Sigma { get; init; }
         public AI.DataStructs.Algebraic.Vector Upper { get; init; }
         public AI.Insights.Interpretation Interpret() { }
+        public static AI.Economics.Forecasting.ForecastResult From(AI.Econometrics.ForecastEstimate estimate) { }
     }
     public static class HierarchicalReconciliation
     {
@@ -1346,6 +1350,7 @@ namespace AI.Economics.Forecasting
         public AI.DataStructs.Algebraic.Matrix ReconciledForecasts { get; init; }
         public AI.Insights.Interpretation Interpret() { }
     }
+    [System.Obsolete("Используйте AI.Econometrics.SeasonalityType.")]
     public enum SeasonalityType
     {
         None = 0,

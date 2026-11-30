@@ -2,6 +2,8 @@ using System.Text;
 using AI.Charts;
 using AI.DataStructs.Algebraic;
 using AI.Economics.Forecasting;
+using ArimaOrder = AI.Econometrics.ArimaOrder;
+using SeasonalityType = AI.Econometrics.SeasonalityType;
 using AI.Statistics;
 using AiFrameworkDemo.Core;
 using static AiFrameworkDemo.Core.DemoRunnerBase;

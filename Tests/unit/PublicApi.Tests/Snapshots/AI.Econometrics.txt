@@ -3,6 +3,31 @@
 [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v9.0", FrameworkDisplayName=".NET 9.0")]
 namespace AI.Econometrics
 {
+    public sealed class ArimaModel
+    {
+        public ArimaModel() { }
+        public AI.DataStructs.Algebraic.Vector AutoRegressive { get; }
+        public AI.DataStructs.Algebraic.Vector ExogenousCoefficients { get; }
+        public AI.DataStructs.Algebraic.Vector MovingAverage { get; }
+        public AI.Econometrics.ArimaOrder Order { get; }
+        public double Sigma { get; }
+        public AI.Econometrics.ForecastEstimate Fit(AI.DataStructs.Algebraic.Vector series, AI.Econometrics.ArimaOrder order, int horizon, AI.DataStructs.Algebraic.Matrix? exogenous = null, double confidenceLevel = 0.9) { }
+        public static AI.Econometrics.ForecastEstimate AutoFit(AI.DataStructs.Algebraic.Vector series, int horizon, int season = 1, int maxOrder = 2, double confidenceLevel = 0.9) { }
+        public static int DifferencesByKpss(AI.DataStructs.Algebraic.Vector series, int maxD) { }
+    }
+    public sealed record ArimaOrder : System.IEquatable<AI.Econometrics.ArimaOrder>
+    {
+        public ArimaOrder() { }
+        public int D { get; init; }
+        public int P { get; init; }
+        public int ParameterCount { get; }
+        public int Q { get; init; }
+        public int Season { get; init; }
+        public int SeasonalD { get; init; }
+        public int SeasonalP { get; init; }
+        public int SeasonalQ { get; init; }
+        public override string ToString() { }
+    }
     public sealed record BalanceCheck : System.IEquatable<AI.Econometrics.BalanceCheck>
     {
         public BalanceCheck(string Variable, double BeforeTreated, double BeforeControl, double AfterControl, double StandardizedBefore, double StandardizedAfter) { }
@@ -191,6 +216,16 @@ namespace AI.Econometrics
         public int RelativePeriod { get; init; }
         public double StandardError { get; init; }
     }
+    public sealed class ExponentialSmoothingModel
+    {
+        public ExponentialSmoothingModel() { }
+        public double Alpha { get; }
+        public double Beta { get; }
+        public double Gamma { get; }
+        public double Phi { get; }
+        public AI.Econometrics.ForecastEstimate Fit(AI.DataStructs.Algebraic.Vector series, int horizon, int season = 1, AI.Econometrics.SeasonalityType seasonality = 0, bool damped = true, bool withTrend = true, double confidenceLevel = 0.9) { }
+        public static AI.Econometrics.ForecastEstimate AutoFit(AI.DataStructs.Algebraic.Vector series, int horizon, int season = 1, double confidenceLevel = 0.9) { }
+    }
     public sealed record FirstStage : System.IEquatable<AI.Econometrics.FirstStage>
     {
         public FirstStage(string Variable, double FStatistic, double PValue, double PartialRSquared) { }
@@ -199,6 +234,23 @@ namespace AI.Econometrics
         public double PValue { get; init; }
         public double PartialRSquared { get; init; }
         public string Variable { get; init; }
+    }
+    public sealed record ForecastEstimate : System.IEquatable<AI.Econometrics.ForecastEstimate>
+    {
+        public ForecastEstimate() { }
+        public double Aic { get; init; }
+        public double ConfidenceLevel { get; init; }
+        public AI.DataStructs.Algebraic.Vector Fitted { get; init; }
+        public double InSampleMase { get; init; }
+        public AI.DataStructs.Algebraic.Vector Lower { get; init; }
+        public string Model { get; init; }
+        public System.Collections.Generic.IReadOnlyDictionary<string, double> Parameters { get; init; }
+        public AI.DataStructs.Algebraic.Vector PointForecast { get; init; }
+        public double ResidualAutocorrelation { get; init; }
+        public AI.DataStructs.Algebraic.Vector Residuals { get; init; }
+        public int SeasonalPeriod { get; init; }
+        public double Sigma { get; init; }
+        public AI.DataStructs.Algebraic.Vector Upper { get; init; }
     }
     public static class Garch
     {
@@ -522,6 +574,12 @@ namespace AI.Econometrics
         Hc3 = 4,
         NeweyWest = 5,
         Clustered = 6,
+    }
+    public enum SeasonalityType
+    {
+        None = 0,
+        Additive = 1,
+        Multiplicative = 2,
     }
     public static class StateSpace
     {

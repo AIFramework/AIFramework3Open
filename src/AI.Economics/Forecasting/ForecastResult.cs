@@ -51,6 +51,30 @@ public sealed record ForecastResult : IInterpretable
     /// <summary>Автокорреляция остатков первого порядка — проверка на недоописанную структуру.</summary>
     public double ResidualAutocorrelation { get; init; } = double.NaN;
 
+    /// <summary>Прогноз с толкованием из результата модели AI.Econometrics.</summary>
+    /// <param name="estimate">Результат модели</param>
+    public static ForecastResult From(AI.Econometrics.ForecastEstimate estimate)
+    {
+        ArgumentNullException.ThrowIfNull(estimate);
+
+        return new ForecastResult
+        {
+            Model = estimate.Model,
+            PointForecast = estimate.PointForecast,
+            Lower = estimate.Lower,
+            Upper = estimate.Upper,
+            ConfidenceLevel = estimate.ConfidenceLevel,
+            Fitted = estimate.Fitted,
+            Residuals = estimate.Residuals,
+            Parameters = estimate.Parameters,
+            Sigma = estimate.Sigma,
+            Aic = estimate.Aic,
+            InSampleMase = estimate.InSampleMase,
+            SeasonalPeriod = estimate.SeasonalPeriod,
+            ResidualAutocorrelation = estimate.ResidualAutocorrelation,
+        };
+    }
+
     /// <inheritdoc />
     public Interpretation Interpret()
     {

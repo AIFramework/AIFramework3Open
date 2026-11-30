@@ -562,6 +562,24 @@ public sealed partial class MathOneHomeRatchetTests
         s_coxStl);
 
     /// <summary>
+    /// Модели прогноза по формуле: AIC в шкале суммы квадратов n·ln(RSS/n), дисперсия прогноза ARIMA Σψ², затухающий
+    /// тренд Σφʰ. Было: внутри AI.Economics (Forecasting/Arima, ExponentialSmoothing); стали
+    /// <c>AI.Econometrics.ArimaModel</c> и <c>ExponentialSmoothingModel</c> (Д5), Economics собирает из их результата
+    /// <c>ForecastResult</c> с толкованием.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_forecastModels = new(StringComparer.Ordinal)
+    {
+        ["src/AI.Econometrics/ArimaModel.cs"] = 2,
+        ["src/AI.Econometrics/ExponentialSmoothingModel.cs"] = 2,
+    };
+
+    [Fact]
+    public void ArimaAndEts_AreComputedInOneHome() => AssertRatchet(
+        "ARIMA и экспоненциальное сглаживание — AI.Econometrics.ArimaModel / ExponentialSmoothingModel",
+        new Regex(@"\w+\s*\*\s*Math\.Log\(\s*\w*[rR]ss\w*\s*/\s*\w+\s*\)|damping\s*\+=\s*Math\.Pow\(\s*\w+\s*,\s*h\s*\)|cumulative\s*\+=\s*psi\[h\]\s*\*\s*psi\[h\]"),
+        s_forecastModels);
+
+    /// <summary>
     /// Минимум функции одной переменной: золотое сечение по формуле — (3 − √5)/2, (√5 − 1)/2 или 0,618…
     /// Было 3 копии (AI.DSP Brent internal, AI.Biology TreeLikelihood, AI.Physics DecayChain), стала одна —
     /// <c>AI.HighLevelFunctions.ScalarMinimizer</c>.

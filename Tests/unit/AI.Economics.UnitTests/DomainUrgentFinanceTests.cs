@@ -3,6 +3,7 @@ using AI.DataStructs.Algebraic;
 using AI.Economics.Clv;
 using AI.Economics.Credit;
 using AI.Economics.Forecasting;
+using ArimaOrder = AI.Econometrics.ArimaOrder;
 using AI.Economics.Risk;
 using Xunit;
 

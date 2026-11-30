@@ -6,6 +6,21 @@
 
 ## 2026-12-02
 
+### ARIMA и экспоненциальное сглаживание — в AI.Econometrics (Д5)
+
+Модели перенесены из AI.Economics в AI.Econometrics: `ArimaModel` и `ExponentialSmoothingModel` возвращают
+`ForecastEstimate`; понятия модели `ArimaOrder` и `SeasonalityType` теперь в пространстве `AI.Econometrics`.
+`Economics.Forecasting.Arima` и `ExponentialSmoothing` — фасады, собирающие `ForecastResult` (с толкованием) из результата
+канона; результаты прогнозов не меняются.
+
+| Место | Было | Стало |
+|---|---|---|
+| `AI.Economics.Forecasting.ArimaOrder` | порядок модели | `[Obsolete]`-адаптер без логики с неявным преобразованием в `AI.Econometrics.ArimaOrder`; `Arima.Fit` принимает оба |
+| `AI.Economics.Forecasting.SeasonalityType` | вид сезонности | `[Obsolete]`, значения совпадают с `AI.Econometrics.SeasonalityType`; у `ExponentialSmoothing.Fit` есть `[Obsolete]`-перегрузка со старым типом |
+| `Arima.Order` | тип `AI.Economics.Forecasting.ArimaOrder` | тип `AI.Econometrics.ArimaOrder` |
+| `Arima.DifferencesByKpss` (internal) | в Economics | `ArimaModel.DifferencesByKpss`, открыт |
+| в одном файле `using AI.Economics.Forecasting;` и `using AI.Econometrics;` | — | имя `ArimaOrder` неоднозначно (CS0104): укажите псевдоним `using ArimaOrder = AI.Econometrics.ArimaOrder;` |
+
 ### Регрессия Кокса и STL — в AI.Econometrics (Д5)
 
 Счёт регрессии Кокса (частичное правдоподобие, Бреслоу, Ньютон с ограничением шага, базовый риск, индекс Харрелла) и

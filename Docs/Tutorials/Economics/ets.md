@@ -65,7 +65,7 @@ $$
 |-------|----------|
 | `ExponentialSmoothing.Fit(series, horizon, season, seasonality, damped, withTrend, level)` | Заданная конфигурация |
 | `ExponentialSmoothing.AutoFit(series, horizon, season, level)` | Перебор конфигураций по AIC |
-| `SeasonalityType` | Нет, аддитивная, мультипликативная |
+| `SeasonalityType` (AI.Econometrics) | Нет, аддитивная, мультипликативная |
 | `ForecastResult.Parameters` | Оценённые alpha, beta, gamma, phi |
 | `ForecastResult.InSampleMase` | Сравнение с наивным прогнозом |
 
@@ -76,6 +76,7 @@ $$
 ```csharp
 using AI.DataStructs.Algebraic;
 using AI.Economics.Forecasting;
+using SeasonalityType = AI.Econometrics.SeasonalityType;
 
 var random = new Random(3);
 const int months = 120;

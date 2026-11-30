@@ -68,7 +68,7 @@ $$
 |-------|----------|
 | `Arima.Fit(series, order, horizon, exogenous, level)` | Оценка заданного порядка и прогноз |
 | `Arima.AutoFit(series, horizon, season, maxOrder, level)` | Перебор по сетке с выбором по AIC |
-| `ArimaOrder` | Порядки обычной и сезонной частей |
+| `ArimaOrder` (AI.Econometrics) | Порядки обычной и сезонной частей |
 | `ForecastResult.Lower` / `Upper` | Интервалы прогноза по весам представления |
 | `ForecastResult.ResidualAutocorrelation` | Проверка на неописанную структуру |
 | `ForecastResult.InSampleMase` | Сравнение с наивным прогнозом |
@@ -80,6 +80,7 @@ $$
 ```csharp
 using AI.DataStructs.Algebraic;
 using AI.Economics.Forecasting;
+using ArimaOrder = AI.Econometrics.ArimaOrder;
 
 var random = new Random(7);
 const int weeks = 156;
