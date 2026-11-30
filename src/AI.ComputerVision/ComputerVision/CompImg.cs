@@ -18,9 +18,7 @@ public class CompImg
     /// </summary>
     public static Vector GetVectorFromImg(SKBitmap bitmap)
     {
-        using SKBitmap bmp = bitmap.Resize(new SKImageInfo(128, 128), new SKSamplingOptions(SKCubicResampler.Mitchell));
-
-        Matrix matrix = ImageMatrixConverter.BmpToMatr(bmp);
+        Matrix matrix = ImageResize.Resize(ImageMatrixConverter.BmpToMatr(bitmap), 128, 128);
 
         Vector m1 = matrix.Data;
         double mean = m1.Average();

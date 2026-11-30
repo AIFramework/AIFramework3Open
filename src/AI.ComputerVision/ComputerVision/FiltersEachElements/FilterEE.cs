@@ -60,7 +60,7 @@ public class FilterEE : IFilterEE
         Matrix filtred = Filtration(matrix);
         var bmp = ImageMatrixConverter.ToBitmap(filtred);
         if (bmp.Width != input.Width || bmp.Height != input.Height)
-            return bmp.Resize(new SKImageInfo(input.Width, input.Height), new SKSamplingOptions(SKCubicResampler.Mitchell));
+            return ImageResize.Resize(bmp, input.Width, input.Height);
         return bmp;
     }
 

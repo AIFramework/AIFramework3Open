@@ -33,8 +33,7 @@ public class ImgOnnxExtractor : FeaturesExtractor<SKBitmap>
     /// </summary>
     public override Vector GetFeatures(SKBitmap data)
     {
-        using var resized = data.Resize(new SKImageInfo(_w, _h), new SKSamplingOptions(SKCubicResampler.Mitchell));
-        var inpTensor = ImageMatrixConverter.BmpToTensor(resized) / 255;
+        var inpTensor = ImageResize.Resize(ImageMatrixConverter.BmpToTensor(data), _w, _h) / 255;
         var transformTensor = new Tensor(_h, _w, inpTensor.Depth);
 
         double m0 = _mean[0], m1 = _mean[1], m2 = _mean[2];

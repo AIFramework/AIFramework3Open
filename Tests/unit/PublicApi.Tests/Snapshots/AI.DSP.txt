@@ -2379,6 +2379,12 @@ namespace AI.DSP.Multirate
         public override double RateFactor { get; }
         public int Taps { get; }
     }
+    public static class PolyphaseResize
+    {
+        public static double[] Resize(System.ReadOnlySpan<double> x, int length) { }
+        public static AI.DataStructs.Algebraic.Matrix Resize(AI.DataStructs.Algebraic.Matrix source, int height, int width) { }
+        public static double[] Resize(double[] source, int height, int width) { }
+    }
     public readonly struct Q16 : System.IEquatable<AI.DSP.Multirate.Q16>
     {
         public const int FractionBits = 16;

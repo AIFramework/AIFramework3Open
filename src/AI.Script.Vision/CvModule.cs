@@ -350,12 +350,8 @@ public static partial class CvModule
         return FFT2D.Inverse(re, im, image.Height, image.Width);
     }
 
-    private static Matrix Resized(Matrix image, int width, int height)
-    {
-        using SKBitmap bitmap = ImageMatrixConverter.ToBitmap(image);
-
-        return bitmap.ToMatrix(width, height);
-    }
+    // Полифазный ресемплер по строкам и столбцам, без прохода через байт: дробные и выходящие за 0..255 значения сохраняются
+    private static Matrix Resized(Matrix image, int width, int height) => ImageResize.Resize(image, width, height);
 
     /// <summary>
     /// Канал изображения матрицей.

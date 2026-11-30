@@ -64,6 +64,12 @@ namespace AI.ComputerVision
         public static SkiaSharp.SKBitmap VerticalReflectionBitmap(SkiaSharp.SKBitmap bmp) { }
         public static SkiaSharp.SKBitmap Visualization(AI.DataStructs.Algebraic.Matrix matr) { }
     }
+    public static class ImageResize
+    {
+        public static AI.DataStructs.Algebraic.Matrix Resize(AI.DataStructs.Algebraic.Matrix image, int width, int height) { }
+        public static AI.DataStructs.Algebraic.Tensor Resize(AI.DataStructs.Algebraic.Tensor image, int width, int height) { }
+        public static SkiaSharp.SKBitmap Resize(SkiaSharp.SKBitmap bitmap, int width, int height) { }
+    }
     public static class ImgFilters
     {
         public static AI.DataStructs.Algebraic.Matrix Convolve(AI.DataStructs.Algebraic.Matrix img, AI.DataStructs.Algebraic.Matrix kernel, AI.SignalProcessing.BoundaryMode boundary = 0, double constant = 0) { }

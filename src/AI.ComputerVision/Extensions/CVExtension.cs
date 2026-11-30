@@ -33,8 +33,7 @@ public static class CVExtension
     /// </summary>
     public static Matrix ToMatrix(this SKBitmap bitmap, int newWidth, int newHeight)
     {
-        using SKBitmap bmp = bitmap.Resize(new SKImageInfo(newWidth, newHeight), new SKSamplingOptions(SKCubicResampler.Mitchell));
-        return ImageMatrixConverter.BmpToMatr(bmp);
+        return ImageResize.Resize(ImageMatrixConverter.BmpToMatr(bitmap), newWidth, newHeight);
     }
 
     /// <summary>
@@ -50,7 +49,6 @@ public static class CVExtension
     /// </summary>
     public static Tensor ToTensor(this SKBitmap bitmap, int newW, int newH)
     {
-        using SKBitmap bmp = bitmap.Resize(new SKImageInfo(newW, newH), new SKSamplingOptions(SKCubicResampler.Mitchell));
-        return ImageMatrixConverter.BmpToTensor(bmp);
+        return ImageResize.Resize(ImageMatrixConverter.BmpToTensor(bitmap), newW, newH);
     }
 }

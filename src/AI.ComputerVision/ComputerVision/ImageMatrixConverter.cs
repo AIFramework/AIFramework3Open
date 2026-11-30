@@ -59,8 +59,7 @@ public static class ImageMatrixConverter
     public static Matrix LoadAsMatrix(string path, Vector colorW, int width, int height)
     {
         using SKBitmap src = GetBitmap(path);
-        using SKBitmap bmp = src.Resize(new SKImageInfo(width, height), new SKSamplingOptions(SKCubicResampler.Mitchell));
-        return BmpToMatr(bmp, colorW);
+        return ImageResize.Resize(BmpToMatr(src, colorW), width, height);
     }
 
     /// <summary>
@@ -376,7 +375,7 @@ public static class ImageMatrixConverter
     {
         double k = (double)newW / bitmap.Width;
         int newH = (int)(bitmap.Height * k);
-        return bitmap.Resize(new SKImageInfo(newW, newH), new SKSamplingOptions(SKCubicResampler.Mitchell));
+        return ImageResize.Resize(bitmap, newW, newH);
     }
 
     /// <summary>
@@ -386,7 +385,7 @@ public static class ImageMatrixConverter
     {
         double k = (double)newH / bitmap.Height;
         int newW = (int)(bitmap.Width * k);
-        return bitmap.Resize(new SKImageInfo(newW, newH), new SKSamplingOptions(SKCubicResampler.Mitchell));
+        return ImageResize.Resize(bitmap, newW, newH);
     }
 
     /// <summary>

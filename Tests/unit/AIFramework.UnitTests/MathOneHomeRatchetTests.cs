@@ -511,6 +511,22 @@ public sealed partial class MathOneHomeRatchetTests
         s_dct);
 
     /// <summary>
+    /// Изменение размера изображения: вызов Skia <c>.Resize(new SKImageInfo…)</c> — уменьшение без сглаживания (муар) и
+    /// проход через байт. Было 12 вызовов в CV и скрипте; стал один путь — <c>AI.ComputerVision.ImageResize</c> на
+    /// полифазном ресемплере AI.DSP.Multirate. Остаток — значок 20×20 в AI.Charts (графики вне задачи).
+    /// </summary>
+    private static readonly Dictionary<string, int> s_skiaResize = new(StringComparer.Ordinal)
+    {
+        ["src/AI.Charts/Charts/Data/DataMethods.cs"] = 1,
+    };
+
+    [Fact]
+    public void ImageResize_GoesThroughPolyphaseResampler() => AssertRatchet(
+        "изменение размера изображения — AI.ComputerVision.ImageResize (полифазный ресемплер)",
+        new Regex(@"\.Resize\(\s*new\s+SKImageInfo"),
+        s_skiaResize);
+
+    /// <summary>
     /// Минимум функции одной переменной: золотое сечение по формуле — (3 − √5)/2, (√5 − 1)/2 или 0,618…
     /// Было 3 копии (AI.DSP Brent internal, AI.Biology TreeLikelihood, AI.Physics DecayChain), стала одна —
     /// <c>AI.HighLevelFunctions.ScalarMinimizer</c>.
