@@ -164,9 +164,9 @@ public static class EarClipping
         var prev = points[ring[(k - 1 + n) % n]];
         var next = points[ring[(k + 1) % n]];
 
-        if (Orient(prev, a, next) >= 0)
-            return Orient(a, next, b) > 0 && Orient(a, prev, b) < 0;
-        return Orient(a, next, b) > 0 || Orient(a, prev, b) < 0;
+        if (RobustPredicates.Orient2D(prev, a, next) >= 0)
+            return RobustPredicates.Orient2D(a, next, b) > 0 && RobustPredicates.Orient2D(a, prev, b) < 0;
+        return RobustPredicates.Orient2D(a, next, b) > 0 || RobustPredicates.Orient2D(a, prev, b) < 0;
     }
 
     private static IReadOnlyList<Triangle> Clip(List<int> ring, List<(double X, double Y)> points)
@@ -189,7 +189,7 @@ public static class EarClipping
         while (count > 3)
         {
             int p = prev[cur], q = next[cur];
-            int turn = Orient(At(p), At(cur), At(q));
+            int turn = RobustPredicates.Orient2D(At(p), At(cur), At(q));
 
             if (turn == 0 || (turn > 0 && (relaxed || IsEar(p, cur, q))))
             {
@@ -216,7 +216,7 @@ public static class EarClipping
             }
         }
 
-        if (count == 3 && Orient(At(prev[cur]), At(cur), At(next[cur])) > 0)
+        if (count == 3 && RobustPredicates.Orient2D(At(prev[cur]), At(cur), At(next[cur])) > 0)
             triangles.Add(Make(At(prev[cur]), At(cur), At(next[cur])));
 
         return triangles;
@@ -235,8 +235,8 @@ public static class EarClipping
                     continue;
 
                 // Внутрь уха могут попасть только вогнутые (или лежащие на прямой) вершины, выпуклые не мешают
-                if (Orient(a, b, v) >= 0 && Orient(b, c, v) >= 0 && Orient(c, a, v) >= 0 &&
-                    Orient(At(prev[k]), v, At(next[k])) <= 0)
+                if (RobustPredicates.Orient2D(a, b, v) >= 0 && RobustPredicates.Orient2D(b, c, v) >= 0 && RobustPredicates.Orient2D(c, a, v) >= 0 &&
+                    RobustPredicates.Orient2D(At(prev[k]), v, At(next[k])) <= 0)
                 {
                     return false;
                 }
@@ -248,17 +248,12 @@ public static class EarClipping
 
     private static bool InTriangle((double X, double Y) a, (double X, double Y) b, (double X, double Y) c, (double X, double Y) p)
     {
-        int o1 = Orient(a, b, p), o2 = Orient(b, c, p), o3 = Orient(c, a, p);
+        int o1 = RobustPredicates.Orient2D(a, b, p), o2 = RobustPredicates.Orient2D(b, c, p), o3 = RobustPredicates.Orient2D(c, a, p);
         return (o1 >= 0 && o2 >= 0 && o3 >= 0) || (o1 <= 0 && o2 <= 0 && o3 <= 0);
     }
 
     private static Triangle Make((double X, double Y) a, (double X, double Y) b, (double X, double Y) c)
     {
         return new Triangle(new Vector(a.X, a.Y), new Vector(b.X, b.Y), new Vector(c.X, c.Y));
-    }
-
-    private static int Orient((double X, double Y) a, (double X, double Y) b, (double X, double Y) c)
-    {
-        return RobustPredicates.Orient2D(a.X, a.Y, b.X, b.Y, c.X, c.Y);
     }
 }

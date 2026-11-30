@@ -103,7 +103,10 @@ public sealed partial class GeometricSketch
     // Неориентированный угол между прямыми (две прямые или две нормали) или между прямой и плоскостью, от 0 до π/2
     internal static double SpatialAngle((Vector3 U, Vector3 W) pair, bool mixed)
     {
-        double angle = Math.Atan2(pair.U.Cross(pair.W).Length, Math.Abs(pair.U.Dot(pair.W)));
+        // Угол между векторами — канон Vector3.AngleRadians; у прямой нет направления, поэтому берётся меньший из θ и π − θ.
+        // Нулевое направление (вырожденная фигура по ходу решения) даёт 0, как прежде atan2(0, 0)
+        double between = pair.U.AngleRadians(pair.W);
+        double angle = double.IsNaN(between) ? 0 : Math.Min(between, Math.PI - between);
         return mixed ? (Math.PI / 2) - angle : angle;
     }
 

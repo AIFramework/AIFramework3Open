@@ -71,7 +71,7 @@ public class FIRFilter : IFilter
     public double FilterOutp(double signal)
     {
         signalInp.AddCBE(signal);
-        return AnalyticGeometryFunctions.Dot(signalInp, _ht);
+        return Vector.Dot(signalInp, _ht);
     }
 }
 

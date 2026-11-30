@@ -1,46 +1,46 @@
+#nullable enable
 using System;
 using AI.Geometry.Primitives;
-using Vector = AI.DataStructs.Algebraic.Vector;
+using AI.Geometry.Transforms;
 
 namespace AI.Geometry.Intersections;
 
 /// <summary>
-/// Пересечение луча и OBB (преобразование в локальное пространство + метод slab).
+/// Пересечение луча и ориентированного параллелепипеда: луч переводится в оси коробки, дальше — метод слоёв
+/// <see cref="RayAabbIntersection"/>.
 /// </summary>
 public static class RayObbIntersection
 {
     /// <summary>
+    /// Отрезок параметров [Enter, Exit] луча внутри коробки (t ≥ 0) или null.
+    /// </summary>
+    /// <param name="origin">Начало луча.</param>
+    /// <param name="direction">Направление луча.</param>
+    /// <param name="center">Центр коробки.</param>
+    /// <param name="halfExtents">Полуразмеры по осям коробки.</param>
+    /// <param name="orientation">Единичный кватернион: поворот из осей коробки в мировые.</param>
+    /// <param name="maxT">Наибольший параметр.</param>
+    public static (double Enter, double Exit)? Intersect(Vector3 origin, Vector3 direction, Vector3 center, Vector3 halfExtents,
+        Quaternion orientation, double maxT = double.PositiveInfinity)
+    {
+        Quaternion toLocal = orientation.Conjugate;
+        return RayAabbIntersection.Intersect(toLocal.Rotate(origin - center), toLocal.Rotate(direction), -halfExtents, halfExtents, maxT);
+    }
+
+    /// <summary>
     /// Вычисляет параметры t входа и выхода луча из OBB. Возвращает null, если пересечения нет.
     /// </summary>
+    /// <param name="ray">Луч (3D).</param>
+    /// <param name="box">OBB; столбцы матрицы поворота — оси коробки.</param>
+    /// <returns>(tMin, tMax) при tMin ≥ 0.</returns>
     public static (double tMin, double tMax)? Intersect(Ray ray, Obb box)
     {
-        var diff = ray.Origin - box.Center;
-
-        double tMin = double.NegativeInfinity;
-        double tMax = double.PositiveInfinity;
-
-        for (int i = 0; i < 3; i++)
-        {
-            var axis = new Vector(new[] { box.Rotation[0, i], box.Rotation[1, i], box.Rotation[2, i] });
-            double e = Vector.Dot(axis, diff);
-            double f = Vector.Dot(axis, ray.Direction);
-
-            if (Math.Abs(f) > 1e-15)
-            {
-                double t0 = (-e - box.HalfExtents[i]) / f;
-                double t1 = (-e + box.HalfExtents[i]) / f;
-                if (t0 > t1) (t0, t1) = (t1, t0);
-                tMin = Math.Max(tMin, t0);
-                tMax = Math.Min(tMax, t1);
-                if (tMin > tMax) return null;
-            }
-            else
-            {
-                if (-e - box.HalfExtents[i] > 0 || -e + box.HalfExtents[i] < 0)
-                    return null;
-            }
-        }
-
-        return (tMin, tMax);
+        ArgumentNullException.ThrowIfNull(ray);
+        ArgumentNullException.ThrowIfNull(box);
+        Vector3 half = Vector3.FromVector(box.HalfExtents);
+        return RayAabbIntersection.Intersect(
+            Vector3.TransformTransposed(box.Rotation, Vector3.FromVector(ray.Origin) - Vector3.FromVector(box.Center)),
+            Vector3.TransformTransposed(box.Rotation, Vector3.FromVector(ray.Direction)),
+            -half, half);
     }
 }

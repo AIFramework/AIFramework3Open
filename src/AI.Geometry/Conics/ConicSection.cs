@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using AI.Geometry.Numerics;
 using AI.Geometry.Primitives;
 using Vector = AI.DataStructs.Algebraic.Vector;
 
@@ -48,33 +50,42 @@ public class ConicSection
     }
 
     /// <summary>
-    /// Классифицирует коническое сечение по дискриминанту B²-4AC.
+    /// Классифицирует коническое сечение по дискриминанту B²-4AC и определителю матрицы 3×3.
     /// </summary>
+    /// <remarks>
+    /// Оба признака сравниваются с нулём относительно масштаба коэффициентов, поэтому классификация не зависит от
+    /// умножения уравнения на число и от размера фигуры: определитель — с произведением норм строк матрицы (граница
+    /// Адамара), дискриминант — с B² + 4|AC|. Прежде абсолютный порог 1e-12 делал «вырожденными» окружность радиуса
+    /// 1e-7 и любой эллипс с a·b больше 10⁶.
+    /// </remarks>
     public ConicType Classify()
     {
         double disc = B * B - 4 * A * C;
 
-        // Определитель матрицы 3×3
+        // Определитель матрицы 3×3 [[A, B/2, D/2], [B/2, C, E/2], [D/2, E/2, F]]
         double det33 = A * (C * F - E * E / 4.0)
                      - B / 2.0 * (B / 2.0 * F - E * D / 4.0)
                      + D / 2.0 * (B / 2.0 * E / 2.0 - C * D / 2.0);
+        double hadamard = RowNorm(A, B / 2, D / 2) * RowNorm(B / 2, C, E / 2) * RowNorm(D / 2, E / 2, F);
 
-        // Упрощённая оценка: если определитель ~0 — вырождено
-        if (Math.Abs(det33) < 1e-12)
+        if (Eps.IsDegenerate(det33, hadamard))
             return ConicType.Degenerate;
 
-        if (Math.Abs(disc) < 1e-12)
+        if (Eps.IsDegenerate(disc, B * B + 4 * Math.Abs(A * C)))
             return ConicType.Parabola;
 
         if (disc < 0)
         {
-            if (Math.Abs(A - C) < 1e-12 && Math.Abs(B) < 1e-12)
+            double scale = Math.Max(Math.Abs(A), Math.Abs(C));
+            if (Eps.IsNegligible(A - C, scale) && Eps.IsNegligible(B, scale))
                 return ConicType.Circle;
             return ConicType.Ellipse;
         }
 
         return ConicType.Hyperbola;
     }
+
+    private static double RowNorm(double a, double b, double c) => Math.Sqrt((a * a) + (b * b) + (c * c));
 
     /// <summary>
     /// Параметрическая выборка n точек для визуализации.
@@ -169,20 +180,43 @@ public class ConicSection
         cy = cyR;
     }
 
+    /// <summary>
+    /// Точки кривой при x из [tMin, tMax]: корни y уравнения при каждом x (оба, если их два), сначала верхняя ветвь,
+    /// затем нижняя; x без вещественного y пропускаются. При C = 0 уравнение по y линейное (парабола y = x²).
+    /// </summary>
     private Vector[] SampleParametric(int n, double tMin, double tMax)
     {
-        var result = new Vector[n];
+        var upper = new List<Vector>(n);
+        var lower = new List<Vector>(n);
+        double quadratic = Math.Max(Math.Max(Math.Abs(A), Math.Abs(B)), Math.Abs(C));
         for (int i = 0; i < n; i++)
         {
-            double t = tMin + (tMax - tMin) * i / (n - 1);
-            // Решаем Ax² + Bxy + Cy² + Dx + Ey + F = 0 при x = t
+            double t = n == 1 ? tMin : tMin + (tMax - tMin) * i / (n - 1);
+            // Cy² + (Bt + E)y + (At² + Dt + F) = 0 при x = t
             double qa = C;
             double qb = B * t + E;
             double qc = A * t * t + D * t + F;
+            if (Eps.IsNegligible(qa, quadratic))
+            {
+                if (qb != 0)
+                    upper.Add(new Vector(t, -qc / qb));
+                continue;
+            }
+
             double disc = qb * qb - 4 * qa * qc;
-            double y = disc >= 0 ? (-qb + Math.Sqrt(disc)) / (2 * qa) : 0;
-            result[i] = new Vector(new[] { t, y });
+            if (disc < 0)
+                continue;
+
+            // Устойчивая форма корней: без вычитания близких чисел
+            double q = -0.5 * (qb + Math.CopySign(Math.Sqrt(disc), qb));
+            double y1 = q / qa, y2 = q != 0 ? qc / q : y1;
+            upper.Add(new Vector(t, Math.Max(y1, y2)));
+            if (y1 != y2)
+                lower.Add(new Vector(t, Math.Min(y1, y2)));
         }
-        return result;
+
+        lower.Reverse();
+        upper.AddRange(lower);
+        return upper.ToArray();
     }
 }

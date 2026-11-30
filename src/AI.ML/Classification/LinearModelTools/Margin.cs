@@ -49,7 +49,7 @@ public class Margin
     /// </summary>
     public static double OutputLinModel(Vector inp, Vector w, double b)
     {
-        return AnalyticGeometryFunctions.Dot(inp, w) + b;
+        return Vector.Dot(inp, w) + b;
     }
 
     /// <summary>

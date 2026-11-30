@@ -48,7 +48,7 @@ public class NonIterativeTwoClass
     /// <param name="vect">Вектор</param>
     public bool Forward(Vector vect)
     {
-        var dot = AnalyticGeometryFunctions.Dot(W, vect) + B;
+        var dot = Vector.Dot(W, vect) + B;
         return dot > 0;
     }
 

@@ -33,19 +33,12 @@ public readonly struct Quaternion : IEquatable<Quaternion>
     public static Quaternion Identity => new Quaternion(1, 0, 0, 0);
 
     /// <summary>
-    /// Создаёт кватернион вращения вокруг оси на заданный угол (рад).
+    /// Создаёт кватернион вращения вокруг оси на заданный угол (рад); нулевая ось даёт единичный кватернион, как у
+    /// перегрузки <see cref="FromAxisAngle(Vector3, double)"/>.
     /// </summary>
-    public static Quaternion FromAxisAngle(Vector axis, double angle)
-    {
-        double halfAngle = angle * 0.5;
-        double s = Math.Sin(halfAngle);
-        double len = Math.Sqrt(Vector.Dot(axis, axis));
-        return new Quaternion(
-            Math.Cos(halfAngle),
-            axis[0] / len * s,
-            axis[1] / len * s,
-            axis[2] / len * s);
-    }
+    /// <param name="axis">Ось вращения длины 3, не обязательно единичная.</param>
+    /// <param name="angle">Угол, радианы.</param>
+    public static Quaternion FromAxisAngle(Vector axis, double angle) => FromAxisAngle(Vector3.FromVector(axis), angle);
 
     /// <summary>
     /// Создаёт кватернион из углов Эйлера (yaw, pitch, roll) в радианах.
@@ -218,12 +211,7 @@ public readonly struct Quaternion : IEquatable<Quaternion>
     /// <summary>
     /// Вращает точку (3D-вектор) кватернионом.
     /// </summary>
-    public Vector Rotate(Vector point)
-    {
-        var p = new Quaternion(0, point[0], point[1], point[2]);
-        var result = this * p * Conjugate;
-        return new Vector(new[] { result.X, result.Y, result.Z });
-    }
+    public Vector Rotate(Vector point) => Rotate(Vector3.FromVector(point)).ToVector();
 
     /// <summary>
     /// Вращает точку кватернионом: то же, что q·p·q*, но без промежуточных кватернионов и без выделения памяти.

@@ -1,6 +1,8 @@
 using System;
 using System.Globalization;
 using AI.Units;
+using AI.HighLevelFunctions;
+using Matrix = AI.DataStructs.Algebraic.Matrix;
 using Vector = AI.DataStructs.Algebraic.Vector;
 
 namespace AI.Geometry.Primitives;
@@ -15,7 +17,7 @@ namespace AI.Geometry.Primitives;
 /// Значимый тип, а не <see cref="Vector"/>: точек бывают десятки тысяч на кадр
 /// траектории или на элементарную ячейку, и размещать под каждую список в куче
 /// слишком дорого. Для алгоритмов, принимающих <see cref="Vector"/>, есть
-/// <see cref="ToVector"/> и <see cref="FromVector"/>.
+/// <see cref="ToVector()"/> и <see cref="FromVector"/>.
 /// </remarks>
 public readonly record struct Vector3(double X, double Y, double Z)
 {
@@ -69,14 +71,88 @@ public readonly record struct Vector3(double X, double Y, double Z)
     public double DistanceTo(Vector3 other) => (this - other).Length;
 
     /// <summary>Угол с другим вектором, градусы</summary>
-    public double AngleTo(Vector3 other)
+    [Obsolete("Используйте AngleDegrees (или AngleRadians): прежний арккосинус терял углы меньше 10⁻⁸.")]
+    public double AngleTo(Vector3 other) => AngleDegrees(other);
+
+    /// <summary>Угол с другим вектором в радианах, [0; π]; NaN, если один из векторов нулевой</summary>
+    /// <param name="other">Второй вектор</param>
+    /// <remarks>Формула ядра <see cref="AnalyticGeometryFunctions.AngleRadians(ReadOnlySpan{double}, ReadOnlySpan{double})"/>:
+    /// равна atan2(|a×b|, a·b) и не теряет малые углы.</remarks>
+    public double AngleRadians(Vector3 other)
     {
-        double lengths = Length * other.Length;
+        ReadOnlySpan<double> a = [X, Y, Z];
+        ReadOnlySpan<double> b = [other.X, other.Y, other.Z];
+        return AnalyticGeometryFunctions.AngleRadians(a, b);
+    }
 
-        if (lengths <= 0)
-            return double.NaN;
+    /// <summary>Угол с другим вектором в градусах, [0; 180]; NaN, если один из векторов нулевой</summary>
+    /// <param name="other">Второй вектор</param>
+    public double AngleDegrees(Vector3 other) => AngleRadians(other) * Angles.DegreesPerRadian;
 
-        return Math.Acos(Math.Clamp(Dot(other) / lengths, -1, 1)) * Angles.DegreesPerRadian;
+    /// <summary>
+    /// Два единичных вектора, перпендикулярных этому единичному вектору и друг другу: правая тройка (E1, E2, this)
+    /// </summary>
+    /// <remarks>Без ветвления по малой компоненте и без деления на неё (Дафф и соавторы, 2017); вектор должен быть
+    /// единичным.</remarks>
+    public (Vector3 E1, Vector3 E2) OrthonormalBasis()
+    {
+        double sign = Z >= 0 ? 1.0 : -1.0;
+        double a = -1.0 / (sign + Z);
+        double b = X * Y * a;
+
+        return (
+            new Vector3(1 + (sign * X * X * a), sign * b, -sign * X),
+            new Vector3(b, sign + (Y * Y * a), -Y));
+    }
+
+    /// <summary>
+    /// Двугранный угол по четырём точкам p0–p1–p2–p3 в радианах, (−π; π]: угол между плоскостями (p0, p1, p2) и
+    /// (p1, p2, p3) вокруг оси p1→p2, положительный по правилу правой руки (соглашение IUPAC для торсионных углов)
+    /// </summary>
+    /// <param name="p0">Первая точка</param>
+    /// <param name="p1">Вторая точка (начало оси)</param>
+    /// <param name="p2">Третья точка (конец оси)</param>
+    /// <param name="p3">Четвёртая точка</param>
+    public static double DihedralRadians(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3)
+    {
+        Vector3 b1 = p1 - p0, b2 = p2 - p1, b3 = p3 - p2;
+        Vector3 n1 = b1.Cross(b2), n2 = b2.Cross(b3);
+        return Math.Atan2(n1.Cross(n2).Dot(b2.Normalized), n1.Dot(n2));
+    }
+
+    /// <summary>Зеркальное отражение точки в плоскости через <paramref name="planePoint"/> с единичной нормалью</summary>
+    /// <param name="planePoint">Точка плоскости</param>
+    /// <param name="unitNormal">Единичная нормаль плоскости</param>
+    public Vector3 ReflectAcross(Vector3 planePoint, Vector3 unitNormal) => this - (unitNormal * (2 * (this - planePoint).Dot(unitNormal)));
+
+    /// <summary>Произведение матрицы 3×3 на вектор M·v</summary>
+    /// <param name="matrix">Матрица 3×3</param>
+    /// <param name="vector">Вектор</param>
+    public static Vector3 Transform(Matrix matrix, Vector3 vector)
+    {
+        ArgumentNullException.ThrowIfNull(matrix);
+        if (matrix.Height != 3 || matrix.Width != 3)
+            throw new ArgumentException("Ожидается матрица 3×3", nameof(matrix));
+
+        return new Vector3(
+            (matrix[0, 0] * vector.X) + (matrix[0, 1] * vector.Y) + (matrix[0, 2] * vector.Z),
+            (matrix[1, 0] * vector.X) + (matrix[1, 1] * vector.Y) + (matrix[1, 2] * vector.Z),
+            (matrix[2, 0] * vector.X) + (matrix[2, 1] * vector.Y) + (matrix[2, 2] * vector.Z));
+    }
+
+    /// <summary>Произведение транспонированной матрицы 3×3 на вектор Mᵀ·v (обратный поворот)</summary>
+    /// <param name="matrix">Матрица 3×3</param>
+    /// <param name="vector">Вектор</param>
+    public static Vector3 TransformTransposed(Matrix matrix, Vector3 vector)
+    {
+        ArgumentNullException.ThrowIfNull(matrix);
+        if (matrix.Height != 3 || matrix.Width != 3)
+            throw new ArgumentException("Ожидается матрица 3×3", nameof(matrix));
+
+        return new Vector3(
+            (matrix[0, 0] * vector.X) + (matrix[1, 0] * vector.Y) + (matrix[2, 0] * vector.Z),
+            (matrix[0, 1] * vector.X) + (matrix[1, 1] * vector.Y) + (matrix[2, 1] * vector.Z),
+            (matrix[0, 2] * vector.X) + (matrix[1, 2] * vector.Y) + (matrix[2, 2] * vector.Z));
     }
 
     /// <summary>Покомпонентное произведение</summary>
@@ -125,6 +201,27 @@ public readonly record struct Vector3(double X, double Y, double Z)
 
         return new Vector3(vector[0], vector[1], vector[2]);
     }
+
+    /// <summary>
+    /// Мост старого слоя: точка плоскости (длина 2, z = 0) или пространства (длина 3)
+    /// </summary>
+    /// <param name="vector">Вектор длины 2 или 3</param>
+    /// <param name="name">Имя параметра для сообщения об ошибке</param>
+    internal static Vector3 FromPoint(Vector vector, string name)
+    {
+        ArgumentNullException.ThrowIfNull(vector, name);
+
+        return vector.Count switch
+        {
+            2 => new Vector3(vector[0], vector[1], 0),
+            3 => new Vector3(vector[0], vector[1], vector[2]),
+            _ => throw new ArgumentException($"Ожидается точка размерности 2 или 3, а не {vector.Count}", name),
+        };
+    }
+
+    /// <summary>Мост старого слоя: вектор фреймворка размерности 2 (без z) или 3</summary>
+    /// <param name="dimension">2 или 3</param>
+    internal Vector ToVector(int dimension) => dimension == 2 ? new Vector(X, Y) : new Vector(X, Y, Z);
 
     /// <summary>Координаты через пробел</summary>
     public override string ToString()

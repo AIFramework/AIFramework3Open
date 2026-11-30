@@ -1,7 +1,6 @@
 using AI.HighLevelFunctions;
 using System;
 using System.Collections.Generic;
-using Vd = System.Numerics.Vector<double>;
 
 namespace AI.DataStructs.Algebraic;
 
@@ -356,17 +355,7 @@ public partial class Vector
     /// <summary>
     /// Скалярное произведение
     /// </summary>
-    public double Dot(Vector features)
-    {
-        double[] a = ToArray(), b = features.ToArray();
-        int n = a.Length, w = Vd.Count, end = n - n % w;
-        var acc = Vd.Zero;
-        for (int i = 0; i < end; i += w) acc += new Vd(a, i) * new Vd(b, i);
-        double dot = 0;
-        for (int i = 0; i < w; i++) dot += acc[i];
-        for (int i = end; i < n; i++) dot += a[i] * b[i];
-        return dot;
-    }
+    public double Dot(Vector features) => Dot(this, features);
 
     #endregion
 }

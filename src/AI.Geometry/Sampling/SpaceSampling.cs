@@ -190,7 +190,7 @@ public static class SpaceSampling
             : 1 + (Math.Log(u1 + ((1 - u1) * Math.Exp(-2 * kappa))) / kappa);
         w = Math.Clamp(w, -1, 1);
 
-        var (e1, e2) = Basis(mean);
+        var (e1, e2) = mean.OrthonormalBasis();
         double r = Math.Sqrt(Math.Max(0, 1 - (w * w)));
         double phi = 2 * Math.PI * u2;
 
@@ -264,17 +264,5 @@ public static class SpaceSampling
     {
         if (!(kappa >= 0) || double.IsInfinity(kappa))
             throw new ArgumentOutOfRangeException(nameof(kappa), "Концентрация должна быть конечным неотрицательным числом");
-    }
-
-    /// <summary>Два единичных вектора, перпендикулярных единичному n и друг другу (Дафф и соавторы, 2017)</summary>
-    private static (Vector3 E1, Vector3 E2) Basis(Vector3 n)
-    {
-        double sign = n.Z >= 0 ? 1.0 : -1.0;
-        double a = -1.0 / (sign + n.Z);
-        double b = n.X * n.Y * a;
-
-        return (
-            new Vector3(1 + (sign * n.X * n.X * a), sign * b, -sign * n.X),
-            new Vector3(b, sign + (n.Y * n.Y * a), -n.Y));
     }
 }

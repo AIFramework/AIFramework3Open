@@ -13,7 +13,7 @@ namespace AI.Solvers.Chem.Structures;
 /// </remarks>
 public sealed class SymmetryOperation
 {
-    private readonly double[,] _rotation = new double[3, 3];
+    private readonly AI.DataStructs.Algebraic.Matrix _rotation = new(3, 3);
     private readonly double[] _translation = new double[3];
 
     /// <summary>Исходная запись операции</summary>
@@ -68,10 +68,8 @@ public sealed class SymmetryOperation
 
     /// <summary>Применяет операцию к дробным координатам</summary>
     /// <param name="fractional">Дробные координаты</param>
-    public Vector3 Apply(Vector3 fractional) => new(
-        (_rotation[0, 0] * fractional.X) + (_rotation[0, 1] * fractional.Y) + (_rotation[0, 2] * fractional.Z) + _translation[0],
-        (_rotation[1, 0] * fractional.X) + (_rotation[1, 1] * fractional.Y) + (_rotation[1, 2] * fractional.Z) + _translation[1],
-        (_rotation[2, 0] * fractional.X) + (_rotation[2, 1] * fractional.Y) + (_rotation[2, 2] * fractional.Z) + _translation[2]);
+    public Vector3 Apply(Vector3 fractional)
+        => Vector3.Transform(_rotation, fractional) + new Vector3(_translation[0], _translation[1], _translation[2]);
 
     /// <summary>Применяет операцию и приводит координаты в основную ячейку</summary>
     /// <param name="fractional">Дробные координаты</param>

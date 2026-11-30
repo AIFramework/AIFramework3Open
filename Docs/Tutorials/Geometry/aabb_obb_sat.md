@@ -42,7 +42,7 @@ $$t_{\text{enter}} = \max_i(\min(t_{\min,i}, t_{\max,i})), \quad t_{\text{exit}}
 
 ## Числовые замечания
 
-- При $D_i \approx 0$ в slab-методе используйте $t = \pm\infty$ вместо деления.
+- При $D_i = 0$ в slab-методе деление не нужно: луч параллелен слою и либо лежит в нём (в том числе на грани), либо слой не пересекает. Деление на ноль здесь давало $0 \cdot \infty = \text{NaN}$.
 - Кросс-произведения $u_i \times v_j$ могут быть почти нулевыми при параллельных осях — проверяйте длину.
 
 ## API
@@ -57,9 +57,10 @@ $$t_{\text{enter}} = \max_i(\min(t_{\min,i}, t_{\max,i})), \quad t_{\text{exit}}
 | `.Intersects(Aabb other)` | Пересечение с другим боксом (метод самого бокса) |
 | `Aabb.FromPoints(points)` | Обёртка вокруг облака точек |
 | `AabbAabbIntersection.Test(a, b)` | То же тестом-функцией |
-| `RayAabbIntersection.Intersect(ray, box)` | `(double tMin, double tMax)?` — интервал вдоль луча |
+| `RayAabbIntersection.Intersect(ray, box)` | `(double tMin, double tMax)?` — часть луча внутри бокса, `tMin ≥ 0` (бокс позади начала не пересекается); на `Vector3` — `Intersect(origin, direction, min, max)` |
 | `new Obb(Vector Center, Vector HalfExtents, Matrix Rotation)` | Ориентированный бокс; `.Contains`, `.Corners()` |
-| `ObbObbIntersection.Test(a, b)` | Тест по теореме о разделяющей оси |
+| `RayObbIntersection.Intersect(ray, box)` | Луч и ориентированный бокс: луч переводится в оси бокса, дальше тот же метод слоёв |
+| `CollisionDispatcher.Collide(BoxShape, BoxShape)` | Пересечение двух ориентированных боксов по теореме о разделяющей оси (15 осей) с точками контакта; `BoxShape.FromObb(obb)` строит форму из `Obb` |
 
 Исходники: `src/AI.Geometry/Primitives/`, `src/AI.Geometry/Intersections/`.
 

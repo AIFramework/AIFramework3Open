@@ -2,7 +2,6 @@ using AI.Geometry.Transforms;
 using AI.Microwave.Safety;
 using AI.Units;
 using AI.Statistics;
-using AlgebraicVector = AI.DataStructs.Algebraic.Vector;
 using Vector3 = AI.Geometry.Primitives.Vector3;
 
 namespace AI.Microwave.Propagation;
@@ -146,26 +145,13 @@ public sealed record AntennaArray
     public (double Theta, double Phi) FieldPattern(int element, double zenithDeg, double azimuthDeg)
         => FieldPattern(RotationMatrix(), element, Spherical.Direction(zenithDeg, azimuthDeg));
 
-    /// <summary>Матрица поворота из локальной системы в глобальную</summary>
-    internal double[,] RotationMatrix()
-    {
-        Quaternion rotation = Quaternion.FromAxisAngle(new AlgebraicVector(0, 0, 1), BearingDeg * AI.Units.Angles.RadiansPerDegree)
-            * Quaternion.FromAxisAngle(new AlgebraicVector(0, 1, 0), DowntiltDeg * AI.Units.Angles.RadiansPerDegree)
-            * Quaternion.FromAxisAngle(new AlgebraicVector(1, 0, 0), MechanicalSlantDeg * AI.Units.Angles.RadiansPerDegree);
+    /// <summary>Поворот из локальной системы в глобальную</summary>
+    internal Quaternion RotationMatrix()
+        => Quaternion.FromAxisAngle(new Vector3(0, 0, 1), BearingDeg * AI.Units.Angles.RadiansPerDegree)
+            * Quaternion.FromAxisAngle(new Vector3(0, 1, 0), DowntiltDeg * AI.Units.Angles.RadiansPerDegree)
+            * Quaternion.FromAxisAngle(new Vector3(1, 0, 0), MechanicalSlantDeg * AI.Units.Angles.RadiansPerDegree);
 
-        var matrix = rotation.ToRotationMatrix3();
-        var result = new double[3, 3];
-
-        for (int i = 0; i < 3; i++)
-        {
-            for (int j = 0; j < 3; j++)
-                result[i, j] = matrix[i, j];
-        }
-
-        return result;
-    }
-
-    internal Vector3 ElementOffset(double[,] rotation, int element, double wavelengthM)
+    internal Vector3 ElementOffset(Quaternion rotation, int element, double wavelengthM)
     {
         CheckElement(element);
 
@@ -177,13 +163,13 @@ public sealed record AntennaArray
             (column - ((Columns - 1) / 2.0)) * HorizontalSpacingWavelengths * wavelengthM,
             (row - ((Rows - 1) / 2.0)) * VerticalSpacingWavelengths * wavelengthM);
 
-        return Spherical.Rotate(rotation, local);
+        return rotation.Rotate(local);
     }
 
-    internal (double Theta, double Phi) FieldPattern(double[,] rotation, int element, Vector3 direction)
+    internal (double Theta, double Phi) FieldPattern(Quaternion rotation, int element, Vector3 direction)
     {
         double slant = ElementSlantDeg(element) * AI.Units.Angles.RadiansPerDegree;
-        Vector3 local = Spherical.RotateBack(rotation, direction);
+        Vector3 local = rotation.Conjugate.Rotate(direction);
         (double zenith, double azimuth) = Spherical.Angles(local);
 
         // Диаграмма отсчитывает азимут от главного направления по часовой стрелке, угол места — от горизонта
@@ -191,7 +177,7 @@ public sealed record AntennaArray
         double amplitude = Decibels.ToAmplitudeRatio(GainDbi - attenuation);
 
         (Vector3 thetaLocal, Vector3 phiLocal) = Spherical.Basis(local);
-        Vector3 field = Spherical.Rotate(rotation, (amplitude * Math.Cos(slant) * thetaLocal) + (amplitude * Math.Sin(slant) * phiLocal));
+        Vector3 field = rotation.Rotate((amplitude * Math.Cos(slant) * thetaLocal) + (amplitude * Math.Sin(slant) * phiLocal));
         (Vector3 theta, Vector3 phi) = Spherical.Basis(direction);
 
         return (field.Dot(theta), field.Dot(phi));
@@ -204,31 +190,25 @@ public sealed record AntennaArray
     }
 }
 
-/// <summary>Сферические углы TR 38.901: зенит θ от оси Z, азимут φ от оси X против часовой стрелки</summary>
+/// <summary>
+/// Сферические углы TR 38.901 в градусах: зенит θ от оси Z, азимут φ от оси X против часовой стрелки. Счёт — канон
+/// <see cref="SphericalCoordinates"/>; здесь только градусы и приведение углов модели канала.
+/// </summary>
 internal static class Spherical
 {
     /// <summary>Единичный вектор направления по зениту и азимуту в градусах</summary>
     public static Vector3 Direction(double zenithDeg, double azimuthDeg)
-    {
-        double theta = zenithDeg * AI.Units.Angles.RadiansPerDegree, phi = azimuthDeg * AI.Units.Angles.RadiansPerDegree;
+        => SphericalCoordinates.FromZenithAzimuth(zenithDeg * AI.Units.Angles.RadiansPerDegree, azimuthDeg * AI.Units.Angles.RadiansPerDegree);
 
-        return new Vector3(Math.Sin(theta) * Math.Cos(phi), Math.Sin(theta) * Math.Sin(phi), Math.Cos(theta));
-    }
-
-    /// <summary>Зенит и азимут единичного вектора, градусы; азимут в (−180, 180]</summary>
+    /// <summary>Зенит и азимут вектора, градусы; азимут в (−180, 180]</summary>
     public static (double ZenithDeg, double AzimuthDeg) Angles(Vector3 unit)
-        => (Math.Acos(Math.Clamp(unit.Z, -1, 1)) * AI.Units.Angles.DegreesPerRadian, Math.Atan2(unit.Y, unit.X) * AI.Units.Angles.DegreesPerRadian);
-
-    /// <summary>Орты θ̂ и φ̂ в направлении единичного вектора</summary>
-    public static (Vector3 Theta, Vector3 Phi) Basis(Vector3 unit)
     {
-        double theta = Math.Acos(Math.Clamp(unit.Z, -1, 1));
-        double phi = Math.Atan2(unit.Y, unit.X);
-
-        return (
-            new Vector3(Math.Cos(theta) * Math.Cos(phi), Math.Cos(theta) * Math.Sin(phi), -Math.Sin(theta)),
-            new Vector3(-Math.Sin(phi), Math.Cos(phi), 0));
+        var (zenith, azimuth) = SphericalCoordinates.ZenithAzimuth(unit);
+        return (zenith * AI.Units.Angles.DegreesPerRadian, azimuth * AI.Units.Angles.DegreesPerRadian);
     }
+
+    /// <summary>Орты θ̂ и φ̂ в направлении вектора</summary>
+    public static (Vector3 Theta, Vector3 Phi) Basis(Vector3 unit) => SphericalCoordinates.ZenithAzimuthBasis(unit);
 
     /// <summary>Угол, приведённый к (−180, 180]</summary>
     public static double WrapAzimuth(double angleDeg) => CircularStatistics.WrapDegrees180(angleDeg);
@@ -240,14 +220,4 @@ internal static class Spherical
 
         return a > 180 ? 360 - a : a;
     }
-
-    public static Vector3 Rotate(double[,] m, Vector3 v) => new(
-        (m[0, 0] * v.X) + (m[0, 1] * v.Y) + (m[0, 2] * v.Z),
-        (m[1, 0] * v.X) + (m[1, 1] * v.Y) + (m[1, 2] * v.Z),
-        (m[2, 0] * v.X) + (m[2, 1] * v.Y) + (m[2, 2] * v.Z));
-
-    public static Vector3 RotateBack(double[,] m, Vector3 v) => new(
-        (m[0, 0] * v.X) + (m[1, 0] * v.Y) + (m[2, 0] * v.Z),
-        (m[0, 1] * v.X) + (m[1, 1] * v.Y) + (m[2, 1] * v.Z),
-        (m[0, 2] * v.X) + (m[1, 2] * v.Y) + (m[2, 2] * v.Z));
 }

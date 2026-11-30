@@ -12,16 +12,19 @@ public static class SegmentSegmentIntersection
 {
     /// <summary>
     /// Находит точку пересечения двух 2D-отрезков. Возвращает null, если не пересекаются.
-    /// Обрабатывает коллинеарный случай (возвращает null — не выделяет отрезок перекрытия).
+    /// Обрабатывает коллинеарный случай (возвращает null — не выделяет отрезок перекрытия). Параллельность — по
+    /// определителю относительно длин отрезков (<see cref="Eps.Roundoff"/>), а не по абсолютному порогу.
     /// </summary>
     public static Vector Intersect(Segment s1, Segment s2)
     {
+        ArgumentNullException.ThrowIfNull(s1);
+        ArgumentNullException.ThrowIfNull(s2);
         var d1 = s1.B - s1.A;
         var d2 = s2.B - s2.A;
         var d = s2.A - s1.A;
 
         double cross = d1[0] * d2[1] - d1[1] * d2[0];
-        if (Eps.IsZero(cross))
+        if (Eps.IsDegenerate(cross, Math.Sqrt(Vector.Dot(d1, d1) * Vector.Dot(d2, d2))))
             return null;
 
         double t = (d[0] * d2[1] - d[1] * d2[0]) / cross;

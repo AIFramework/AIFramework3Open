@@ -1,6 +1,8 @@
 #nullable enable
 using System;
+using AI.Geometry.Numerics;
 using System.Collections.Generic;
+using AI.Geometry.Distances;
 using AI.Geometry.Primitives;
 
 namespace AI.Geometry.Collision;
@@ -22,8 +24,8 @@ public static class CapsuleContacts
     {
         ArgumentNullException.ThrowIfNull(capsule);
         ArgumentNullException.ThrowIfNull(sphere);
-        var closest = ClosestOnSegment(capsule.Start, capsule.End, sphere.Center);
-        return SphereContacts.Pair(closest, capsule.Radius, sphere.Center, sphere.Radius, Perpendicular(capsule.Pose.AxisZ), 0);
+        var closest = PointSegment.ClosestPoint(sphere.Center, capsule.Start, capsule.End);
+        return SphereContacts.Pair(closest, capsule.Radius, sphere.Center, sphere.Radius, capsule.Pose.AxisZ.OrthonormalBasis().E1, 0);
     }
 
     /// <summary>Касание двух капсул. Нормаль от A к B</summary>
@@ -35,8 +37,8 @@ public static class CapsuleContacts
         ArgumentNullException.ThrowIfNull(b);
         var (directionA, directionB) = (a.End - a.Start, b.End - b.Start);
         var cross = directionA.Cross(directionB);
-        var fallback = cross.LengthSquared > 0 ? cross.Normalized : Perpendicular(a.Pose.AxisZ);
-        var (s, t) = SegmentSegment(a.Start, a.End, b.Start, b.End);
+        var fallback = cross.LengthSquared > 0 ? cross.Normalized : a.Pose.AxisZ.OrthonormalBasis().E1;
+        var (s, t, _, _) = SegmentSegment.ClosestPoints(a.Start, a.End, b.Start, b.End);
         var single = SphereContacts.Pair(a.Start + (directionA * s), a.Radius, b.Start + (directionB * t), b.Radius, fallback, 0);
         double lengthA = directionA.LengthSquared, lengthB = directionB.LengthSquared;
         if (!single.HasContact || lengthA == 0 || lengthB == 0 || cross.LengthSquared > ParallelTolerance * lengthA * lengthB)
@@ -52,7 +54,7 @@ public static class CapsuleContacts
         foreach (var (along, id) in new[] { (low, 1), (high, 2) })
         {
             var onA = a.Start + (directionA * along);
-            var pair = SphereContacts.Pair(onA, a.Radius, ClosestOnSegment(b.Start, b.End, onA), b.Radius, single.Normal, id);
+            var pair = SphereContacts.Pair(onA, a.Radius, PointSegment.ClosestPoint(onA, b.Start, b.End), b.Radius, single.Normal, id);
             if (pair.HasContact)
                 points.Add(pair.Points[0]);
         }
@@ -76,7 +78,7 @@ public static class CapsuleContacts
         var (distance, onA, onB) = Gjk.Distance(capsule with { Radius = 0 }, box);
         if (distance >= radius)
             return ContactManifold.Empty;
-        if (distance <= 1e-12 * (radius + box.HalfExtents.Length))
+        if (Eps.IsNegligible(distance, radius + box.HalfExtents.Length))
             return Epa.Penetration(capsule, box);
 
         var normal = (onB - onA) / distance;
@@ -121,37 +123,6 @@ public static class CapsuleContacts
         return points.Count == 0 ? single : new ContactManifold(-faceOut, depth, points);
     }
 
-    /// <summary>Параметры ближайших точек двух отрезков p1q1 и p2q2 (Эриксон, раздел 5.1.9)</summary>
-    internal static (double S, double T) SegmentSegment(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2)
-    {
-        var (d1, d2, r) = (q1 - p1, q2 - p2, p1 - p2);
-        double a = d1.LengthSquared, e = d2.LengthSquared, f = d2.Dot(r);
-        if (a <= 0 && e <= 0)
-            return (0, 0);
-        if (a <= 0)
-            return (0, Math.Clamp(f / e, 0, 1));
-
-        double c = d1.Dot(r);
-        if (e <= 0)
-            return (Math.Clamp(-c / a, 0, 1), 0);
-
-        double b = d1.Dot(d2), denominator = (a * e) - (b * b);
-        double s = denominator > 0 ? Math.Clamp(((b * f) - (c * e)) / denominator, 0, 1) : 0;
-        double t = ((b * s) + f) / e;
-        if (t < 0)
-            return (Math.Clamp(-c / a, 0, 1), 0);
-        if (t > 1)
-            return (Math.Clamp((b - c) / a, 0, 1), 1);
-        return (s, t);
-    }
-
-    private static Vector3 ClosestOnSegment(Vector3 start, Vector3 end, Vector3 point)
-    {
-        var direction = end - start;
-        double length = direction.LengthSquared;
-        return length > 0 ? start + (direction * Math.Clamp((point - start).Dot(direction) / length, 0, 1)) : start;
-    }
-
     /// <summary>Сужает отрезок параметров [low, high] до части, где value + slope·t ≤ 0</summary>
     private static void ClipSegment(double value, double slope, ref double low, ref double high)
     {
@@ -168,7 +139,4 @@ public static class CapsuleContacts
         else
             low = Math.Max(low, root);
     }
-
-    private static Vector3 Perpendicular(Vector3 axis) =>
-        axis.Cross(Math.Abs(axis.X) < 0.57 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)).Normalized;
 }

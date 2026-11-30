@@ -64,13 +64,15 @@ public class ComputationalGeometry2DTests
     }
 
     [Fact]
-    public void RobustPredicates_Orient2D_RandomPoints_AgreesWithOrientation2D()
+    public void RobustPredicates_Orient2D_RandomIntegerPoints_AgreesWithExactDeterminant()
     {
+        // Целые координаты: определитель в long считается точно (Orientation2D сведён к этому же предикату)
         var random = new Random(1);
         for (int k = 0; k < 1000; k++)
         {
-            var pts = RandomPoints(random, 3, 10);
-            Assert.Equal(Orientation2D.Orient(pts[0], pts[1], pts[2]), RobustPredicates.Orient2D(pts[0], pts[1], pts[2]));
+            long[] c = [.. Enumerable.Range(0, 6).Select(_ => (long)random.Next(-1000, 1001))];
+            long det = ((c[2] - c[0]) * (c[5] - c[1])) - ((c[3] - c[1]) * (c[4] - c[0]));
+            Assert.Equal(Math.Sign(det), RobustPredicates.Orient2D(c[0], c[1], c[2], c[3], c[4], c[5]));
         }
     }
 

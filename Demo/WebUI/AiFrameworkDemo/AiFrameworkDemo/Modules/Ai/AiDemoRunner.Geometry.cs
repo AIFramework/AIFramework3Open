@@ -129,8 +129,8 @@ public static partial class AiDemoRunner
                 var B = new Vector(new[] { bx, by });
                 var proj = AnalyticGeometryFunctions.ProjectionAtoB(A, B);
                 double nrm = AnalyticGeometryFunctions.NormVect(proj);
-                double ang = AnalyticGeometryFunctions.AngleVect(A, B) * 180 / Math.PI;
-                double dot = AnalyticGeometryFunctions.Dot(A, B);
+                double ang = AnalyticGeometryFunctions.AngleRadians(A, B) * 180 / Math.PI;
+                double dot = Vector.Dot(A, B);
                 double dst = AI.Distances.BaseDist.EuclideanDistance(A, B);
                 double maxAbs = Math.Max(Math.Max(Math.Abs(ax), Math.Abs(ay)), Math.Max(Math.Abs(bx), Math.Abs(by))) + 1;
                 cv.ChartName = $"Проекция A->B:  |proj|={nrm:F3}  угол={ang:F2}°  A·B={dot:F3}";

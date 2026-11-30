@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using AI.Geometry.Numerics;
 using AI.Geometry.Primitives;
 
 namespace AI.Geometry.Collision;
@@ -49,7 +50,7 @@ public static class SphereContacts
         if (depth <= 0)
             return ContactManifold.Empty;
 
-        var normal = distance > 1e-12 * (radiusA + radiusB) ? span / distance : fallback;
+        var normal = !Eps.IsNegligible(distance, radiusA + radiusB) ? span / distance : fallback;
         return new ContactManifold(normal, depth, [new ContactPoint(centerA + (normal * (radiusA - (depth / 2))), depth, featureId)]);
     }
 }

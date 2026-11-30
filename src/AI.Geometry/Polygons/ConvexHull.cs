@@ -43,7 +43,7 @@ public static class ConvexHull
             for (int k = 0; k < sorted.Length; k++)
             {
                 var p = sorted[pass == 0 ? k : sorted.Length - 1 - k];
-                while (hull.Count >= start + 2 && Turn(hull[^2], hull[^1], p) <= 0)
+                while (hull.Count >= start + 2 && RobustPredicates.Orient2D(hull[^2], hull[^1], p) <= 0)
                     hull.RemoveAt(hull.Count - 1);
                 hull.Add(p);
             }
@@ -62,10 +62,5 @@ public static class ConvexHull
         for (int i = 0; i < hull.Count; i++)
             result[i] = new Vector(hull[i].X, hull[i].Y);
         return result;
-    }
-
-    private static int Turn((double X, double Y) a, (double X, double Y) b, (double X, double Y) c)
-    {
-        return RobustPredicates.Orient2D(a.X, a.Y, b.X, b.Y, c.X, c.Y);
     }
 }

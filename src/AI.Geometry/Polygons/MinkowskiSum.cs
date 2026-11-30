@@ -1,3 +1,4 @@
+using AI.Geometry.Numerics;
 #nullable enable
 using System;
 using System.Collections.Generic;
@@ -51,10 +52,10 @@ public static class MinkowskiSum
             sums.Add(p[i % n] + q[j % m]);
             var ep = p[(i + 1) % n] - p[i % n];
             var eq = q[(j + 1) % m] - q[j % m];
-            double cross = ep[0] * eq[1] - ep[1] * eq[0];
-            if (cross >= 0 && i < n)
+            int turn = RobustPredicates.Orient2D(0, 0, ep[0], ep[1], eq[0], eq[1]);
+            if (turn >= 0 && i < n)
                 i++;
-            if (cross <= 0 && j < m)
+            if (turn <= 0 && j < m)
                 j++;
         }
 

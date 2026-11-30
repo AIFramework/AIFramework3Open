@@ -1,3 +1,4 @@
+using AI.Geometry.Numerics;
 using System;
 using Vector = AI.DataStructs.Algebraic.Vector;
 
@@ -48,12 +49,12 @@ public static class PointInPolygon
 
             if (yi <= py)
             {
-                if (yj > py && IsLeft(polygon[i], polygon[j], point) > 0)
+                if (yj > py && RobustPredicates.Orient2D(polygon[i], polygon[j], point) > 0)
                     wn++;
             }
             else
             {
-                if (yj <= py && IsLeft(polygon[i], polygon[j], point) < 0)
+                if (yj <= py && RobustPredicates.Orient2D(polygon[i], polygon[j], point) < 0)
                     wn--;
             }
         }
@@ -67,10 +68,5 @@ public static class PointInPolygon
     public static bool Contains(Vector point, Vector[] polygon)
     {
         return WindingNumber(point, polygon) != 0;
-    }
-
-    private static double IsLeft(Vector a, Vector b, Vector p)
-    {
-        return (b[0] - a[0]) * (p[1] - a[1]) - (p[0] - a[0]) * (b[1] - a[1]);
     }
 }

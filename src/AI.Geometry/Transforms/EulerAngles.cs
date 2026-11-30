@@ -1,4 +1,5 @@
 using System;
+using AI.Geometry.Numerics;
 using Matrix = AI.DataStructs.Algebraic.Matrix;
 
 namespace AI.Geometry.Transforms;
@@ -36,10 +37,13 @@ public static class EulerAngles
     /// </summary>
     public static (double yaw, double pitch, double roll) FromMatrix(Matrix m)
     {
-        double pitch = Math.Asin(-Clamp(m[2, 0], -1, 1));
+        // cos(pitch) по двум элементам, а не 1 − sin²: у тангажа рядом с ±90° прежний порог |m20| < 0.99999 уводил
+        // в ветвь «складывания рамок» уже за 0,26° до полюса (матрица восстанавливалась с ошибкой 1,6e-4)
+        double cosPitch = Math.Sqrt((m[0, 0] * m[0, 0]) + (m[1, 0] * m[1, 0]));
+        double pitch = Math.Atan2(-m[2, 0], cosPitch);
 
         double yaw, roll;
-        if (Math.Abs(m[2, 0]) < 0.99999)
+        if (!Eps.IsDegenerate(cosPitch, 1))
         {
             yaw = Math.Atan2(m[1, 0], m[0, 0]);
             roll = Math.Atan2(m[2, 1], m[2, 2]);
@@ -52,7 +56,4 @@ public static class EulerAngles
 
         return (yaw, pitch, roll);
     }
-
-    private static double Clamp(double v, double min, double max) =>
-        v < min ? min : v > max ? max : v;
 }

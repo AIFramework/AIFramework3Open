@@ -101,7 +101,7 @@ public class KohonenNet : IClustering
 
         _ = Parallel.For(0, _clusters, new ParallelOptions() { MaxDegreeOfParallelism = Environment.ProcessorCount }, i =>
         {
-            outp[i] = AnalyticGeometryFunctions.Dot(Centroids[i], vector) + bias[i];
+            outp[i] = Vector.Dot(Centroids[i], vector) + bias[i];
         });
 
         return outp.MaxElementIndex();
@@ -159,7 +159,7 @@ public class KohonenNet : IClustering
         for (int i = 0; i < Centroids.Length; i++)
         {
             Centroids[i] /= Std;
-            bias[i] = -AnalyticGeometryFunctions.Dot(Mean, Centroids[i]);
+            bias[i] = -Vector.Dot(Mean, Centroids[i]);
         }
     }
 

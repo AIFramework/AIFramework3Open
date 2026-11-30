@@ -139,15 +139,7 @@ public static class IterativeSolvers
         return result;
     }
 
-    private static double Dot(Vector left, Vector right)
-    {
-        double sum = 0;
-
-        for (int i = 0; i < left.Count; i++)
-            sum += left[i] * right[i];
-
-        return sum;
-    }
+    private static double Dot(Vector left, Vector right) => Vector.Dot(left, right);
 
     private static double Norm(Vector vector) => Math.Sqrt(Dot(vector, vector));
 }

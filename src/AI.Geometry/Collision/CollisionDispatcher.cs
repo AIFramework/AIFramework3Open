@@ -50,8 +50,7 @@ public static class CollisionDispatcher
             return BoxContacts.BoxPlane(box, plane);
 
         var (normal, offset) = UnitPlane(plane);
-        var across = normal.Cross(Math.Abs(normal.X) < 0.57 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)).Normalized;
-        var third = normal.Cross(across);
+        var (across, third) = normal.OrthonormalBasis();
         Vector3[] directions = [(across * Tilt) - normal, (-across * Tilt) - normal, (third * Tilt) - normal, (-third * Tilt) - normal];
         var points = new List<ContactPoint>();
         for (int i = 0; i < directions.Length; i++)

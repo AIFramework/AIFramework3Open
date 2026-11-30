@@ -1,6 +1,7 @@
 using System.Numerics;
 using AI.Insights;
 using AI.Statistics;
+using Quaternion = AI.Geometry.Transforms.Quaternion;
 using Vector3 = AI.Geometry.Primitives.Vector3;
 using AI.Units;
 
@@ -309,8 +310,8 @@ public sealed class Tr38901Channel : IInterpretable
 
     private readonly Tr38901Cluster[] _clusters;
     private readonly Ray[] _rays;
-    private readonly double[,] _txRotation;
-    private readonly double[,] _rxRotation;
+    private readonly Quaternion _txRotation;
+    private readonly Quaternion _rxRotation;
     private readonly Vector3[] _txOffsets;
     private readonly Vector3[] _rxOffsets;
 
@@ -591,7 +592,7 @@ public sealed class Tr38901Channel : IInterpretable
             .Build();
     }
 
-    private static Vector3[] Offsets(AntennaArray array, double[,] rotation)
+    private static Vector3[] Offsets(AntennaArray array, Quaternion rotation)
     {
         // Смещения в длинах волн: фаза элемента 2π·(r̂·d/λ) получается прямо скалярным произведением
         var offsets = new Vector3[array.ElementCount];

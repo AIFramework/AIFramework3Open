@@ -171,10 +171,7 @@ public static class VecModule
     {
         RequireSameLength(a, b, "vec.dot");
 
-        double sum = 0;
-        for (int i = 0; i < a.Count; i++) sum += a[i] * b[i];
-
-        return sum;
+        return Vector.Dot(a, b);
     }
 
     [ScriptFn("norm", "Евклидова норма", Example = "vec.norm(v)")]

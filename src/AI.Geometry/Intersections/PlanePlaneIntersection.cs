@@ -1,7 +1,7 @@
+#nullable enable
 using System;
-using AI.Geometry.Primitives;
 using AI.Geometry.Numerics;
-using Vector = AI.DataStructs.Algebraic.Vector;
+using AI.Geometry.Primitives;
 
 namespace AI.Geometry.Intersections;
 
@@ -11,21 +11,37 @@ namespace AI.Geometry.Intersections;
 public static class PlanePlaneIntersection
 {
     /// <summary>
-    /// Находит прямую пересечения двух плоскостей. Возвращает null, если плоскости параллельны.
+    /// Точка и направление прямой пересечения плоскостей n₁·X + d₁ = 0 и n₂·X + d₂ = 0 или null, если плоскости
+    /// параллельны (|n₁×n₂| не больше <see cref="Eps.Roundoff"/>·|n₁|·|n₂|).
     /// </summary>
-    public static Line3D Intersect(Plane a, Plane b)
+    /// <param name="normal1">Нормаль первой плоскости.</param>
+    /// <param name="offset1">Свободный член первой.</param>
+    /// <param name="normal2">Нормаль второй плоскости.</param>
+    /// <param name="offset2">Свободный член второй.</param>
+    /// <returns>Ближайшая к началу координат точка прямой и направление n₁×n₂.</returns>
+    public static (Vector3 Point, Vector3 Direction)? Intersect(Vector3 normal1, double offset1, Vector3 normal2, double offset2)
     {
-        var dir = Vector.Cross(a.Normal, b.Normal);
-        double dirLen2 = Vector.Dot(dir, dir);
-        if (Eps.IsZero(dirLen2))
+        Vector3 direction = normal1.Cross(normal2);
+        double length2 = direction.LengthSquared;
+        if (Eps.IsDegenerate(Math.Sqrt(length2), normal1.Length * normal2.Length))
             return null;
 
-        var point = ((-a.D * Vector.Cross(b.Normal, dir)) + (-b.D * Vector.Cross(dir, a.Normal)))
-                    * (1.0 / dirLen2);
+        // P = (−d₁·(n₂×u) − d₂·(u×n₁)) / |u|²
+        Vector3 point = ((normal2.Cross(direction) * -offset1) + (direction.Cross(normal1) * -offset2)) / length2;
+        return (point, direction);
+    }
 
-        // Вычисление точки на прямой пересечения
-        // P = ( -d1*(n2 × d) - d2*(d × n1) ) / |d|²
-        // Это уже сделано через операторы Vector
-        return new Line3D(point, dir);
+    /// <summary>
+    /// Находит прямую пересечения двух плоскостей. Возвращает null, если плоскости параллельны.
+    /// </summary>
+    /// <param name="a">Первая плоскость.</param>
+    /// <param name="b">Вторая плоскость.</param>
+    public static Line3D? Intersect(Plane a, Plane b)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        return Intersect(Vector3.FromVector(a.Normal), a.D, Vector3.FromVector(b.Normal), b.D) is var (point, direction)
+            ? new Line3D(point.ToVector(), direction.ToVector())
+            : null;
     }
 }

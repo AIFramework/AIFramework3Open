@@ -1,4 +1,5 @@
-using AI.ClassicMath.MatrixUtils;
+using AI.Geometry.Fitting;
+using AI.Geometry.Transforms;
 using AI.DataStructs.Algebraic;
 using AI.HighLevelFunctions;
 using AI.Geometry.Primitives;
@@ -38,15 +39,7 @@ public static class StructureAlignment
         if (first.Count != second.Count)
             throw new ArgumentException("Структуры должны содержать одинаковое число атомов");
 
-        double sum = 0;
-
-        for (int i = 0; i < first.Count; i++)
-        {
-            Vector3 delta = first.Atoms[i].Position - second.Atoms[i].Position;
-            sum += delta.Dot(delta);
-        }
-
-        return Math.Sqrt(sum / first.Count);
+        return RigidAlignment.Rmsd(first.Atoms.Select(atom => atom.Position).ToArray(), second.Atoms.Select(atom => atom.Position).ToArray());
     }
 
     /// <summary>
@@ -71,52 +64,26 @@ public static class StructureAlignment
         if (indices.Count < 3)
             throw new ArgumentException("Для совмещения нужно не менее трёх атомов", nameof(indices));
 
-        Vector3 mobileCentre = Centre(mobile, indices);
-        Vector3 referenceCentre = Centre(reference, indices);
+        // Счёт — канон AI.Geometry RigidAlignment.Kabsch; здесь только атомы ↔ точки
+        var mobilePoints = new Vector3[indices.Count];
+        var referencePoints = new Vector3[indices.Count];
 
-        var covariance = new Matrix(3, 3);
-
-        foreach (int i in indices)
+        for (int k = 0; k < indices.Count; k++)
         {
-            Vector3 p = mobile.Atoms[i].Position - mobileCentre;
-            Vector3 q = reference.Atoms[i].Position - referenceCentre;
-
-            for (int row = 0; row < 3; row++)
-            {
-                for (int column = 0; column < 3; column++)
-                    covariance[row, column] += p[row] * q[column];
-            }
+            mobilePoints[k] = mobile.Atoms[indices[k]].Position;
+            referencePoints[k] = reference.Atoms[indices[k]].Position;
         }
 
-        var (u, _, v) = SingularValueDecomposition.Decompose(covariance);
-
-        // Сингулярные числа идут по убыванию, поэтому поправка на отражение ложится на направление наименьшего
-        // числа (последний столбец), как в алгоритме Кабша. Знак определителя V·Uᵀ отличает поворот от отражения
-        double sign = LuDecomposition.Determinant(v * u.Transpose()) < 0 ? -1 : 1;
-        var correction = new Matrix(3, 3);
-        correction[0, 0] = 1;
-        correction[1, 1] = 1;
-        correction[2, 2] = sign;
-
-        Matrix rotation = v * correction * u.Transpose();
-
+        RigidTransform transform = RigidAlignment.Kabsch(mobilePoints, referencePoints);
         var aligned = new MolecularStructure { Cell = mobile.Cell, Name = mobile.Name };
 
         for (int i = 0; i < mobile.Count; i++)
-        {
-            Vector3 centred = mobile.Atoms[i].Position - mobileCentre;
-            aligned.Add(mobile.Atoms[i].WithPosition(Apply(rotation, centred) + referenceCentre));
-        }
+            aligned.Add(mobile.Atoms[i].WithPosition(transform.Apply(mobile.Atoms[i].Position)));
 
-        double sum = 0;
+        for (int k = 0; k < indices.Count; k++)
+            mobilePoints[k] = aligned.Atoms[indices[k]].Position;
 
-        foreach (int i in indices)
-        {
-            Vector3 delta = aligned.Atoms[i].Position - reference.Atoms[i].Position;
-            sum += delta.Dot(delta);
-        }
-
-        return new AlignmentResult(aligned, Math.Sqrt(sum / indices.Count), rotation);
+        return new AlignmentResult(aligned, RigidAlignment.Rmsd(mobilePoints, referencePoints), transform.Rotation.ToRotationMatrix3());
     }
 
     /// <summary>
@@ -187,20 +154,4 @@ public static class StructureAlignment
 
         return fluctuations;
     }
-
-    private static Vector3 Centre(MolecularStructure structure, IReadOnlyList<int> indices)
-    {
-        var sum = new Vector3();
-
-        foreach (int i in indices)
-            sum += structure.Atoms[i].Position;
-
-        return sum / indices.Count;
-    }
-
-    private static Vector3 Apply(Matrix rotation, Vector3 point)
-        => new(
-            (rotation[0, 0] * point.X) + (rotation[0, 1] * point.Y) + (rotation[0, 2] * point.Z),
-            (rotation[1, 0] * point.X) + (rotation[1, 1] * point.Y) + (rotation[1, 2] * point.Z),
-            (rotation[2, 0] * point.X) + (rotation[2, 1] * point.Y) + (rotation[2, 2] * point.Z));
 }

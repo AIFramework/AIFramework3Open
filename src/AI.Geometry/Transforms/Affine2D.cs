@@ -1,4 +1,5 @@
 using System;
+using AI.Geometry.Numerics;
 using Vector = AI.DataStructs.Algebraic.Vector;
 using Matrix = AI.DataStructs.Algebraic.Matrix;
 
@@ -102,7 +103,7 @@ public class Affine2D
         double d = M[1, 0], e = M[1, 1], f = M[1, 2];
 
         double det = a * e - b * d;
-        if (Math.Abs(det) < 1e-15)
+        if (Eps.IsDegenerate(det, Math.Sqrt(((a * a) + (d * d)) * ((b * b) + (e * e)))))
             throw new InvalidOperationException("Матрица вырождена, обратная не существует.");
 
         double invDet = 1.0 / det;

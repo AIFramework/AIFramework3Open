@@ -1,4 +1,6 @@
 using System.Numerics;
+using AI.Geometry.Intersections;
+using AI.Geometry.Transforms;
 using AI.Microwave.Safety;
 using Vector3 = AI.Geometry.Primitives.Vector3;
 using AI.Units;
@@ -76,21 +78,15 @@ public sealed class PlanarReflector
 
     /// <summary>Зеркальное изображение точки в плоскости отражателя</summary>
     /// <param name="point">Точка</param>
-    public Vector3 Mirror(Vector3 point) => point - (2 * (point - Origin).Dot(Normal) * Normal);
+    public Vector3 Mirror(Vector3 point) => point.ReflectAcross(Origin, Normal);
 
     /// <summary>Пересекает ли отрезок отражатель строго между концами</summary>
     internal bool TryIntersect(Vector3 from, Vector3 to, out Vector3 point)
     {
         point = default;
         Vector3 direction = to - from;
-        double denominator = Normal.Dot(direction);
 
-        if (Math.Abs(denominator) < 1e-15)
-            return false;
-
-        double t = Normal.Dot(Origin - from) / denominator;
-
-        if (t <= Epsilon || t >= 1 - Epsilon)
+        if (LinePlaneIntersection.Parameter(from, direction, Origin, Normal) is not double t || t <= Epsilon || t >= 1 - Epsilon)
             return false;
 
         point = from + (t * direction);
@@ -142,8 +138,9 @@ public sealed record RadioEndpoint(Vector3 Position)
     /// <summary>Усиление по амплитуде в направлении, заданном единичным вектором</summary>
     internal double AmplitudeGain(Vector3 direction)
     {
-        double azimuth = Math.Atan2(direction.Y, direction.X) * Angles.DegreesPerRadian;
-        double elevation = Math.Asin(Math.Clamp(direction.Z, -1, 1)) * Angles.DegreesPerRadian;
+        var (latitude, longitude) = SphericalCoordinates.LatitudeLongitude(direction);
+        double azimuth = longitude * Angles.DegreesPerRadian;
+        double elevation = latitude * Angles.DegreesPerRadian;
 
         // Диаграмма отсчитывает азимут от главного направления по часовой стрелке
         double attenuation = Pattern.AttenuationDb(BoresightAzimuthDeg - azimuth, elevation - BoresightElevationDeg);
@@ -313,15 +310,17 @@ public sealed class RayTracingScene
         Complex gain = Wave.FreeSpaceGain(length, WavelengthM) * polarizationMatch * antennas;
         double doppler = (transmitter.Velocity.Dot(departure) - receiver.Velocity.Dot(arrival)) / WavelengthM;
         Vector3 from = -arrival;
+        var (departureElevation, departureAzimuth) = SphericalCoordinates.LatitudeLongitude(departure);
+        var (arrivalElevation, arrivalAzimuth) = SphericalCoordinates.LatitudeLongitude(from);
 
         path = new PropagationPath(length / PhysicalConstants.Values.SpeedOfLight, gain, doppler, order == 0 ? PathKind.LineOfSight : PathKind.Reflection)
         {
             Order = order,
             LengthMetres = length,
-            AzimuthOfDepartureDeg = Math.Atan2(departure.Y, departure.X) * Angles.DegreesPerRadian,
-            ElevationOfDepartureDeg = Math.Asin(Math.Clamp(departure.Z, -1, 1)) * Angles.DegreesPerRadian,
-            AzimuthOfArrivalDeg = Math.Atan2(from.Y, from.X) * Angles.DegreesPerRadian,
-            ElevationOfArrivalDeg = Math.Asin(Math.Clamp(from.Z, -1, 1)) * Angles.DegreesPerRadian
+            AzimuthOfDepartureDeg = departureAzimuth * Angles.DegreesPerRadian,
+            ElevationOfDepartureDeg = departureElevation * Angles.DegreesPerRadian,
+            AzimuthOfArrivalDeg = arrivalAzimuth * Angles.DegreesPerRadian,
+            ElevationOfArrivalDeg = arrivalElevation * Angles.DegreesPerRadian
         };
 
         return true;
@@ -357,9 +356,7 @@ public sealed class RayTracingScene
             return transverse.Normalized;
 
         // Поляризация вдоль луча: берётся любое поперечное направление
-        Vector3 helper = Math.Abs(direction.X) < 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0);
-
-        return (helper - (helper.Dot(direction) * direction)).Normalized;
+        return direction.OrthonormalBasis().E1;
     }
 
     private readonly record struct FieldVector(Complex X, Complex Y, Complex Z)

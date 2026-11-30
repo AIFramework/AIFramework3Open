@@ -38,6 +38,18 @@ public static class RobustPredicates
     }
 
     /// <summary>
+    /// Ориентация тройки точек-кортежей: +1 (против часовой стрелки), -1 (по часовой), 0 (на одной прямой).
+    /// </summary>
+    /// <param name="a">Первая точка.</param>
+    /// <param name="b">Вторая точка.</param>
+    /// <param name="c">Третья точка.</param>
+    /// <returns>Знак определителя ориентации.</returns>
+    public static int Orient2D((double X, double Y) a, (double X, double Y) b, (double X, double Y) c)
+    {
+        return Orient2D(a.X, a.Y, b.X, b.Y, c.X, c.Y);
+    }
+
+    /// <summary>
     /// Ориентация тройки точек, заданных координатами: +1 (против часовой стрелки), -1 (по часовой), 0 (на одной прямой).
     /// </summary>
     /// <param name="ax">Абсцисса первой точки.</param>

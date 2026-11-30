@@ -1,59 +1,91 @@
+#nullable enable
 using System;
+using AI.Geometry.Numerics;
 using AI.Geometry.Primitives;
 using Vector = AI.DataStructs.Algebraic.Vector;
 
 namespace AI.Geometry.Distances;
 
 /// <summary>
-/// Расстояние между двумя прямыми в 3D (скрещивающиеся прямые).
+/// Расстояние и ближайшие точки двух прямых в 3D (скрещивающиеся прямые).
 /// </summary>
+/// <remarks>
+/// Прямые считаются параллельными, если |a×b|² не больше (<see cref="Eps.Roundoff"/>·|a|·|b|)² — относительно длин
+/// направлений, а не абсолютным порогом (прежний 1e-20 принимал за параллельные скрещивающиеся под 90° прямые с
+/// направлениями длины 1e-6).
+/// </remarks>
 public static class LineLine
 {
     /// <summary>
+    /// Параметры s, t ближайших точек P + s·u и Q + t·v двух прямых; у параллельных s = 0.
+    /// </summary>
+    /// <param name="p">Точка первой прямой.</param>
+    /// <param name="u">Направление первой (ненулевое).</param>
+    /// <param name="q">Точка второй прямой.</param>
+    /// <param name="v">Направление второй (ненулевое).</param>
+    public static (double S, double T) ClosestParameters(Vector3 p, Vector3 u, Vector3 q, Vector3 v)
+    {
+        Vector3 w0 = p - q;
+        double uu = u.Dot(u), vv = v.Dot(v), uv = u.Dot(v);
+        double du = u.Dot(w0), dv = v.Dot(w0);
+        double denominator = (uu * vv) - (uv * uv);
+
+        if (Parallel(u, v))
+            return (0, dv / vv);
+
+        return (((uv * dv) - (vv * du)) / denominator, ((uu * dv) - (uv * du)) / denominator);
+    }
+
+    /// <summary>
+    /// Ближайшие точки двух прямых.
+    /// </summary>
+    /// <param name="p">Точка первой прямой.</param>
+    /// <param name="u">Направление первой.</param>
+    /// <param name="q">Точка второй прямой.</param>
+    /// <param name="v">Направление второй.</param>
+    public static (Vector3 OnA, Vector3 OnB) ClosestPoints(Vector3 p, Vector3 u, Vector3 q, Vector3 v)
+    {
+        var (s, t) = ClosestParameters(p, u, q, v);
+        return (p + (u * s), q + (v * t));
+    }
+
+    /// <summary>
+    /// Минимальное расстояние между двумя прямыми.
+    /// </summary>
+    /// <param name="p">Точка первой прямой.</param>
+    /// <param name="u">Направление первой.</param>
+    /// <param name="q">Точка второй прямой.</param>
+    /// <param name="v">Направление второй.</param>
+    public static double Distance(Vector3 p, Vector3 u, Vector3 q, Vector3 v)
+    {
+        var (onA, onB) = ClosestPoints(p, u, q, v);
+        return onA.DistanceTo(onB);
+    }
+
+    /// <summary>
     /// Минимальное расстояние между двумя прямыми в 3D.
     /// </summary>
+    /// <param name="a">Первая прямая.</param>
+    /// <param name="b">Вторая прямая.</param>
     public static double Distance(Line3D a, Line3D b)
     {
-        var cross = Vector.Cross(a.Direction, b.Direction);
-        double crossLen2 = Vector.Dot(cross, cross);
-
-        if (crossLen2 < 1e-20)
-        {
-            var ap = b.Point - a.Point;
-            var c2 = Vector.Cross(ap, a.Direction);
-            return Math.Sqrt(Vector.Dot(c2, c2)) / Math.Sqrt(Vector.Dot(a.Direction, a.Direction));
-        }
-
-        var w0 = a.Point - b.Point;
-        return Math.Abs(Vector.Dot(cross, w0)) / Math.Sqrt(crossLen2);
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        return Distance(Vector3.FromVector(a.Point), Vector3.FromVector(a.Direction), Vector3.FromVector(b.Point), Vector3.FromVector(b.Direction));
     }
 
     /// <summary>
     /// Ближайшие точки на двух прямых.
     /// </summary>
+    /// <param name="a">Первая прямая.</param>
+    /// <param name="b">Вторая прямая.</param>
     public static (Vector onA, Vector onB) ClosestPoints(Line3D a, Line3D b)
     {
-        var w0 = a.Point - b.Point;
-        double da = Vector.Dot(a.Direction, a.Direction);
-        double db = Vector.Dot(b.Direction, b.Direction);
-        double dab = Vector.Dot(a.Direction, b.Direction);
-        double dw_a = Vector.Dot(a.Direction, w0);
-        double dw_b = Vector.Dot(b.Direction, w0);
-
-        double denom = da * db - dab * dab;
-        double ta, tb;
-
-        if (Math.Abs(denom) < 1e-20)
-        {
-            ta = 0;
-            tb = dw_b / db;
-        }
-        else
-        {
-            ta = (dab * dw_b - db * dw_a) / denom;
-            tb = (da * dw_b - dab * dw_a) / denom;
-        }
-
-        return (a.PointAt(ta), b.PointAt(tb));
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        var (onA, onB) = ClosestPoints(Vector3.FromVector(a.Point), Vector3.FromVector(a.Direction), Vector3.FromVector(b.Point), Vector3.FromVector(b.Direction));
+        return (onA.ToVector(), onB.ToVector());
     }
+
+    private static bool Parallel(Vector3 u, Vector3 v) => Eps.IsDegenerate(u.Cross(v).Length, u.Length * v.Length);
 }

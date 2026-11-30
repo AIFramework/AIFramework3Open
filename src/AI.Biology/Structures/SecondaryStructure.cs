@@ -193,7 +193,7 @@ public static class SecondaryStructure
             Vector3 incoming = protein.Position(middle) - protein.Position(before);
             Vector3 outgoing = protein.Position(after) - protein.Position(middle);
 
-            bends[i] = incoming.AngleTo(outgoing) > BendAngle;
+            bends[i] = incoming.AngleDegrees(outgoing) > BendAngle;
         }
 
         return Build(n, bonds, linked, bends);

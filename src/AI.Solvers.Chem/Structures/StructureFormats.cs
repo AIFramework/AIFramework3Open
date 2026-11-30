@@ -409,7 +409,7 @@ public static class StructureFormats
         var b = new Vector3(numbers[3], numbers[4], numbers[5]);
         var c = new Vector3(numbers[6], numbers[7], numbers[8]);
 
-        return new UnitCell(a.Length, b.Length, c.Length, b.AngleTo(c), a.AngleTo(c), a.AngleTo(b));
+        return new UnitCell(a.Length, b.Length, c.Length, b.AngleDegrees(c), a.AngleDegrees(c), a.AngleDegrees(b));
     }
 
     private static string NormalizeElement(string symbol)

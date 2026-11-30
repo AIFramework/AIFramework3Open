@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using AI.Geometry.Numerics;
 using System.Collections.Generic;
 using System.Linq;
 using AI.Geometry.Distances;
@@ -59,7 +60,7 @@ public static class BoxContacts
         if (distance >= sphere.Radius)
             return ContactManifold.Empty;
 
-        if (distance > 1e-12 * (sphere.Radius + box.HalfExtents.Length))
+        if (!Eps.IsNegligible(distance, sphere.Radius + box.HalfExtents.Length))
         {
             var normal = span / distance;
             double depth = sphere.Radius - distance;

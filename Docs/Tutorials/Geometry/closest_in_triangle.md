@@ -50,23 +50,23 @@ $$\det = ac - b^2, \quad u = (be - cd)/\det, \quad v = (bd - ae)/\det$$
 
 ## API
 
-Ближайшая точка ищется **статическими классами**, а не методом самого треугольника; их два, с разными сигнатурами.
+Ближайшая точка ищется статическим классом `PointTriangle` — одна реализация для плоскости и пространства; вырожденный треугольник сводится к ближайшей стороне.
 
 | Член | Описание |
 |------|----------|
-| `AI.Geometry.Polygons.ClosestInTriangle.ClosestPoint(Vector p, Vector a, Vector b, Vector c)` | Вершины отдельными аргументами |
+| `PointTriangle.ClosestPoint(Vector3 p, Vector3 a, Vector3 b, Vector3 c)` | Вершины отдельными аргументами, без выделения памяти |
+| `PointTriangle.Weights(Vector3 p, a, b, c)` | Барицентрические веса ближайшей точки |
 | `AI.Geometry.Distances.PointTriangle.ClosestPoint(Vector p, Triangle tri)` | Через примитив `Triangle` |
 | `AI.Geometry.Distances.PointTriangle.Distance(Vector p, Triangle tri)` | Сразу расстояние |
 | `Triangle.BarycentricCoords(Vector p)` | `(u, v, w)` — область проекции читается по знакам |
 
-Исходники: `src/AI.Geometry/Polygons/ClosestInTriangle.cs`, `src/AI.Geometry/Distances/PointTriangle.cs`.
+Исходники: `src/AI.Geometry/Distances/PointTriangle.cs`. Прежний `ClosestInTriangle` — устаревший адаптер к нему.
 
 ## Код
 
 ```csharp
 using AI.DataStructs.Algebraic;
 using AI.Geometry.Distances;
-using AI.Geometry.Polygons;
 using AI.Geometry.Primitives;
 
 var a = new Vector(new[] { 1.0, 1.0 });
@@ -75,12 +75,12 @@ var c = new Vector(new[] { 3.0, 4.5 });
 
 // Точка снаружи: проекция попадёт на ребро или в вершину
 var p = new Vector(new[] { 6.0, 0.0 });
-var closest = ClosestInTriangle.ClosestPoint(p, a, b, c);
+var closest = PointTriangle.ClosestPoint(p, new Triangle(a, b, c));
 Console.WriteLine($"Ближайшая: ({closest[0]:F3}, {closest[1]:F3})");
 
 // Точка внутри проецируется сама в себя
 var inner = new Vector(new[] { 3.0, 2.0 });
-var same = ClosestInTriangle.ClosestPoint(inner, a, b, c);
+var same = PointTriangle.ClosestPoint(inner, new Triangle(a, b, c));
 Console.WriteLine($"Внутри без изменений: {Math.Abs(same[0] - inner[0]) < 1e-9}");
 ```
 

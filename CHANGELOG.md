@@ -4,6 +4,55 @@
 формула, другое значение по умолчанию, отказ там, где раньше был ответ. Новые функции без
 изменения старых сюда не попадают. Свежие записи сверху.
 
+## 2026-12-03
+
+### Геометрия: одна реализация на `Vector3`, допуски относительно масштаба (Д13, Д14)
+
+Каждый алгоритм старого слоя AI.Geometry написан один раз на `Vector3`; перегрузки на `Vector` (2D или 3D) — мосты с проверкой
+размерности. Допуски — одна политика `Eps`: `Default` (1e-10) для совпадения точек и параметров, `Roundoff` (1e-14) для
+вырожденности определителей, оба относительно масштаба входа (`Eps.IsNegligible`, `Eps.IsDegenerate`); абсолютные
+`Eps.IsZero` и `Eps.Sign` — `[Obsolete]`. Луч — точки O + t·D при t ≥ 0. Удалены дубли коллизий `ObbObbIntersection` и
+`SphereSphereIntersection` (Д14, согласие владельца; замена — `CollisionDispatcher` на `BoxShape`/`SphereShape`).
+
+| Место | Вход | Было | Стало |
+|---|---|---|---|
+| `SegmentSegmentIntersection.Intersect` | отрезки (0,0)–(s,s) и (0,s)–(s,0), s = 1e-6 | null | (5e-7, 5e-7) |
+| то же | (0,0)–(1,0) и (0,−1e-11)–(1,1e-11) | null («параллельны») | (0,5; 0) |
+| `RayTriangleIntersection` | треугольник со стороной 1e-6, луч в середину | null | t = 1 |
+| `PlanePlaneIntersection` | x = 0 и y = 0, нормали длины 1e-3 | null | ось z |
+| `ThreePlanesIntersection` | x = 1, y = 2, z = 3, нормали 1e-4 | null | (1, 2, 3) |
+| `Orientation2D.Orient` | (0,0), (s,0), (0,s), s = 1e-6 и 1e-8 | 0 | +1 (`[Obsolete]`-адаптер над `RobustPredicates.Orient2D`) |
+| `LineLine.ClosestPoints` | прямые (5,0,0)+t(1e-6,0,0) и (0,7,1)+s(0,1e-6,0) | (5, 0, 0) — «параллельны» (порог 1e-20) | (0, 0, 0) |
+| `RayAabbIntersection` | [0,1]³, луч из (−1, 0, 0,5) вдоль +x (в плоскости грани); то же при y = 1 | (NaN, 2); (1, NaN) | (1, 2) |
+| `RayTriangle/Sphere/Plane/Aabb/ObbIntersection` | объект позади начала луча | t = −1; (−6, −4); −5; (−5, −4); (−5, −4) | null |
+| `RaySphere/Aabb/ObbIntersection` | начало внутри | вход отрицательный | вход 0 (часть луча внутри тела) |
+| `ConicSection.Sample` | парабола y = x² (C = 0) | y = +∞ во всех точках | (x, x²) |
+| то же | гипербола x² − y² = 1 | точка (0, 0) не на кривой, одна ветвь | только точки кривой, обе ветви |
+| `ConicSection.Classify` | окружность r = 1e-7; эллипс 2e4 × 1e4 | Degenerate; Degenerate | Circle; Ellipse |
+| `Quaternion.FromAxisAngle(Vector, …)` | ось (0, 0, 0), угол 0,7 | (0,939; NaN, NaN, NaN) | единичный, как перегрузка `Vector3` |
+| `PointSegment.ClosestPoint/Distance` | точка (1,1), отрезок (0,0)–(0,0) | (NaN, NaN), NaN | (0, 0), √2 |
+| `AnalyticGeometryFunctions.VectorRotate` | (1, 0) на +π/2 | (0, −1) — по часовой | (0, 1) — против часовой, как `Affine2D.Rotation` |
+| угол между векторами (`AngleVect`, `Vector3.AngleTo`) | угол 1e-9 | 0 (арккосинус) | 1e-9: канон `AnalyticGeometryFunctions.AngleRadians` (формула Кахана = atan2(\|a×b\|, a·b)), `Vector3.AngleRadians/AngleDegrees`; прежние имена — `[Obsolete]` |
+| `EulerAngles.FromMatrix` | yaw 3, pitch 1,57, roll 0,2 | матрица восстанавливается с ошибкой 1,6e-4 (порог 0,99999) | до 1e-14 |
+| `LineFit.Tls`, `LineFit.Ransac`, `Affine2D.Inverse` | абсолютные пороги 1e-15 | — | относительно масштаба (`Eps.IsDegenerate`) |
+| `PointSegment`, `PointTriangle` (`Vector`) | точки размерности больше 3 | считались | `ArgumentException` (размерность 2 или 3) |
+
+Сведено (копий было → стало): ближайшая точка треугольника 4 → 1 (`PointTriangle.Weights`; `ClosestInTriangle` — `[Obsolete]`,
+GJK и EPA берут канон), отрезок–отрезок 2 → 1 (капсулы), точка–отрезок 3 → 1, луч–коробка 3 → 1 (OBB, дерево AABB),
+предикат ориентации — 4 обёртки и встроенные псевдоскаляры на `RobustPredicates.Orient2D`, угол между векторами 4 → 1,
+скалярное произведение `Vector` 5 → 1 (`Vector.Dot` без копий в массив; `AnalyticGeometryFunctions.Dot` — `[Obsolete]`;
+`vec.dot`, экземплярный `Dot`, Pde), матрица 3×3 на вектор 5 → 1 (`Vector3.Transform`: `InertiaTensor.Apply`, Chem
+`StructureAlignment`, `SymmetryOperation`, Microwave — на `Quaternion.Rotate`), перпендикуляр и базис 5 → 1
+(`Vector3.OrthonormalBasis`), векторное и скалярное на кортежах Earth → `Vector3`.
+
+Перенесено в AI.Geometry (Д14): наложение Кабша (`Fitting.RigidAlignment.Kabsch` → `RigidTransform`, `Rmsd`, `Centroid`),
+двугранный угол (`Vector3.DihedralRadians`), сферические координаты (`Transforms.SphericalCoordinates`: `FromZenithAzimuth` —
+зенит от +Z, `FromLatitudeLongitude` — широта от плоскости XY, обратные и орты θ̂/φ̂), параметр прямой на плоскости
+(`LinePlaneIntersection.Parameter`) и отражение (`Vector3.ReflectAcross`). Chem `StructureAlignment`,
+`MolecularStructure.Torsion`, Earth `SphericalGeometry`, Microwave `Spherical`/`RayTracingScene` — фасады над каноном (без
+своей формулы); углы азимута и места в трассировке теперь через atan2 по двум координатам (совпадают до округления).
+`Vector3.AngleTo` (градусы) — `[Obsolete]`, вместо него `AngleDegrees`.
+
 ## 2026-12-02
 
 ### NWaves: удалены перенесённые и неиспользуемые части (М7, М8)

@@ -1,4 +1,5 @@
 using System;
+using AI.Geometry.Numerics;
 using System.Linq;
 using AI.Statistics;
 using Matrix = AI.DataStructs.Algebraic.Matrix;
@@ -63,7 +64,7 @@ public static class LineFit
         double lambda1 = trace / 2 + disc;
 
         double vx, vy;
-        if (Math.Abs(cxy) > 1e-15)
+        if (!Eps.IsDegenerate(cxy, Math.Max(cxx, cyy)))
         {
             vx = lambda1 - cyy;
             vy = cxy;
@@ -101,7 +102,7 @@ public static class LineFit
             double x2 = points[i2][0], y2 = points[i2][1];
             double dx = x2 - x1;
 
-            if (Math.Abs(dx) < 1e-15) continue;
+            if (Eps.IsDegenerate(dx, Math.Max(Math.Abs(x1), Math.Abs(x2)))) continue;
 
             double slope = (y2 - y1) / dx;
             double intercept = y1 - slope * x1;

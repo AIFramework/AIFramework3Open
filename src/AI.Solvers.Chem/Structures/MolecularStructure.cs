@@ -219,7 +219,7 @@ public sealed class MolecularStructure
         Vector3 left = _atoms[first].Position - _atoms[vertex].Position;
         Vector3 right = _atoms[second].Position - _atoms[vertex].Position;
 
-        return left.AngleTo(right);
+        return left.AngleDegrees(right);
     }
 
     /// <summary>Двугранный угол, градусы</summary>
@@ -229,17 +229,8 @@ public sealed class MolecularStructure
     /// <param name="fourth">Номер четвёртого атома</param>
     public double Torsion(int first, int second, int third, int fourth)
     {
-        Vector3 b1 = _atoms[second].Position - _atoms[first].Position;
-        Vector3 b2 = _atoms[third].Position - _atoms[second].Position;
-        Vector3 b3 = _atoms[fourth].Position - _atoms[third].Position;
-
-        Vector3 n1 = b1.Cross(b2);
-        Vector3 n2 = b2.Cross(b3);
-
-        double y = n1.Cross(n2).Dot(b2.Normalized);
-        double x = n1.Dot(n2);
-
-        return Math.Atan2(y, x) * Angles.DegreesPerRadian;
+        return Vector3.DihedralRadians(_atoms[first].Position, _atoms[second].Position, _atoms[third].Position, _atoms[fourth].Position)
+            * Angles.DegreesPerRadian;
     }
 
     /// <summary>Геометрический центр</summary>

@@ -23,7 +23,7 @@ public class StructureTests
         Assert.Equal(0, z.X, 12);
         Assert.Equal(0, z.Y, 12);
         Assert.Equal(1, z.Z, 12);
-        Assert.Equal(90, x.AngleTo(y), 10);
+        Assert.Equal(90, x.AngleDegrees(y), 10);
         Assert.Equal(0, x.Dot(y), 12);
     }
 

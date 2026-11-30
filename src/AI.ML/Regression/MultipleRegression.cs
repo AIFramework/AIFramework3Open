@@ -99,7 +99,7 @@ public class MultipleRegression : IRegression
         for (int i = 0; i < inp.Count; i++)
             inp[i] = std[i] == 0 ? 0 : inp[i] / std[i];
 
-        return AnalyticGeometryFunctions.Dot(inp, _param);
+        return Vector.Dot(inp, _param);
     }
 
 
@@ -190,7 +190,7 @@ public class MultipleRegression : IRegression
         {
             for (int j = 0; j < n; j++)
             {
-                double pred = AnalyticGeometryFunctions.Dot(_x[j], _param);
+                double pred = Vector.Dot(_x[j], _param);
                 double delta = pred - _y[j];
 
                 for (int k = 0; k < m; k++)

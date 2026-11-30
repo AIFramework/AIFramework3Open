@@ -1,7 +1,9 @@
 #nullable enable
 using System;
+using AI.Geometry.Numerics;
 using System.Collections.Generic;
 using System.Linq;
+using AI.Geometry.Distances;
 using AI.Geometry.Primitives;
 
 namespace AI.Geometry.Collision;
@@ -19,7 +21,7 @@ public static class Gjk
     private const double RelativeTolerance = 1e-12;
 
     /// <summary>Допуск округления в долях размера разности Минковского</summary>
-    private const double RoundoffTolerance = 1e-14;
+    private const double RoundoffTolerance = Eps.Roundoff;
 
     /// <summary>Пересекаются ли формы (касание считается пересечением)</summary>
     /// <param name="a">Первая форма</param>
@@ -81,53 +83,6 @@ public static class Gjk
         return Finish(false, simplex, weights);
     }
 
-    /// <summary>Барицентрические веса ближайшей к p точки треугольника abc (Эриксон, раздел 5.1.5)</summary>
-    internal static (double U, double V, double W) TriangleWeights(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
-    {
-        var (ab, ac, ap) = (b - a, c - a, p - a);
-        double d1 = ab.Dot(ap), d2 = ac.Dot(ap);
-        if (d1 <= 0 && d2 <= 0)
-            return (1, 0, 0);
-
-        var bp = p - b;
-        double d3 = ab.Dot(bp), d4 = ac.Dot(bp);
-        if (d3 >= 0 && d4 <= d3)
-            return (0, 1, 0);
-
-        double vc = (d1 * d4) - (d3 * d2);
-        if (vc <= 0 && d1 >= 0 && d3 <= 0)
-        {
-            double t = Ratio(d1, d1 - d3);
-            return (1 - t, t, 0);
-        }
-
-        var cp = p - c;
-        double d5 = ab.Dot(cp), d6 = ac.Dot(cp);
-        if (d6 >= 0 && d5 <= d6)
-            return (0, 0, 1);
-
-        double vb = (d5 * d2) - (d1 * d6);
-        if (vb <= 0 && d2 >= 0 && d6 <= 0)
-        {
-            double t = Ratio(d2, d2 - d6);
-            return (1 - t, 0, t);
-        }
-
-        double va = (d3 * d6) - (d5 * d4);
-        if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0)
-        {
-            double t = Ratio(d4 - d3, (d4 - d3) + (d5 - d6));
-            return (0, 1 - t, t);
-        }
-
-        double denominator = va + vb + vc;
-        if (denominator <= 0)
-            return DegenerateTriangle(p, a, b, c);
-
-        double v = vb / denominator, w = vc / denominator;
-        return (1 - v - w, v, w);
-    }
-
     private static (bool, double, Vector3, Vector3, SupportPoint[]) Finish(bool intersecting, SupportPoint[] simplex, double[] weights)
     {
         var (w, onA, onB) = SupportPoint.Combine(simplex, weights);
@@ -143,7 +98,7 @@ public static class Gjk
         double[] weights = simplex.Length switch
         {
             2 => SegmentWeights(simplex[0].W, simplex[1].W),
-            3 => Unpack(TriangleWeights(Vector3.Zero, simplex[0].W, simplex[1].W, simplex[2].W)),
+            3 => Unpack(PointTriangle.Weights(Vector3.Zero, simplex[0].W, simplex[1].W, simplex[2].W)),
             _ => TetrahedronWeights(simplex),
         };
 
@@ -185,7 +140,7 @@ public static class Gjk
             }
 
             inside = false;
-            var (u, v, w) = TriangleWeights(Vector3.Zero, a, b, c);
+            var (u, v, w) = PointTriangle.Weights(Vector3.Zero, a, b, c);
             double distance = ((a * u) + (b * v) + (c * w)).LengthSquared;
             if (distance < bestDistance)
             {
@@ -198,29 +153,7 @@ public static class Gjk
         return inside ? interior : best!;
     }
 
-    private static (double, double, double) DegenerateTriangle(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
-    {
-        (double, double, double) best = (1, 0, 0);
-        double bestDistance = double.PositiveInfinity;
-        foreach (var (from, to, i, j) in new[] { (a, b, 0, 1), (b, c, 1, 2), (a, c, 0, 2) })
-        {
-            var weights = SegmentWeights(from - p, to - p);
-            double distance = ((from * weights[0]) + (to * weights[1]) - p).LengthSquared;
-            if (distance >= bestDistance)
-                continue;
-
-            bestDistance = distance;
-            var packed = new double[3];
-            (packed[i], packed[j]) = (weights[0], weights[1]);
-            best = (packed[0], packed[1], packed[2]);
-        }
-
-        return best;
-    }
-
     private static double[] Unpack((double U, double V, double W) weights) => [weights.U, weights.V, weights.W];
-
-    private static double Ratio(double numerator, double denominator) => denominator != 0 ? numerator / denominator : 0;
 
     private static double Square(double value) => value * value;
 }

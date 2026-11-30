@@ -140,7 +140,7 @@ public sealed class GeometryModule : LibraryModuleBase
                     ]),
                 new AlgoDef("closest_triangle_demo", "Ближайшая в ^",
                     "Ближайшая точка в треугольнике через барицентрические зоны",
-                    "AI.Geometry.Polygons.ClosestInTriangle",
+                    "AI.Geometry.Distances.PointTriangle",
                     "closest_in_triangle.md",
                     [
                         new AlgoParam("n", "Тестовых точек", 10, 60, 25, 5, "шт.", "Число случайных точек"),

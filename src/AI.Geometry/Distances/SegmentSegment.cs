@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using AI.Geometry.Numerics;
 using AI.Geometry.Primitives;
 using Vector = AI.DataStructs.Algebraic.Vector;
 
@@ -58,7 +59,7 @@ public static class SegmentSegment
                 double denominator = (a * e) - (b * b);
 
                 // У параллельных отрезков годится любая точка первого: берется начало
-                s = denominator > 1e-14 * a * e ? Math.Clamp(((b * f) - (c * e)) / denominator, 0, 1) : 0;
+                s = !Eps.IsDegenerate(denominator, a * e) ? Math.Clamp(((b * f) - (c * e)) / denominator, 0, 1) : 0;
                 t = ((b * s) + f) / e;
 
                 if (t < 0)

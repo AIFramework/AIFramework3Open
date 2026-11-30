@@ -162,15 +162,7 @@ public static class InertiaTensor
     /// </summary>
     /// <param name="tensor">Матрица 3×3.</param>
     /// <param name="vector">Вектор.</param>
-    public static Vector3 Apply(Matrix tensor, Vector3 vector)
-    {
-        ArgumentNullException.ThrowIfNull(tensor);
-
-        return new Vector3(
-            (tensor[0, 0] * vector.X) + (tensor[0, 1] * vector.Y) + (tensor[0, 2] * vector.Z),
-            (tensor[1, 0] * vector.X) + (tensor[1, 1] * vector.Y) + (tensor[1, 2] * vector.Z),
-            (tensor[2, 0] * vector.X) + (tensor[2, 1] * vector.Y) + (tensor[2, 2] * vector.Z));
-    }
+    public static Vector3 Apply(Matrix tensor, Vector3 vector) => Vector3.Transform(tensor, vector);
 
     /// <summary>
     /// Главные моменты и главные оси тензора.

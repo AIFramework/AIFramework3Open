@@ -311,10 +311,19 @@ namespace AI.Geometry.Distances
     public static class LineLine
     {
         [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "S",
+                "T"})]
+        public static System.ValueTuple<double, double> ClosestParameters(AI.Geometry.Primitives.Vector3 p, AI.Geometry.Primitives.Vector3 u, AI.Geometry.Primitives.Vector3 q, AI.Geometry.Primitives.Vector3 v) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
                 "onA",
                 "onB"})]
         public static System.ValueTuple<AI.DataStructs.Algebraic.Vector, AI.DataStructs.Algebraic.Vector> ClosestPoints(AI.Geometry.Primitives.Line3D a, AI.Geometry.Primitives.Line3D b) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "OnA",
+                "OnB"})]
+        public static System.ValueTuple<AI.Geometry.Primitives.Vector3, AI.Geometry.Primitives.Vector3> ClosestPoints(AI.Geometry.Primitives.Vector3 p, AI.Geometry.Primitives.Vector3 u, AI.Geometry.Primitives.Vector3 q, AI.Geometry.Primitives.Vector3 v) { }
         public static double Distance(AI.Geometry.Primitives.Line3D a, AI.Geometry.Primitives.Line3D b) { }
+        public static double Distance(AI.Geometry.Primitives.Vector3 p, AI.Geometry.Primitives.Vector3 u, AI.Geometry.Primitives.Vector3 q, AI.Geometry.Primitives.Vector3 v) { }
     }
     public static class PointAabb
     {
@@ -345,7 +354,10 @@ namespace AI.Geometry.Distances
     public static class PointSegment
     {
         public static AI.DataStructs.Algebraic.Vector ClosestPoint(AI.DataStructs.Algebraic.Vector point, AI.Geometry.Primitives.Segment seg) { }
+        public static AI.Geometry.Primitives.Vector3 ClosestPoint(AI.Geometry.Primitives.Vector3 point, AI.Geometry.Primitives.Vector3 a, AI.Geometry.Primitives.Vector3 b) { }
         public static double Distance(AI.DataStructs.Algebraic.Vector point, AI.Geometry.Primitives.Segment seg) { }
+        public static double Distance(AI.Geometry.Primitives.Vector3 point, AI.Geometry.Primitives.Vector3 a, AI.Geometry.Primitives.Vector3 b) { }
+        public static double Parameter(AI.Geometry.Primitives.Vector3 point, AI.Geometry.Primitives.Vector3 a, AI.Geometry.Primitives.Vector3 b) { }
     }
     public static class PointTetrahedron
     {
@@ -356,6 +368,11 @@ namespace AI.Geometry.Distances
         public static AI.DataStructs.Algebraic.Vector ClosestPoint(AI.DataStructs.Algebraic.Vector p, AI.Geometry.Primitives.Triangle tri) { }
         public static AI.Geometry.Primitives.Vector3 ClosestPoint(AI.Geometry.Primitives.Vector3 p, AI.Geometry.Primitives.Vector3 a, AI.Geometry.Primitives.Vector3 b, AI.Geometry.Primitives.Vector3 c) { }
         public static double Distance(AI.DataStructs.Algebraic.Vector p, AI.Geometry.Primitives.Triangle tri) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "U",
+                "V",
+                "W"})]
+        public static System.ValueTuple<double, double, double> Weights(AI.Geometry.Primitives.Vector3 p, AI.Geometry.Primitives.Vector3 a, AI.Geometry.Primitives.Vector3 b, AI.Geometry.Primitives.Vector3 c) { }
     }
     public static class SegmentSegment
     {
@@ -408,6 +425,12 @@ namespace AI.Geometry.Fitting
                 "point"})]
         public static System.ValueTuple<AI.DataStructs.Algebraic.Vector, AI.DataStructs.Algebraic.Vector> Tls(AI.DataStructs.Algebraic.Vector[] points) { }
     }
+    public static class RigidAlignment
+    {
+        public static AI.Geometry.Primitives.Vector3 Centroid(System.Collections.Generic.IReadOnlyList<AI.Geometry.Primitives.Vector3> points) { }
+        public static AI.Geometry.Transforms.RigidTransform Kabsch(System.Collections.Generic.IReadOnlyList<AI.Geometry.Primitives.Vector3> mobile, System.Collections.Generic.IReadOnlyList<AI.Geometry.Primitives.Vector3> reference) { }
+        public static double Rmsd(System.Collections.Generic.IReadOnlyList<AI.Geometry.Primitives.Vector3> first, System.Collections.Generic.IReadOnlyList<AI.Geometry.Primitives.Vector3> second) { }
+    }
 }
 namespace AI.Geometry.Hull
 {
@@ -451,19 +474,21 @@ namespace AI.Geometry.Intersections
     }
     public static class LineLineIntersection
     {
-        public static AI.DataStructs.Algebraic.Vector Intersect(AI.Geometry.Primitives.Line2D a, AI.Geometry.Primitives.Line2D b) { }
+        public static AI.DataStructs.Algebraic.Vector? Intersect(AI.Geometry.Primitives.Line2D a, AI.Geometry.Primitives.Line2D b) { }
     }
     public static class LinePlaneIntersection
     {
-        public static AI.DataStructs.Algebraic.Vector Intersect(AI.Geometry.Primitives.Line3D line, AI.Geometry.Primitives.Plane plane) { }
-    }
-    public static class ObbObbIntersection
-    {
-        public static bool Test(AI.Geometry.Primitives.Obb a, AI.Geometry.Primitives.Obb b) { }
+        public static AI.DataStructs.Algebraic.Vector? Intersect(AI.Geometry.Primitives.Line3D line, AI.Geometry.Primitives.Plane plane) { }
+        public static double? Parameter(AI.Geometry.Primitives.Vector3 point, AI.Geometry.Primitives.Vector3 direction, AI.Geometry.Primitives.Vector3 normal, double offset) { }
+        public static double? Parameter(AI.Geometry.Primitives.Vector3 point, AI.Geometry.Primitives.Vector3 direction, AI.Geometry.Primitives.Vector3 planePoint, AI.Geometry.Primitives.Vector3 normal) { }
     }
     public static class PlanePlaneIntersection
     {
-        public static AI.Geometry.Primitives.Line3D Intersect(AI.Geometry.Primitives.Plane a, AI.Geometry.Primitives.Plane b) { }
+        public static AI.Geometry.Primitives.Line3D? Intersect(AI.Geometry.Primitives.Plane a, AI.Geometry.Primitives.Plane b) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Point",
+                "Direction"})]
+        public static System.ValueTuple<AI.Geometry.Primitives.Vector3, AI.Geometry.Primitives.Vector3>? Intersect(AI.Geometry.Primitives.Vector3 normal1, double offset1, AI.Geometry.Primitives.Vector3 normal2, double offset2) { }
     }
     public static class RayAabbIntersection
     {
@@ -471,6 +496,10 @@ namespace AI.Geometry.Intersections
                 "tMin",
                 "tMax"})]
         public static System.ValueTuple<double, double>? Intersect(AI.Geometry.Primitives.Ray ray, AI.Geometry.Primitives.Aabb box) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Enter",
+                "Exit"})]
+        public static System.ValueTuple<double, double>? Intersect(AI.Geometry.Primitives.Vector3 origin, AI.Geometry.Primitives.Vector3 direction, AI.Geometry.Primitives.Vector3 min, AI.Geometry.Primitives.Vector3 max, double maxT = Infinity) { }
     }
     public static class RayObbIntersection
     {
@@ -478,10 +507,15 @@ namespace AI.Geometry.Intersections
                 "tMin",
                 "tMax"})]
         public static System.ValueTuple<double, double>? Intersect(AI.Geometry.Primitives.Ray ray, AI.Geometry.Primitives.Obb box) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Enter",
+                "Exit"})]
+        public static System.ValueTuple<double, double>? Intersect(AI.Geometry.Primitives.Vector3 origin, AI.Geometry.Primitives.Vector3 direction, AI.Geometry.Primitives.Vector3 center, AI.Geometry.Primitives.Vector3 halfExtents, AI.Geometry.Transforms.Quaternion orientation, double maxT = Infinity) { }
     }
     public static class RayPlaneIntersection
     {
         public static double? Intersect(AI.Geometry.Primitives.Ray ray, AI.Geometry.Primitives.Plane plane) { }
+        public static double? Intersect(AI.Geometry.Primitives.Vector3 origin, AI.Geometry.Primitives.Vector3 direction, AI.Geometry.Primitives.Vector3 normal, double offset) { }
     }
     public static class RaySphereIntersection
     {
@@ -489,10 +523,15 @@ namespace AI.Geometry.Intersections
                 "t1",
                 "t2"})]
         public static System.ValueTuple<double, double>? Intersect(AI.Geometry.Primitives.Ray ray, AI.Geometry.Primitives.Sphere sphere) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Enter",
+                "Exit"})]
+        public static System.ValueTuple<double, double>? Intersect(AI.Geometry.Primitives.Vector3 origin, AI.Geometry.Primitives.Vector3 direction, AI.Geometry.Primitives.Vector3 center, double radius) { }
     }
     public static class RayTriangleIntersection
     {
         public static double? Intersect(AI.Geometry.Primitives.Ray ray, AI.Geometry.Primitives.Triangle tri) { }
+        public static double? Intersect(AI.Geometry.Primitives.Vector3 origin, AI.Geometry.Primitives.Vector3 direction, AI.Geometry.Primitives.Vector3 a, AI.Geometry.Primitives.Vector3 b, AI.Geometry.Primitives.Vector3 c) { }
     }
     public static class SegmentPolygonIntersection
     {
@@ -504,13 +543,10 @@ namespace AI.Geometry.Intersections
         public static AI.Geometry.Primitives.Segment CommonPart(AI.Geometry.Primitives.Segment s1, AI.Geometry.Primitives.Segment s2) { }
         public static AI.DataStructs.Algebraic.Vector Intersect(AI.Geometry.Primitives.Segment s1, AI.Geometry.Primitives.Segment s2) { }
     }
-    public static class SphereSphereIntersection
-    {
-        public static bool Test(AI.Geometry.Primitives.Sphere a, AI.Geometry.Primitives.Sphere b) { }
-    }
     public static class ThreePlanesIntersection
     {
-        public static AI.DataStructs.Algebraic.Vector Intersect(AI.Geometry.Primitives.Plane a, AI.Geometry.Primitives.Plane b, AI.Geometry.Primitives.Plane c) { }
+        public static AI.DataStructs.Algebraic.Vector? Intersect(AI.Geometry.Primitives.Plane a, AI.Geometry.Primitives.Plane b, AI.Geometry.Primitives.Plane c) { }
+        public static AI.Geometry.Primitives.Vector3? Intersect(AI.Geometry.Primitives.Vector3 n1, double d1, AI.Geometry.Primitives.Vector3 n2, double d2, AI.Geometry.Primitives.Vector3 n3, double d3) { }
     }
 }
 namespace AI.Geometry.MassProperties
@@ -556,8 +592,16 @@ namespace AI.Geometry.Numerics
     public static class Eps
     {
         public const double Default = 1E-10D;
+        public const double Roundoff = 1E-14D;
         public static bool ApproxEqual(double a, double b, double relTol = 1E-09, double absTol = 1E-12) { }
+        public static bool IsDegenerate(double x, double scale) { }
+        public static bool IsNegligible(double x, double scale) { }
+        [System.Obsolete("Абсолютный порог неверен на ненормированных величинах: используйте IsNegligible и" +
+            "ли IsDegenerate с масштабом входа.")]
         public static bool IsZero(double x, double eps = 1E-10) { }
+        [System.Obsolete("Абсолютный порог неверен на ненормированных величинах. Знак ориентации — RobustPr" +
+            "edicates.Orient2D, сравнение с нулём — IsNegligible/IsDegenerate с масштабом вхо" +
+            "да.")]
         public static int Sign(double x, double eps = 1E-10) { }
     }
     public struct KahanAccumulator
@@ -574,11 +618,20 @@ namespace AI.Geometry.Numerics
         public static int InCircle(AI.DataStructs.Algebraic.Vector a, AI.DataStructs.Algebraic.Vector b, AI.DataStructs.Algebraic.Vector c, AI.DataStructs.Algebraic.Vector d) { }
         public static int InCircle(double ax, double ay, double bx, double by, double cx, double cy, double dx, double dy) { }
         public static int Orient2D(AI.DataStructs.Algebraic.Vector a, AI.DataStructs.Algebraic.Vector b, AI.DataStructs.Algebraic.Vector c) { }
+        public static int Orient2D([System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "X",
+                "Y"})] System.ValueTuple<double, double> a, [System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "X",
+                "Y"})] System.ValueTuple<double, double> b, [System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "X",
+                "Y"})] System.ValueTuple<double, double> c) { }
         public static int Orient2D(double ax, double ay, double bx, double by, double cx, double cy) { }
     }
 }
 namespace AI.Geometry.Polygons
 {
+    [System.Obsolete("Используйте PointTriangle.ClosestPoint — единственную ближайшую точку треугольник" +
+        "а (2D и 3D).")]
     public static class ClosestInTriangle
     {
         public static AI.DataStructs.Algebraic.Vector ClosestPoint(AI.DataStructs.Algebraic.Vector p, AI.DataStructs.Algebraic.Vector a, AI.DataStructs.Algebraic.Vector b, AI.DataStructs.Algebraic.Vector c) { }
@@ -591,6 +644,8 @@ namespace AI.Geometry.Polygons
     {
         public static AI.DataStructs.Algebraic.Vector[] Convex(AI.DataStructs.Algebraic.Vector[] a, AI.DataStructs.Algebraic.Vector[] b) { }
     }
+    [System.Obsolete("Используйте RobustPredicates.Orient2D — единственный предикат ориентации (точный;" +
+        " прежний порог 10⁻¹⁰ считал коллинеарной тройку со сторонами 10⁻⁶).")]
     public static class Orientation2D
     {
         public static int Orient(AI.DataStructs.Algebraic.Vector a, AI.DataStructs.Algebraic.Vector b, AI.DataStructs.Algebraic.Vector c) { }
@@ -780,18 +835,30 @@ namespace AI.Geometry.Primitives
         public double Y { get; init; }
         public double Z { get; init; }
         public static AI.Geometry.Primitives.Vector3 Zero { get; }
+        public double AngleDegrees(AI.Geometry.Primitives.Vector3 other) { }
+        public double AngleRadians(AI.Geometry.Primitives.Vector3 other) { }
+        [System.Obsolete("Используйте AngleDegrees (или AngleRadians): прежний арккосинус терял углы меньше" +
+            " 10⁻⁸.")]
         public double AngleTo(AI.Geometry.Primitives.Vector3 other) { }
         public AI.Geometry.Primitives.Vector3 Cross(AI.Geometry.Primitives.Vector3 other) { }
         public double DistanceTo(AI.Geometry.Primitives.Vector3 other) { }
         public double Dot(AI.Geometry.Primitives.Vector3 other) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "E1",
+                "E2"})]
+        public System.ValueTuple<AI.Geometry.Primitives.Vector3, AI.Geometry.Primitives.Vector3> OrthonormalBasis() { }
+        public AI.Geometry.Primitives.Vector3 ReflectAcross(AI.Geometry.Primitives.Vector3 planePoint, AI.Geometry.Primitives.Vector3 unitNormal) { }
         public AI.Geometry.Primitives.Vector3 Scale(AI.Geometry.Primitives.Vector3 other) { }
         public override string ToString() { }
         public AI.DataStructs.Algebraic.Vector ToVector() { }
         public static AI.Geometry.Primitives.Vector3 Abs(AI.Geometry.Primitives.Vector3 a) { }
+        public static double DihedralRadians(AI.Geometry.Primitives.Vector3 p0, AI.Geometry.Primitives.Vector3 p1, AI.Geometry.Primitives.Vector3 p2, AI.Geometry.Primitives.Vector3 p3) { }
         public static AI.Geometry.Primitives.Vector3 FromVector(AI.DataStructs.Algebraic.Vector vector) { }
         public static AI.Geometry.Primitives.Vector3 Lerp(AI.Geometry.Primitives.Vector3 a, AI.Geometry.Primitives.Vector3 b, double t) { }
         public static AI.Geometry.Primitives.Vector3 Max(AI.Geometry.Primitives.Vector3 a, AI.Geometry.Primitives.Vector3 b) { }
         public static AI.Geometry.Primitives.Vector3 Min(AI.Geometry.Primitives.Vector3 a, AI.Geometry.Primitives.Vector3 b) { }
+        public static AI.Geometry.Primitives.Vector3 Transform(AI.DataStructs.Algebraic.Matrix matrix, AI.Geometry.Primitives.Vector3 vector) { }
+        public static AI.Geometry.Primitives.Vector3 TransformTransposed(AI.DataStructs.Algebraic.Matrix matrix, AI.Geometry.Primitives.Vector3 vector) { }
         public static AI.Geometry.Primitives.Vector3 operator *(AI.Geometry.Primitives.Vector3 a, double k) { }
         public static AI.Geometry.Primitives.Vector3 operator *(double k, AI.Geometry.Primitives.Vector3 a) { }
         public static AI.Geometry.Primitives.Vector3 operator +(AI.Geometry.Primitives.Vector3 a, AI.Geometry.Primitives.Vector3 b) { }
@@ -969,6 +1036,23 @@ namespace AI.Geometry.Transforms
         public static AI.Geometry.Transforms.RigidTransform Exp(AI.Geometry.Primitives.Vector3 angular, AI.Geometry.Primitives.Vector3 linear) { }
         public static AI.Geometry.Transforms.RigidTransform Interpolate(AI.Geometry.Transforms.RigidTransform from, AI.Geometry.Transforms.RigidTransform to, double s) { }
         public static AI.Geometry.Transforms.RigidTransform operator *(AI.Geometry.Transforms.RigidTransform first, AI.Geometry.Transforms.RigidTransform second) { }
+    }
+    public static class SphericalCoordinates
+    {
+        public static AI.Geometry.Primitives.Vector3 FromLatitudeLongitude(double latitude, double longitude) { }
+        public static AI.Geometry.Primitives.Vector3 FromZenithAzimuth(double zenith, double azimuth) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Latitude",
+                "Longitude"})]
+        public static System.ValueTuple<double, double> LatitudeLongitude(AI.Geometry.Primitives.Vector3 direction) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Zenith",
+                "Azimuth"})]
+        public static System.ValueTuple<double, double> ZenithAzimuth(AI.Geometry.Primitives.Vector3 direction) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Theta",
+                "Phi"})]
+        public static System.ValueTuple<AI.Geometry.Primitives.Vector3, AI.Geometry.Primitives.Vector3> ZenithAzimuthBasis(AI.Geometry.Primitives.Vector3 direction) { }
     }
 }
 namespace AI.Geometry.Triangulation

@@ -301,7 +301,7 @@ public sealed class SketchSolution
         {
             Vector3 u = Point3(a) - Point3(vertex);
             Vector3 w = Point3(c) - Point3(vertex);
-            return Math.Atan2(u.Cross(w).Length, u.Dot(w));
+            return u.AngleRadians(w);
         }
 
         Vector p = Point(a);

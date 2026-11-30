@@ -1,7 +1,9 @@
 #nullable enable
 using System;
+using AI.Geometry.Numerics;
 using System.Collections.Generic;
 using System.Linq;
+using AI.Geometry.Distances;
 using AI.Geometry.Primitives;
 
 namespace AI.Geometry.Collision;
@@ -17,7 +19,7 @@ public static class Epa
     private const int MaxIterations = 128;
 
     /// <summary>Допуск сходимости в долях размера разности Минковского</summary>
-    private const double Tolerance = 1e-10;
+    private const double Tolerance = Eps.Default;
 
     /// <summary>
     /// Пятно касания пересекающихся форм с одной точкой: середина между точками на A и на B, найденными по весам
@@ -78,7 +80,7 @@ public static class Epa
             faces.AddRange(horizon.Select(edge => Face(vertices, interior, edge.Item1, edge.Item2, vertices.Count - 1)));
         }
 
-        var (u, v, w) = Gjk.TriangleWeights(best.Normal * best.Distance, vertices[best.I].W, vertices[best.J].W, vertices[best.K].W);
+        var (u, v, w) = PointTriangle.Weights(best.Normal * best.Distance, vertices[best.I].W, vertices[best.J].W, vertices[best.K].W);
         var (_, pointA, pointB) = SupportPoint.Combine([vertices[best.I], vertices[best.J], vertices[best.K]], [u, v, w]);
         double depth = Math.Max(best.Distance, 0);
         return new ContactManifold(best.Normal, depth, [new ContactPoint((pointA + pointB) / 2, depth)]);
@@ -99,8 +101,7 @@ public static class Epa
         if (vertices.Count == 2)
         {
             var line = (vertices[1].W - vertices[0].W).Normalized;
-            var across = line.Cross(Math.Abs(line.X) < 0.57 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)).Normalized;
-            var third = line.Cross(across);
+            var (across, third) = line.OrthonormalBasis();
             TryAdd([across, -across, third, -third], point => (point.W - vertices[0].W).Cross(line).Length);
         }
 

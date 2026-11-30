@@ -44,8 +44,9 @@ public partial class Vector
     }
 
     /// <summary>
-    /// Скалярное произведение векторов (SIMD)
+    /// Скалярное произведение векторов (SIMD) — единственная реализация в ядре.
     /// </summary>
+    /// <remarks>Читает элементы прямо из внутреннего массива списка, без копий.</remarks>
     public static double Dot(Vector v1, Vector v2)
     {
         if (v1 == null || v2 == null)
@@ -54,12 +55,21 @@ public partial class Vector
         if (v1.Count != v2.Count)
             throw new ArgumentException("Векторы участвующие в скалярном произведении не могут различаться по размерности");
 
-        if (v1.Count == 0) return 0;
+        return Dot(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(v1), System.Runtime.InteropServices.CollectionsMarshal.AsSpan(v2));
+    }
 
-        double[] a = v1.ToArray(), b = v2.ToArray();
+    /// <summary>
+    /// Скалярное произведение двух отрезков памяти одинаковой длины (SIMD).
+    /// </summary>
+    /// <exception cref="ArgumentException">Длины различаются.</exception>
+    public static double Dot(ReadOnlySpan<double> a, ReadOnlySpan<double> b)
+    {
+        if (a.Length != b.Length)
+            throw new ArgumentException("Длины сомножителей скалярного произведения различаются");
+
         int n = a.Length, w = Vd.Count, end = n - n % w;
         var acc = Vd.Zero;
-        for (int i = 0; i < end; i += w) acc += new Vd(a, i) * new Vd(b, i);
+        for (int i = 0; i < end; i += w) acc += new Vd(a[i..]) * new Vd(b[i..]);
         double dot = 0;
         for (int i = 0; i < w; i++) dot += acc[i];
         for (int i = end; i < n; i++) dot += a[i] * b[i];
@@ -378,11 +388,9 @@ public partial class Vector
     /// </summary>
     public static Vector Slerp(Vector a, Vector b, double t)
     {
-        double dot = Dot(a, b);
         double na = a.NormL2(), nb = b.NormL2();
         if (na < 1e-15 || nb < 1e-15) return Lerp(a, b, t);
-        double cosTheta = Math.Clamp(dot / (na * nb), -1.0, 1.0);
-        double theta = Math.Acos(cosTheta);
+        double theta = AnalyticGeometryFunctions.AngleRadians(a, b);
         if (theta < 1e-10) return Lerp(a, b, t);
         double sinTheta = Math.Sin(theta);
         double wa = Math.Sin((1 - t) * theta) / sinTheta;

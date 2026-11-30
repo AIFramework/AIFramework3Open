@@ -1,5 +1,7 @@
 #nullable enable
 
+using AI.Geometry.Primitives;
+using AI.Geometry.Transforms;
 using AI.Units;
 
 namespace AI.Earth.Geodesy;
@@ -26,13 +28,12 @@ public static class SphericalGeometry
         var (ua, ub, uc) = (Unit(a), Unit(b), Unit(c));
 
         // Нормали плоскостей больших кругов через b; угол между ними равен углу между дугами
-        var toA = Cross(ub, ua);
-        var toC = Cross(ub, uc);
-        if (Dot(toA, toA) < 1e-30 || Dot(toC, toC) < 1e-30)
+        var toA = ub.Cross(ua);
+        var toC = ub.Cross(uc);
+        if (toA.LengthSquared < 1e-30 || toC.LengthSquared < 1e-30)
             return double.NaN;
 
-        var normal = Cross(toA, toC);
-        return Math.Atan2(Math.Sqrt(Dot(normal, normal)), Dot(toA, toC)) * Angles.DegreesPerRadian;
+        return toA.AngleDegrees(toC);
     }
 
     /// <summary>
@@ -63,8 +64,8 @@ public static class SphericalGeometry
         for (int i = 2; i < vertices.Count; i++)
         {
             var next = Unit(vertices[i]);
-            double determinant = Dot(first, Cross(previous, next));
-            double denominator = 1 + Dot(first, previous) + Dot(previous, next) + Dot(next, first);
+            double determinant = first.Dot(previous.Cross(next));
+            double denominator = 1 + first.Dot(previous) + previous.Dot(next) + next.Dot(first);
             excess += 2 * Math.Atan2(determinant, denominator);
             previous = next;
         }
@@ -75,15 +76,5 @@ public static class SphericalGeometry
     }
 
     /// <summary>Единичный вектор из центра сферы в точку</summary>
-    private static (double X, double Y, double Z) Unit(GeoPoint point)
-    {
-        double latitude = point.LatitudeRadians, longitude = point.LongitudeRadians;
-        return (Math.Cos(latitude) * Math.Cos(longitude), Math.Cos(latitude) * Math.Sin(longitude), Math.Sin(latitude));
-    }
-
-    private static (double X, double Y, double Z) Cross((double X, double Y, double Z) u, (double X, double Y, double Z) v) =>
-        ((u.Y * v.Z) - (u.Z * v.Y), (u.Z * v.X) - (u.X * v.Z), (u.X * v.Y) - (u.Y * v.X));
-
-    private static double Dot((double X, double Y, double Z) u, (double X, double Y, double Z) v) =>
-        (u.X * v.X) + (u.Y * v.Y) + (u.Z * v.Z);
+    private static Vector3 Unit(GeoPoint point) => SphericalCoordinates.FromLatitudeLongitude(point.LatitudeRadians, point.LongitudeRadians);
 }

@@ -162,7 +162,7 @@ public static class PolygonBoolean
         (double X, double Y) a0, (double X, double Y) a1, (double X, double Y) b0, (double X, double Y) b1,
         List<(double X, double Y)> splitsA, List<(double X, double Y)> splitsB)
     {
-        int o1 = Orient(a0, a1, b0), o2 = Orient(a0, a1, b1);
+        int o1 = RobustPredicates.Orient2D(a0, a1, b0), o2 = RobustPredicates.Orient2D(a0, a1, b1);
         if (o1 == 0 && o2 == 0)
         {
             // На одной прямой: концы перекрытия суть концы одной стороны, лежащие внутри другой
@@ -175,7 +175,7 @@ public static class PolygonBoolean
 
         if (o1 * o2 > 0)
             return;
-        int o3 = Orient(b0, b1, a0), o4 = Orient(b0, b1, a1);
+        int o3 = RobustPredicates.Orient2D(b0, b1, a0), o4 = RobustPredicates.Orient2D(b0, b1, a1);
         if (o3 * o4 > 0)
             return;
 
@@ -339,7 +339,7 @@ public static class PolygonBoolean
             {
                 var prev = ring[(k - 1 + ring.Count) % ring.Count];
                 var next = ring[(k + 1) % ring.Count];
-                if (Orient(prev, ring[k], next) == 0)
+                if (RobustPredicates.Orient2D(prev, ring[k], next) == 0)
                 {
                     ring.RemoveAt(k);
                     k--;
@@ -357,10 +357,5 @@ public static class PolygonBoolean
         for (int k = 0; k < ring.Count; k++)
             result[k] = new Vector(ring[k].X, ring[k].Y);
         return result;
-    }
-
-    private static int Orient((double X, double Y) a, (double X, double Y) b, (double X, double Y) c)
-    {
-        return RobustPredicates.Orient2D(a.X, a.Y, b.X, b.Y, c.X, c.Y);
     }
 }

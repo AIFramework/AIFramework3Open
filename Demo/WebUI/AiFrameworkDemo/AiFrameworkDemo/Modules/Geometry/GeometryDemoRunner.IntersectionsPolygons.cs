@@ -166,7 +166,7 @@ public static partial class GeometryDemoRunner
         for (int i = 0; i < n; i++)
         {
             var pt = new Vector(new[] { rng.NextDouble() * 6, rng.NextDouble() * 6 });
-            var cl = ClosestInTriangle.ClosestPoint(pt, A, B, C);
+            var cl = PointTriangle.ClosestPoint(pt, new Triangle(A, B, C));
             cv.AddPlot(new Vector(new[] { pt[0], cl[0] }), new Vector(new[] { pt[1], cl[1] }),
                 i == 0 ? "Проекция" : "", new SKColor(180, 180, 220, 100), width: 1);
             cv.AddScatterMark3(new Vector(new[] { pt[0] }), new Vector(new[] { pt[1] }), i == 0 ? "Точка" : "", Pal[1]);

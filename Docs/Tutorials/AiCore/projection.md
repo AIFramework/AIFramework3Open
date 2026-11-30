@@ -46,8 +46,8 @@ $$
 using AI.HighLevelFunctions;
 
 Vector proj = AnalyticGeometryFunctions.ProjectionAtoB(A, B);
-double dot  = AnalyticGeometryFunctions.Dot(A, B);
+double dot  = Vector.Dot(A, B);
 double cos  = AnalyticGeometryFunctions.Cos(A, B);
-double ang  = AnalyticGeometryFunctions.AngleVect(A, B); // радианы
+double ang  = AnalyticGeometryFunctions.AngleRadians(A, B); // atan2-форма: малые углы не теряются
 double dst  = AnalyticGeometryFunctions.DistanceFromAToB(A, B);
 ```

@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using AI.Geometry.Intersections;
 using AI.Geometry.Primitives;
 
 namespace AI.Geometry.Spatial;
@@ -167,7 +168,6 @@ public sealed class DynamicAabbTree<T>
         if (_root == Null)
             return;
 
-        var inverse = new Vector3(1 / direction.X, 1 / direction.Y, 1 / direction.Z);
         var stack = new Stack<int>();
         stack.Push(_root);
 
@@ -178,10 +178,10 @@ public sealed class DynamicAabbTree<T>
 
             if (node.IsLeaf)
             {
-                if (RayHits(origin, direction, inverse, maxT, node.TightMin, node.TightMax))
+                if (RayAabbIntersection.Intersect(origin, direction, node.TightMin, node.TightMax, maxT).HasValue)
                     results.Add(index);
             }
-            else if (RayHits(origin, direction, inverse, maxT, node.Min, node.Max))
+            else if (RayAabbIntersection.Intersect(origin, direction, node.Min, node.Max, maxT).HasValue)
             {
                 stack.Push(node.Left);
                 stack.Push(node.Right);
@@ -477,39 +477,6 @@ public sealed class DynamicAabbTree<T>
     private static bool Contains(Vector3 outerMin, Vector3 outerMax, Vector3 min, Vector3 max)
         => outerMin.X <= min.X && outerMin.Y <= min.Y && outerMin.Z <= min.Z
         && max.X <= outerMax.X && max.Y <= outerMax.Y && max.Z <= outerMax.Z;
-
-    /// <summary>
-    /// Метод слоев: пересекает ли отрезок луча [0, maxT] параллелепипед.
-    /// </summary>
-    private static bool RayHits(Vector3 origin, Vector3 direction, Vector3 inverse, double maxT, Vector3 min, Vector3 max)
-    {
-        double tMin = 0, tMax = maxT;
-
-        for (int k = 0; k < 3; k++)
-        {
-            if (direction[k] == 0)
-            {
-                if (origin[k] < min[k] || origin[k] > max[k])
-                    return false;
-
-                continue;
-            }
-
-            double t0 = (min[k] - origin[k]) * inverse[k];
-            double t1 = (max[k] - origin[k]) * inverse[k];
-
-            if (t0 > t1)
-                (t0, t1) = (t1, t0);
-
-            tMin = Math.Max(tMin, t0);
-            tMax = Math.Min(tMax, t1);
-
-            if (tMax < tMin)
-                return false;
-        }
-
-        return true;
-    }
 
     /// <summary>
     /// Узел дерева. У листа Left = Right = −1 и Height = 0, у свободного узла Height = −1,

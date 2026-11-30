@@ -402,6 +402,7 @@ namespace AI.DataStructs.Algebraic
         public static AI.DataStructs.Algebraic.Vector Cross(AI.DataStructs.Algebraic.Vector v1, AI.DataStructs.Algebraic.Vector v2) { }
         public static AI.DataStructs.Algebraic.Vector Crosser(AI.DataStructs.Algebraic.Vector x, AI.DataStructs.Algebraic.Vector y, System.Func<double, double, double> cross) { }
         public static double Dot(AI.DataStructs.Algebraic.Vector v1, AI.DataStructs.Algebraic.Vector v2) { }
+        public static double Dot(System.ReadOnlySpan<double> a, System.ReadOnlySpan<double> b) { }
         public static AI.DataStructs.Algebraic.Vector FromBytes(byte[] data) { }
         public static AI.DataStructs.Algebraic.Vector FromDataStream(AI.DataStructs.InMemoryDataStream dataStream) { }
         public static AI.DataStructs.Algebraic.Vector FromList(System.Collections.Generic.IEnumerable<double> dbs) { }
@@ -1049,10 +1050,14 @@ namespace AI.HighLevelFunctions
 {
     public static class AnalyticGeometryFunctions
     {
+        public static double AngleRadians(AI.DataStructs.Algebraic.Vector vector1, AI.DataStructs.Algebraic.Vector vector2) { }
+        public static double AngleRadians(System.ReadOnlySpan<double> a, System.ReadOnlySpan<double> b) { }
+        [System.Obsolete("Используйте AngleRadians: прежний арккосинус терял углы меньше 1e-8 (давал 0).")]
         public static double AngleVect(AI.DataStructs.Algebraic.Vector vector1, AI.DataStructs.Algebraic.Vector vector2) { }
         public static double Cos(AI.DataStructs.Algebraic.Vector vector1, AI.DataStructs.Algebraic.Vector vector2) { }
         [System.Obsolete("Используйте AI.Distances.BaseDist.EuclideanDistance — единственную реализацию.")]
         public static double DistanceFromAToB(AI.DataStructs.Algebraic.Vector pointA, AI.DataStructs.Algebraic.Vector pointB) { }
+        [System.Obsolete("Используйте Vector.Dot — единственное скалярное произведение ядра.")]
         public static double Dot(AI.DataStructs.Algebraic.Vector vector1, AI.DataStructs.Algebraic.Vector vector2) { }
         public static System.Numerics.Complex Dot(AI.DataStructs.WithComplexElements.ComplexVector vector1, AI.DataStructs.WithComplexElements.ComplexVector vector2) { }
         public static AI.DataStructs.Algebraic.Vector L2DistancesPoints2Center(System.Collections.Generic.IEnumerable<AI.DataStructs.Algebraic.Vector> points) { }
