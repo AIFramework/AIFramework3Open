@@ -114,7 +114,8 @@ public sealed class Linear : Module
     }
 
     /// <summary>
-    /// Forward с fused GELU: y = gelu(x · W^T + b). Использует device-native
+    /// Forward с fused GELU в tanh-приближении: y = gelu_tanh(x · W^T + b) (слитое ядро GPU считает приближение,
+    /// поэтому и запасной путь — <see cref="TensorOps.GeluTanh"/>). Использует device-native
     /// fused-kernel при наличии (см. <see cref="OpCode.FusedLinearGelu"/>); иначе —
     /// прозрачный fallback на обычный <see cref="Forward(Tensor)"/> + GELU. Требуется
     /// <see cref="Bias"/> != null и rank-2 вход (или 3D, который flatten'ится).
@@ -122,16 +123,16 @@ public sealed class Linear : Module
     public Tensor ForwardGelu(Tensor input)
     {
         if (input == null) throw new ArgumentNullException(nameof(input));
-        if (Bias == null) return TensorOps.Gelu(Forward(input));
+        if (Bias == null) return TensorOps.GeluTanh(Forward(input));
         if (input.Shape[input.Rank - 1] != InFeatures)
             throw new ArgumentException(
                 $"Linear.ForwardGelu: последняя ось входа должна быть {InFeatures}, фактически {input.Shape[input.Rank - 1]}.");
 
         if (input.DType != DType.Float32 || input.Device.Type == DeviceType.Cpu)
-            return TensorOps.Gelu(Forward(input));
+            return TensorOps.GeluTanh(Forward(input));
 
         var fused = OpRegistry.TryGet(OpCode.FusedLinearGelu, DType.Float32, input.Device);
-        if (fused == null) return TensorOps.Gelu(Forward(input));
+        if (fused == null) return TensorOps.GeluTanh(Forward(input));
 
         // Flatten (..., in) -> (B, in) и обратно как в обычном Forward.
         Tensor flat;

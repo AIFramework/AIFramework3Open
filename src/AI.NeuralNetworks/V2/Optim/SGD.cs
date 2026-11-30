@@ -47,11 +47,12 @@ public sealed class SGD : Optimizer
             float tau = Dampening;
             bool useMomentum = mu > 0f;
             Span<float> v = default;
+            bool first = false;
             if (useMomentum)
             {
                 Device sd = OptimHostMirror.StateDeviceForFallback(p.Tensor);
                 var vT = GetOrCreateState(p, "momentum_buffer",
-                    () => Tensor.Zeros(p.Tensor.Shape, p.Tensor.DType, sd));
+                    () => { first = true; return Tensor.Zeros(p.Tensor.Shape, p.Tensor.DType, sd); });
                 v = vT.AsSpan<float>();
             }
             for (int i = 0; i < theta.Length; i++)
@@ -61,7 +62,8 @@ public sealed class SGD : Optimizer
                 float update;
                 if (useMomentum)
                 {
-                    v[i] = mu * v[i] + (1f - tau) * gi;
+                    // Первый шаг кладёт в буфер сам градиент, без (1 − τ) — как torch.optim.SGD
+                    v[i] = first ? gi : mu * v[i] + (1f - tau) * gi;
                     update = Nesterov ? gi + mu * v[i] : v[i];
                 }
                 else update = gi;

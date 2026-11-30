@@ -3,6 +3,7 @@ using AI.ML.NeuralNetworks.V2;
 using AI.ML.NeuralNetworks.V2.Losses;
 using AI.ML.NeuralNetworks.V2.Nn;
 using AI.ML.NeuralNetworks.V2.Optim;
+using AI.ML.NeuralNetworks.V2.Train;
 using AI.Script.Runtime;
 using AI.Script.Semantics;
 using AI.Statistics;
@@ -65,6 +66,9 @@ public sealed class NeuralNetwork
     /// <summary>Значение функции потерь по эпохам.</summary>
     public Vector History { get; }
 
+    /// <summary>Скорость обучения на каждом шаге оптимизатора.</summary>
+    public Vector LearningRates { get; private init; } = new Vector(0);
+
     /// <summary>Размеры скрытых слоёв.</summary>
     public IReadOnlyList<int> Hidden { get; private init; } = [];
 
@@ -97,6 +101,7 @@ public sealed class NeuralNetwork
     /// <param name="batch">Размер пачки; ноль — вся выборка целиком.</param>
     /// <param name="dropout">Доля отключаемых нейронов; ноль — без отключения.</param>
     /// <param name="random">ГСЧ прогона: от него зависит и начальная инициализация, и перемешивание.</param>
+    /// <param name="oneCycle">Шаг по OneCycle (как torch OneCycleLR) на каждой пачке; иначе постоянный.</param>
     public static NeuralNetwork Fit(
         Matrix x,
         Vector y,
@@ -107,7 +112,8 @@ public sealed class NeuralNetwork
         double learningRate,
         int batch,
         double dropout,
-        Random random)
+        Random random,
+        bool oneCycle = false)
     {
         ArgumentNullException.ThrowIfNull(x);
         ArgumentNullException.ThrowIfNull(y);
@@ -123,48 +129,43 @@ public sealed class NeuralNetwork
         Tensor targets = task == NetworkTask.Regression ? Response(y) : Labels(y, outputs);
 
         int size = batch > 0 ? Math.Min(batch, samples) : samples;
-        var history = new Vector(epochs);
+        int batchesPerEpoch = (samples + size - 1) / size;
         int[] order = Order(samples);
+        var rates = new List<double>(epochs * batchesPerEpoch);
 
-        _ = model.Train();
-
-        for (int epoch = 0; epoch < epochs; epoch++)
+        // Один цикл обучения фреймворка — V2 Trainer: ZeroGrad, шаг оптимизатора и планировщика там
+        var trainer = new Trainer<(int Start, int Count)>(model, optimizer, new LambdaTrainStep<(int Start, int Count)>((net, b) =>
         {
-            Shuffle(order, random);
+            Tensor batchX = Rows(features, order, b.Start, b.Count, inputs);
+            Tensor batchY = task == NetworkTask.Regression
+                ? Rows(targets, order, b.Start, b.Count, 1)
+                : LabelRows(targets, order, b.Start, b.Count);
 
-            double total = 0;
-            int batches = 0;
+            Tensor output = net.Forward(batchX);
+            Tensor loss = task == NetworkTask.Regression
+                ? RegressionLosses.MSE(output, batchY)
+                : ClassificationLosses.CrossEntropy(output, batchY);
 
-            for (int start = 0; start < samples; start += size)
-            {
-                int count = Math.Min(size, samples - start);
+            loss.Backward();
+            rates.Add(optimizer.LearningRate);
+            return loss.GetFloat();
+        }));
 
-                Tensor batchX = Rows(features, order, start, count, inputs);
-                Tensor batchY = task == NetworkTask.Regression
-                    ? Rows(targets, order, start, count, 1)
-                    : LabelRows(targets, order, start, count);
-
-                optimizer.ZeroGrad();
-
-                Tensor output = model.Forward(batchX);
-                Tensor loss = task == NetworkTask.Regression
-                    ? RegressionLosses.MSE(output, batchY)
-                    : ClassificationLosses.CrossEntropy(output, batchY);
-
-                loss.Backward();
-                optimizer.Step();
-
-                total += loss.GetFloat();
-                batches++;
-            }
-
-            history[epoch] = batches > 0 ? total / batches : 0;
+        if (oneCycle)
+        {
+            trainer.Scheduler = new OneCycleLR(optimizer, (float)learningRate, epochs * batchesPerEpoch);
+            trainer.StepSchedulerEachBatch = true;
         }
+
+        List<TrainEpochResult> epochsDone = trainer.Fit(Batches(order, size, random), epochs);
+        var history = new Vector(epochs);
+        for (int epoch = 0; epoch < epochs; epoch++) history[epoch] = epochsDone[epoch].AverageLoss;
 
         _ = model.Eval();
 
         return new NeuralNetwork(model, task, inputs, outputs, history)
         {
+            LearningRates = new Vector([.. rates]),
             Hidden = [.. hidden],
             Activation = activation,
         };
@@ -334,6 +335,14 @@ public sealed class NeuralNetwork
         }
 
         return Tensor.From(data, new Shape(y.Count));
+    }
+
+    /// <summary>Пачки эпохи; каждый проход заново перемешивает порядок объектов ГСЧ прогона.</summary>
+    private static IEnumerable<(int Start, int Count)> Batches(int[] order, int size, Random random)
+    {
+        Shuffle(order, random);
+        for (int start = 0; start < order.Length; start += size)
+            yield return (start, Math.Min(size, order.Length - start));
     }
 
     private static int[] Order(int count)

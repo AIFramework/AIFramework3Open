@@ -6,6 +6,33 @@
 
 ## 2026-12-03
 
+### Обучение V2 по соглашениям PyTorch: оптимизаторы, GELU, планировщики, один цикл (Н1, Н5)
+
+Сверка с PyTorch 2.10 на тех же входах — `Tests/NNW.V2.Tests/TorchTrainingGoldenTests` (эталон
+`Tools/MathGolden/export_torch_training_golden.py`): траектории за 10 шагов совпадают до 2e-5 (float32), графики шага до 1e-7,
+GELU и производная до 1e-6.
+
+| Место | Было | Стало |
+|---|---|---|
+| `Adam(amsGrad: true)` | максимум v̂ без поправки bc₂: шаг на старте ≈30 раз больше, расхождение 1,53 уже на 1-м шаге | max(v)/bc₂, как `torch.optim.Adam(amsgrad=True)` |
+| `AdamVariant.NAdam` | упрощённая формула без расписания импульса (0,04 на 1-м шаге) | `torch.optim.NAdam`: μ_t = β₁(1 − ½·0,96^(tψ)), ψ = `MomentumDecay` = 4e-3 |
+| `AdamVariant.RAdam` | порог ρ_t > 4, знаменатель √(v/bc₂) + ε (0,07 с 5-го шага) | ρ_t > 5 и √bc₂/(√v + ε), как `torch.optim.RAdam` |
+| `SGD(momentum, dampening > 0)` | множитель (1 − τ) уже на первом шаге (0,036) | первый шаг кладёт в буфер сам градиент |
+| `GELU`, `TensorOps.Gelu` | только tanh-приближение (6,9e-5 по выходу, 2,8e-4 по производной против `F.gelu`) | точная формула через erf ядра (умолчание PyTorch); приближение — `new GELU("tanh")`, `TensorOps.GeluTanh`, `OpCode.GeluTanh`. На GPU зарегистрировано только приближение (ядро прежнее): точная GELU на CUDA бросает исключение, а не считает другое |
+| `Linear.ForwardGelu` | GELU (на деле приближение) | явно tanh-приближение (слитое ядро GPU считает его) |
+| Все `LRScheduler` | конструктор не делал начального шага: первый `Step()` давал эпоху 0, шаг отставал на эпоху | как PyTorch: конструктор ставит эпоху 0, `Step()` — следующая |
+| `CosineAnnealingLR` после T_max | держал EtaMin | косинус продолжается (замкнутая форма PyTorch) |
+| `OneCycleLR` | линейный разгон, пик на шаге pct·total | косинус в обеих фазах, пик на шаге pct·total − 1, старт max/div (импульс не циклится — у оптимизаторов V2 нет общего параметра импульса) |
+| `SequentialLR` | подмотка подпланировщика шагами | на вехе следующий начинает с эпохи 0 (`scheduler.step(0)`) |
+| `ReduceLROnPlateau` | абсолютный порог, уменьшение при bad ≥ patience | относительный порог по умолчанию (`RelativeThreshold`, threshold_mode="rel"), уменьшение при bad > patience |
+| `TransformerEncoderLayer`/`DecoderLayer` (FFN) | два dropout подряд: в `FeedForward` и `Dropout2` слоя | один, как `_ff_block` PyTorch (`FeedForward.DropOut` больше не применяется) |
+| `Trainer`, хвост накопления градиента | шаг по неполному накоплению с градиентом, заниженным в GradAccumSteps/microStep раз | градиент приведён к полному накоплению (`GradUtils.ScaleGrad`) |
+| `Trainer.StepSchedulerEachBatch` | — | новый: шаг планировщика после каждого шага оптимизатора (OneCycle); по умолчанию — в конце эпохи, как PyTorch |
+| `nn.fit` | свой цикл обучения | цикл `V2.Train.Trainer`; новые `schedule: "onecycle"` и `net.lr_history()`; `history()` — среднее по пачкам во float (совпадает с прежним до 1e-7) |
+
+Не изменено (вопрос владельцу): умолчания трансформера `activation = "gelu"`, `normFirst = true`, `batchFirst = true` против
+PyTorch (`relu`, `False`, `False`) — смена `batchFirst` переставила бы оси входа у всех вызовов.
+
 ### Тензоры: NDTensor удалён, один мост ядро ↔ V2, тип `tensor` скрипта — V2 (Н2, Н3)
 
 Решение владельца Н2: два мира — `Vector`/`Matrix` (double, ядро и скрипт) и `V2.Tensor` (нейросети), мост один и

@@ -35,6 +35,20 @@ public abstract class LRScheduler
         Optimizer.LearningRate = ComputeLR();
     }
 
+    /// <summary>
+    /// Начальный шаг, как в конструкторе планировщика PyTorch: эпоха 0 и шаг обучения этой эпохи. Каждый наследник
+    /// вызывает его последней строкой конструктора, поэтому первый <see cref="Step"/> переводит на эпоху 1 (прежде
+    /// первый Step давал эпоху 0, и шаг отставал на одну эпоху).
+    /// </summary>
+    protected void Start() => Restart();
+
+    /// <summary>Возврат к эпохе 0 (переключение в <see cref="SequentialLR"/>).</summary>
+    internal void Restart()
+    {
+        LastEpoch = 0;
+        Optimizer.LearningRate = ComputeLR();
+    }
+
     /// <summary>Вычислить LR для текущего <see cref="LastEpoch"/>.</summary>
     protected abstract float ComputeLR();
 
@@ -51,7 +65,7 @@ public sealed class StepLR : LRScheduler
     public float Gamma { get; }
     /// <summary>Создать.</summary>
     public StepLR(Optimizer opt, int stepSize, float gamma = 0.1f) : base(opt)
-    { StepSize = stepSize; Gamma = gamma; }
+    { StepSize = stepSize; Gamma = gamma; Start(); }
     /// <inheritdoc/>
     protected override float ComputeLR() =>
         BaseLR * MathF.Pow(Gamma, LastEpoch / StepSize);
@@ -66,7 +80,7 @@ public sealed class MultiStepLR : LRScheduler
     public float Gamma { get; }
     /// <summary>Создать.</summary>
     public MultiStepLR(Optimizer opt, int[] milestones, float gamma = 0.1f) : base(opt)
-    { Milestones = milestones; Gamma = gamma; }
+    { Milestones = milestones; Gamma = gamma; Start(); }
     /// <inheritdoc/>
     protected override float ComputeLR()
     {
@@ -82,7 +96,7 @@ public sealed class ExponentialLR : LRScheduler
     /// <summary>γ.</summary>
     public float Gamma { get; }
     /// <summary>Создать.</summary>
-    public ExponentialLR(Optimizer opt, float gamma) : base(opt) { Gamma = gamma; }
+    public ExponentialLR(Optimizer opt, float gamma) : base(opt) { Gamma = gamma; Start(); }
     /// <inheritdoc/>
     protected override float ComputeLR() => BaseLR * MathF.Pow(Gamma, LastEpoch);
 }
@@ -96,14 +110,11 @@ public sealed class CosineAnnealingLR : LRScheduler
     public float EtaMin { get; }
     /// <summary>Создать.</summary>
     public CosineAnnealingLR(Optimizer opt, int tMax, float etaMin = 0f) : base(opt)
-    { TMax = tMax; EtaMin = etaMin; }
+    { TMax = tMax; EtaMin = etaMin; Start(); }
     /// <inheritdoc/>
-    protected override float ComputeLR()
-    {
-        if (LastEpoch <= 0) return BaseLR;
-        float t = MathF.Min(LastEpoch, TMax);
-        return EtaMin + 0.5f * (BaseLR - EtaMin) * (1f + MathF.Cos(MathF.PI * t / TMax));
-    }
+    // Замкнутая форма PyTorch: после T_max косинус продолжается (шаг растёт обратно), а не держится на EtaMin
+    protected override float ComputeLR() =>
+        EtaMin + 0.5f * (BaseLR - EtaMin) * (1f + MathF.Cos(MathF.PI * LastEpoch / TMax));
 }
 
 /// <summary>Cosine annealing with warm restarts (SGDR).</summary>
@@ -117,7 +128,7 @@ public sealed class CosineAnnealingWarmRestarts : LRScheduler
     public float EtaMin { get; }
     /// <summary>Создать.</summary>
     public CosineAnnealingWarmRestarts(Optimizer opt, int t0, int tMult = 1, float etaMin = 0f)
-        : base(opt) { T0 = t0; TMult = tMult; EtaMin = etaMin; }
+        : base(opt) { T0 = t0; TMult = tMult; EtaMin = etaMin; Start(); }
     /// <inheritdoc/>
     protected override float ComputeLR()
     {
@@ -155,23 +166,26 @@ public sealed class OneCycleLR : LRScheduler
         _minLR = _initLR / finalDivFactor;
         _pctStart = pctStart;
         _totalSteps = totalSteps;
+        Start();
     }
-    /// <inheritdoc/>
+
+    // torch.optim.lr_scheduler.OneCycleLR (anneal_strategy="cos", three_phase=False): разгон от max/div до max
+    // косинусом до шага pct·total − 1, затем косинусный спад до шага total − 1. Шагать — после каждого батча
     protected override float ComputeLR()
     {
-        if (LastEpoch <= 0) return _initLR;
-        int peakStep = (int)(_pctStart * _totalSteps);
-        if (LastEpoch <= peakStep)
-        {
-            // Линейный warmup до maxLR.
-            float pct = (float)LastEpoch / peakStep;
-            return _initLR + (_maxLR - _initLR) * pct;
-        }
-        // Косинусный спад до minLR.
-        float pctDown = (float)(LastEpoch - peakStep) / (_totalSteps - peakStep);
-        pctDown = MathF.Min(pctDown, 1f);
-        return _minLR + 0.5f * (_maxLR - _minLR) * (1f + MathF.Cos(MathF.PI * pctDown));
+        // Как torch: шагов не больше totalSteps (после последнего шага оптимизатора — ещё один Step планировщика)
+        if (LastEpoch > _totalSteps)
+            throw new InvalidOperationException($"OneCycleLR: шаг {LastEpoch} за пределами totalSteps = {_totalSteps}");
+
+        double peak = (_pctStart * (double)_totalSteps) - 1;
+        double end = _totalSteps - 1;
+        return LastEpoch <= peak
+            ? Anneal(_initLR, _maxLR, LastEpoch / peak)
+            : Anneal(_maxLR, _minLR, (LastEpoch - peak) / (end - peak));
     }
+
+    private static float Anneal(double start, double end, double pct) =>
+        (float)(end + ((start - end) / 2 * (Math.Cos(Math.PI * pct) + 1)));
 }
 
 /// <summary>Linear warmup до peakLR за N шагов, потом удержание.</summary>
@@ -181,7 +195,7 @@ public sealed class LinearWarmupLR : LRScheduler
     private readonly float _peakLR;
     /// <summary>Создать.</summary>
     public LinearWarmupLR(Optimizer opt, int warmupSteps, float peakLR) : base(opt)
-    { _warmupSteps = warmupSteps; _peakLR = peakLR; }
+    { _warmupSteps = warmupSteps; _peakLR = peakLR; Start(); }
     /// <inheritdoc/>
     protected override float ComputeLR()
     {
@@ -199,7 +213,7 @@ public sealed class LinearLR : LRScheduler
     private readonly int _totalIters;
     /// <summary>Создать.</summary>
     public LinearLR(Optimizer opt, float startFactor = 1f / 3f, float endFactor = 1f, int totalIters = 5)
-        : base(opt) { _startFactor = startFactor; _endFactor = endFactor; _totalIters = totalIters; }
+        : base(opt) { _startFactor = startFactor; _endFactor = endFactor; _totalIters = totalIters; Start(); }
     /// <inheritdoc/>
     protected override float ComputeLR()
     {
@@ -216,7 +230,7 @@ public sealed class LambdaLR : LRScheduler
     private readonly Func<int, float> _lr;
     /// <summary>Создать.</summary>
     public LambdaLR(Optimizer opt, Func<int, float> lrLambda) : base(opt)
-    { _lr = lrLambda ?? throw new ArgumentNullException(nameof(lrLambda)); }
+    { _lr = lrLambda ?? throw new ArgumentNullException(nameof(lrLambda)); Start(); }
     /// <inheritdoc/>
     protected override float ComputeLR() => BaseLR * _lr(LastEpoch);
 }
@@ -244,7 +258,6 @@ public sealed class SequentialLR : LRScheduler
 {
     private readonly LRScheduler[] _schedulers;
     private readonly int[] _milestones;
-    private readonly int[] _localStartEpoch;
     private int _activeIdx = -1;
     /// <summary>Создать.</summary>
     public SequentialLR(Optimizer opt, LRScheduler[] schedulers, int[] milestones) : base(opt)
@@ -257,10 +270,10 @@ public sealed class SequentialLR : LRScheduler
             if (milestones[i] <= milestones[i - 1])
                 throw new ArgumentException("milestones должны строго возрастать.");
         _schedulers = schedulers; _milestones = milestones;
-        _localStartEpoch = new int[schedulers.Length];
-        _localStartEpoch[0] = 0;
-        for (int i = 0; i < milestones.Length; i++)
-            _localStartEpoch[i + 1] = milestones[i];
+        // Как torch SequentialLR: в начале действует первый планировщик с эпохи 0
+        _activeIdx = 0;
+        LastEpoch = 0;
+        _schedulers[0].Restart();
     }
     /// <inheritdoc/>
     public override void Step()
@@ -272,13 +285,9 @@ public sealed class SequentialLR : LRScheduler
 
         if (desiredIdx != _activeIdx)
         {
-            // Активируем подшедулер: «подмотать» его внутренний счётчик до
-            // позиции в фазе, чтобы он стартовал с нуля и сам устанавливал LR
-            // согласно своему графику.
-            var sub = _schedulers[desiredIdx];
-            int stepsIntoPhase = LastEpoch - _localStartEpoch[desiredIdx];
-            for (int k = 0; k <= stepsIntoPhase; k++) sub.Step();
+            // На вехе следующий планировщик начинает с эпохи 0 (torch: scheduler.step(0))
             _activeIdx = desiredIdx;
+            _schedulers[_activeIdx].Restart();
         }
         else
         {
@@ -320,9 +329,15 @@ public sealed class ReduceLROnPlateau
     }
 
     /// <summary>Шаг с метрикой; возвращает true, если LR была уменьшена.</summary>
+    /// <summary>Порог относительный (threshold_mode = rel, умолчание PyTorch) или абсолютный.</summary>
+    public bool RelativeThreshold { get; init; } = true;
+
     public bool Step(float metric)
     {
-        bool improved = Minimize ? metric < _best - Threshold : metric > _best + Threshold;
+        // torch: rel — лучше, если metric < best·(1 − threshold) (для max: > best·(1 + threshold)); abs — best ∓ threshold
+        bool improved = RelativeThreshold
+            ? (Minimize ? metric < _best * (1f - Threshold) : metric > _best * (1f + Threshold))
+            : (Minimize ? metric < _best - Threshold : metric > _best + Threshold);
         if (improved)
         {
             _best = metric;
@@ -330,13 +345,12 @@ public sealed class ReduceLROnPlateau
             return false;
         }
         _badEpochs++;
-        // Семантика PyTorch: уменьшаем LR, когда количество «плохих» эпох
-        // достигло Patience (а не строго больше). Бывший `>` приводил к off-by-one
-        // (срабатывал на (Patience+1)-й шаг), что искажало планирование.
-        if (_badEpochs >= Patience)
+        // torch.optim.lr_scheduler.ReduceLROnPlateau: шаг уменьшается, когда «плохих» эпох строго больше patience
+        // (num_bad_epochs > patience); новое значение применяется, если меньше старого больше чем на eps = 1e-8
+        if (_badEpochs > Patience)
         {
             float newLR = MathF.Max(MinLR, Optimizer.LearningRate * Factor);
-            if (newLR < Optimizer.LearningRate)
+            if (Optimizer.LearningRate - newLR > 1e-8f)
             {
                 Optimizer.LearningRate = newLR;
                 _badEpochs = 0;

@@ -20,7 +20,7 @@ public enum OpCode : ushort
     CrossEntropy, BCE, MSE, L1, NLL, KL,
     /// <summary>Fused AdamW step (in-place update параметра): inputs=[p,g,m,v], attrs=<see cref="FusedAdamWAttrs"/>.</summary>
     FusedAdamW,
-    /// <summary>Fused y = gelu(x · W^T + b): inputs=[x, W, b], outputs=[y].</summary>
+    /// <summary>Fused y = gelu_tanh(x · W^T + b) (tanh-приближение GELU): inputs=[x, W, b], outputs=[y].</summary>
     FusedLinearGelu,
     /// <summary>Fused y = relu(x + bias_broadcast): inputs=[x, bias], outputs=[y].</summary>
     FusedAddBiasRelu,
@@ -64,6 +64,8 @@ public enum OpCode : ushort
     /// возвращает [outputs (T,B,H)]. Атрибуты: <see cref="RnnSeqAttrs"/>. Только GPU.
     /// </summary>
     RnnSeq,
+    /// <summary>GELU, tanh-приближение (torch approximate="tanh"); <see cref="Gelu"/> — точная формула.</summary>
+    GeluTanh,
     Custom = 65535,
 }
 

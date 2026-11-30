@@ -51,9 +51,13 @@ public static partial class TensorOps
     public static Tensor Silu(Tensor x) => Float(x, "Silu",
         (s) => TryDispatch(OpCode.Silu, s) ?? ElementwiseDispatch.Unary<Float32Ops.Silu, float>(s, "Silu"));
 
-    /// <summary>GELU (точный, через tanh-аппроксимацию).</summary>
+    /// <summary>GELU, точная формула через erf (умолчание PyTorch).</summary>
     public static Tensor Gelu(Tensor x) => Float(x, "Gelu",
         (s) => TryDispatch(OpCode.Gelu, s) ?? ElementwiseDispatch.Unary<Float32Ops.Gelu, float>(s, "Gelu"));
+
+    /// <summary>GELU, tanh-приближение (PyTorch <c>approximate="tanh"</c>).</summary>
+    public static Tensor GeluTanh(Tensor x) => Float(x, "GeluTanh",
+        (s) => TryDispatch(OpCode.GeluTanh, s) ?? ElementwiseDispatch.Unary<Float32Ops.GeluTanh, float>(s, "GeluTanh"));
 
     #endregion Унарные
 

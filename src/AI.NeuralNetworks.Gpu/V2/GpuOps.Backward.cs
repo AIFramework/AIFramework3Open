@@ -52,7 +52,7 @@ internal sealed partial class GpuOps
                     case OpCode.Sin:     _ops._sinBwd(n, ViewOf(savedC), ViewOf(gy), ViewOf(gx));     break;
                     case OpCode.Cos:     _ops._cosBwd(n, ViewOf(savedC), ViewOf(gy), ViewOf(gx));     break;
                     case OpCode.Silu:    _ops._siluBwd(n, ViewOf(savedC), ViewOf(gy), ViewOf(gx));    break;
-                    case OpCode.Gelu:    _ops._geluBwd(n, ViewOf(savedC), ViewOf(gy), ViewOf(gx));    break;
+                    case OpCode.GeluTanh: _ops._geluBwd(n, ViewOf(savedC), ViewOf(gy), ViewOf(gx));    break;
                     default:
                         throw new NotSupportedException($"GpuUnaryFn: backward для {_op} не реализован.");
                 }
@@ -194,6 +194,7 @@ internal sealed partial class GpuOps
                     OpCode.Tanh => TensorOps.Tanh(xCpu),
                     OpCode.Silu => TensorOps.Silu(xCpu),
                     OpCode.Gelu => TensorOps.Gelu(xCpu),
+                    OpCode.GeluTanh => TensorOps.GeluTanh(xCpu),
                     _ => throw new NotSupportedException()
                 };
                 yCpu.Backward(gradOutput.ToCpu());
@@ -265,7 +266,7 @@ internal sealed partial class GpuOps
                 var wCpu = _w.ToCpu().SetRequiresGrad(true);
                 var bCpu = _b.ToCpu().SetRequiresGrad(true);
                 var preact = TensorOps.MatMul(xCpu, wCpu.Transpose(0, 1)) + bCpu;
-                var yCpu = TensorOps.Gelu(preact);
+                var yCpu = TensorOps.GeluTanh(preact);
                 yCpu.Backward(gradOutput.ToCpu());
                 return new[]
                 {

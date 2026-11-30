@@ -119,7 +119,8 @@ public class OptimTests
         var p = new Parameter(Tensor.From(new float[] { 0f }, new Shape(1)));
         var opt = new SGD(new[] { p }, lr: 1f);
         var sch = new StepLR(opt, stepSize: 2, gamma: 0.1f);
-        sch.Step(); Assert.Equal(1f, opt.LearningRate, 4);  // epoch 0
+        // Как PyTorch: конструктор ставит эпоху 0, каждый Step — следующая эпоха
+        Assert.Equal(1f, opt.LearningRate, 4);               // epoch 0
         sch.Step(); Assert.Equal(1f, opt.LearningRate, 4);  // epoch 1
         sch.Step(); Assert.Equal(0.1f, opt.LearningRate, 4); // epoch 2
         sch.Step(); Assert.Equal(0.1f, opt.LearningRate, 4); // epoch 3
@@ -143,7 +144,7 @@ public class OptimTests
         var p = new Parameter(Tensor.From(new float[] { 0f }, new Shape(1)));
         var opt = new SGD(new[] { p }, lr: 1f);
         var sch = new CosineAnnealingLR(opt, tMax: 10, etaMin: 0f);
-        for (int i = 0; i < 11; i++) sch.Step();  // 11 шагов: LastEpoch = 10
+        for (int i = 0; i < 10; i++) sch.Step();  // 10 шагов: LastEpoch = 10 (эпоха 0 — в конструкторе)
         Assert.InRange(opt.LearningRate, -1e-5f, 1e-5f);
     }
 
@@ -153,8 +154,8 @@ public class OptimTests
         var p = new Parameter(Tensor.From(new float[] { 0f }, new Shape(1)));
         var opt = new SGD(new[] { p }, lr: 0.01f);
         var sch = new OneCycleLR(opt, maxLR: 1f, totalSteps: 10, pctStart: 0.3f);
-        // peakStep = 3; пик достигается, когда LastEpoch == 3, т.е. на 4-м Step().
-        for (int i = 0; i < 4; i++) sch.Step();
+        // Как torch OneCycleLR: пик на шаге pct·total − 1 = 2, то есть после второго Step()
+        for (int i = 0; i < 2; i++) sch.Step();
         Assert.InRange(opt.LearningRate, 0.99f, 1.01f);
     }
 
@@ -164,11 +165,11 @@ public class OptimTests
         var p = new Parameter(Tensor.From(new float[] { 0f }, new Shape(1)));
         var opt = new SGD(new[] { p }, lr: 1f);
         var sch = new ReduceLROnPlateau(opt, factor: 0.5f, patience: 2, threshold: 1e-4f);
-        // Семантика: bad >= patience -> reduce. С patience=2 уменьшение случается
-        // на втором подряд «плохом» шаге.
+        // Семантика PyTorch: уменьшение, когда «плохих» шагов строго больше patience
         Assert.False(sch.Step(metric: 1f));  // best=1, bad=0
-        Assert.False(sch.Step(metric: 1f));  // bad=1 < patience
-        Assert.True(sch.Step(metric: 1f));   // bad=2 >= patience -> reduce
+        Assert.False(sch.Step(metric: 1f));  // bad=1
+        Assert.False(sch.Step(metric: 1f));  // bad=2 = patience
+        Assert.True(sch.Step(metric: 1f));   // bad=3 > patience -> reduce
         Assert.Equal(0.5f, opt.LearningRate, 4);
     }
 

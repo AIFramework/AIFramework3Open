@@ -44,8 +44,9 @@ public sealed class FeedForward : Module
         var h = Up.Forward(input);
         h = Activation.Forward(h);
         h = DropAct.Forward(h);
-        h = Down.Forward(h);
-        return DropOut.Forward(h);
+        // Как torch _ff_block: linear2(dropout(activation(linear1(x)))). Второй dropout — Dropout2 самого слоя;
+        // прежде здесь был ещё один, и выход FFN прореживался дважды подряд
+        return Down.Forward(h);
     }
 }
 

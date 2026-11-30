@@ -46,7 +46,8 @@ public static class NnModule
         [ScriptParam("сколько раз пройти выборку")] int epochs = 50,
         [ScriptParam("скорость обучения")] double lr = 0.01,
         [ScriptParam("размер пачки; 0 — вся выборка")] int batch = 32,
-        [ScriptParam("доля отключаемых нейронов")] double dropout = 0)
+        [ScriptParam("доля отключаемых нейронов")] double dropout = 0,
+        [ScriptParam("расписание шага: \"none\" — постоянный lr, \"onecycle\" — OneCycle с пиком lr (как torch OneCycleLR)")] string schedule = "none")
     {
         if (x.Height != y.Count)
         {
@@ -84,8 +85,16 @@ public static class NnModule
         // памяти сработал до того, как сеть съест всё.
         context.CountAllocation(Weights(x.Width, sizes) + ((long)x.Height * x.Width));
 
+        if (schedule is not ("none" or "onecycle"))
+        {
+            throw new ScriptError(
+                DiagnosticCodes.BadOperand,
+                $"nn.fit: неизвестное расписание '{schedule}'",
+                "известны: \"none\" и \"onecycle\"");
+        }
+
         NeuralNetwork network = NeuralNetwork.Fit(
-            x, y, sizes, kind, activation, epochs, lr, batch, dropout, context.Random);
+            x, y, sizes, kind, activation, epochs, lr, batch, dropout, context.Random, schedule == "onecycle");
 
         string summary = kind == NetworkTask.Regression
             ? $"регрессия, слоёв: {sizes.Length + 1}, параметров: {network.ParameterCount}"
@@ -141,6 +150,10 @@ public static class NnModule
     [ScriptFn("history", "Функция потерь по эпохам", Example = "show plot.line(net.history())")]
     [ScriptMethod(ModelHandle)]
     public static Vector History([ScriptParam("обученная сеть")] ScriptHandle model) => Unwrap(model).History;
+
+    [ScriptFn("lr_history", "Скорость обучения на каждом шаге оптимизатора", Example = "show plot.line(net.lr_history())")]
+    [ScriptMethod(ModelHandle)]
+    public static Vector LearningRateHistory([ScriptParam("обученная сеть")] ScriptHandle model) => Unwrap(model).LearningRates;
 
     [ScriptFn("describe", "Устройство сети: слои, классы, число параметров", Example = "emit model = net.describe()")]
     [ScriptMethod(ModelHandle)]

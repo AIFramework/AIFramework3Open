@@ -100,12 +100,31 @@ public static class Float32Ops
     }
 
     /// <summary>
-    /// GELU (точная формула через tanh-аппроксимацию, как в torch).
-    /// y = 0.5 * x * (1 + tanh(sqrt(2/π) * (x + 0.044715 * x^3))).
+    /// GELU — точная формула, умолчание torch (<c>approximate="none"</c>): y = x·Φ(x) = ½·x·(1 + erf(x/√2)),
+    /// dy/dx = Φ(x) + x·φ(x). Функция ошибок — канон ядра <see cref="AI.HighLevelFunctions.SpecialFunctions.Erf"/>.
     /// </summary>
     public struct Gelu : IUnaryOp<float>
     {
-        private const float K = 0.7978845608f; // sqrt(2/π)
+        private const double InvSqrt2 = 0.70710678118654752440;
+        private const double InvSqrt2Pi = 0.39894228040143267794;
+
+        public float Forward(float x) => (float)(0.5 * x * (1 + AI.HighLevelFunctions.SpecialFunctions.Erf(x * InvSqrt2)));
+
+        public float Backward(float x, float y, float gy)
+        {
+            double cdf = 0.5 * (1 + AI.HighLevelFunctions.SpecialFunctions.Erf(x * InvSqrt2));
+            double pdf = InvSqrt2Pi * Math.Exp(-0.5 * x * x);
+            return (float)((cdf + (x * pdf)) * gy);
+        }
+    }
+
+    /// <summary>
+    /// GELU, tanh-приближение (torch <c>approximate="tanh"</c>):
+    /// y = 0.5 * x * (1 + tanh(sqrt(2/π) * (x + 0.044715 * x^3))).
+    /// </summary>
+    public struct GeluTanh : IUnaryOp<float>
+    {
+        private const float K = 0.7978845608028654f; // sqrt(2/π) — тот же литерал, что в ядре GPU
         private const float C = 0.044715f;
 
         public float Forward(float x)

@@ -30,6 +30,12 @@ public sealed class Trainer<TBatch>
 
     /// <summary>Число микро-батчей до optimizer.Step (1 = без аккумуляции).</summary>
     public int GradAccumSteps { get; set; } = 1;
+
+    /// <summary>
+    /// Шагать планировщиком после каждого шага оптимизатора (OneCycleLR, линейный разгон), а не в конце эпохи
+    /// (StepLR, косинус по эпохам — соглашение PyTorch: scheduler.step() после эпохи).
+    /// </summary>
+    public bool StepSchedulerEachBatch { get; set; }
     /// <summary>Если &gt; 0, применять clip_grad_norm с этим значением.</summary>
     public float MaxGradNorm { get; set; } = 0f;
     /// <summary>Если не null — применять EMA параметров.</summary>
@@ -74,6 +80,8 @@ public sealed class Trainer<TBatch>
                 Optimizer.ZeroGrad();
                 microStep = 0;
                 result.OptimizerSteps++;
+                if (StepSchedulerEachBatch)
+                    Scheduler?.Step();
             }
             Hooks.OnBatchEnd?.Invoke(result);
         }
@@ -81,15 +89,22 @@ public sealed class Trainer<TBatch>
         // Если что-то осталось не списано — финальный шаг (опционально).
         if (microStep > 0)
         {
+            // StepFn делит потерю на GradAccumSteps; хвост эпохи накопил только microStep батчей — без поправки его
+            // градиент был бы занижен в GradAccumSteps/microStep раз
+            if (GradAccumSteps > 1)
+                GradUtils.ScaleGrad(Model.Parameters(), (float)GradAccumSteps / microStep);
             if (MaxGradNorm > 0f)
                 result.LastGradNorm = GradUtils.ClipGradNorm(Model.Parameters(), MaxGradNorm);
             Optimizer.Step();
             EMA?.Update();
             Optimizer.ZeroGrad();
             result.OptimizerSteps++;
+            if (StepSchedulerEachBatch)
+                Scheduler?.Step();
         }
 
-        Scheduler?.Step();
+        if (!StepSchedulerEachBatch)
+            Scheduler?.Step();
         result.AverageLoss = result.NumBatches > 0 ? result.TotalLoss / result.NumBatches : 0f;
         Hooks.OnEpochEnd?.Invoke(result);
         return result;

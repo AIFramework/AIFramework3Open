@@ -58,12 +58,27 @@ public sealed class Adam : Optimizer
             AdamVariant.Adam, decoupledWeightDecay: true, amsGrad: amsGrad);
 
     /// <inheritdoc/>
+    /// <summary>Затухание импульса NAdam ψ (как <c>momentum_decay</c> в PyTorch).</summary>
+    public float MomentumDecay { get; init; } = 4e-3f;
+
+    // Произведение μ₁…μ_t расписания импульса NAdam
+    private double _muProduct = 1;
+
     public override void Step()
     {
         StepCount++;
         int t = StepCount;
         float bc1 = 1f - MathF.Pow(Beta1, t);
         float bc2 = 1f - MathF.Pow(Beta2, t);
+
+        // NAdam (Dozat; torch.optim.NAdam): μ_t = β₁·(1 − ½·0,96^(tψ)), шаг смешивает g и m с весами
+        // (1 − μ_t)/(1 − Πμ) и μ_{t+1}/(1 − Πμ·μ_{t+1})
+        double muT = Beta1 * (1 - (0.5 * Math.Pow(0.96, t * (double)MomentumDecay)));
+        double muNext = Beta1 * (1 - (0.5 * Math.Pow(0.96, (t + 1) * (double)MomentumDecay)));
+        if (Variant == AdamVariant.NAdam)
+            _muProduct *= muT;
+        float nadamG = (float)((1 - muT) / (1 - _muProduct));
+        float nadamM = (float)(muNext / (1 - (_muProduct * muNext)));
 
         foreach (var p in Parameters)
         {
@@ -141,9 +156,8 @@ public sealed class Adam : Optimizer
                 float update;
 
                 // Эффективное v для построения знаменателя.
-                // AMSGrad: ведём v̂_t = max(v̂_{t-1}, v_t), которое монотонно
-                // не убывает, и используем именно его (без bias-correction —
-                // как в оригинальной статье).
+                // AMSGrad: ведём max(v_{t-1}^max, v_t) и, как torch.optim.Adam, делим его на bc₂
+                // (прежде брался без поправки — шаг на старте был в ~30 раз больше)
                 float vEff;
                 if (AmsGrad && Variant != AdamVariant.Adamax)
                 {
@@ -158,17 +172,12 @@ public sealed class Adam : Optimizer
                 switch (Variant)
                 {
                     case AdamVariant.Adam:
-                        update = AmsGrad
-                            ? mHat / (MathF.Sqrt(vEff) + Eps)
-                            : mHat / (MathF.Sqrt(vEff / bc2) + Eps);
+                        update = mHat / (MathF.Sqrt(vEff / bc2) + Eps);
                         break;
 
                     case AdamVariant.NAdam:
-                        // Nesterov-Adam: m_nadam = β₁ * m_hat + (1-β₁) * g / bc1
-                        float mNadam = Beta1 * mHat + (1f - Beta1) * gi / bc1;
-                        update = AmsGrad
-                            ? mNadam / (MathF.Sqrt(vEff) + Eps)
-                            : mNadam / (MathF.Sqrt(vEff / bc2) + Eps);
+                        float nadamDenominator = MathF.Sqrt(vEff / bc2) + Eps;
+                        update = ((nadamG * gi) + (nadamM * m[i])) / nadamDenominator;
                         break;
 
                     case AdamVariant.RAdam:
@@ -176,13 +185,12 @@ public sealed class Adam : Optimizer
                         // otherwise — SGD with momentum.
                         float rhoInf = 2f / (1f - Beta2) - 1f;
                         float rhoT = rhoInf - 2f * t * MathF.Pow(Beta2, t) / bc2;
-                        if (rhoT > 4f)
+                        // Порог ρ_t > 5 и знаменатель √bc₂/(√v + ε) — как torch.optim.RAdam
+                        if (rhoT > 5f)
                         {
                             float rt = MathF.Sqrt((rhoT - 4f) * (rhoT - 2f) * rhoInf /
                                                   ((rhoInf - 4f) * (rhoInf - 2f) * rhoT));
-                            update = AmsGrad
-                                ? rt * mHat / (MathF.Sqrt(vEff) + Eps)
-                                : rt * mHat / (MathF.Sqrt(vEff / bc2) + Eps);
+                            update = rt * mHat * MathF.Sqrt(bc2) / (MathF.Sqrt(vEff) + Eps);
                         }
                         else
                         {

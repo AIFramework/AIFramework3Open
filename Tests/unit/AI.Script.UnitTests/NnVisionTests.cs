@@ -61,6 +61,29 @@ public sealed class NnVisionTests
         Assert.Equal(60.0, result.Emitted["эпох"]);
     }
 
+    /// <summary>
+    /// <c>nn.fit(schedule: "onecycle")</c>: шаг на каждой пачке — как torch OneCycleLR(max_lr = 0,1, total_steps = 20):
+    /// 0,004 → пик 0,1 на шаге 5 → 0,0717 на шаге 10 → 4e-7 на последнем (эталон Tests/NNW.V2.Tests/Golden).
+    /// </summary>
+    [Fact]
+    public void Nn_OneCycle_FollowsPyTorchCurve()
+    {
+        RunResult result = RunOk("""
+            let n = 40
+            let x = mat.transpose(mat.from_rows([signal.noise(n, sigma: 1), signal.noise(n, sigma: 1)]))
+            let y = vec.of(range(n) |> core.map(i => i % 2))
+            let сеть = nn.fit(x, y, hidden: [4], epochs: 5, lr: 0.1, batch: 10, schedule: "onecycle")
+            emit шаги = сеть.lr_history()
+            """);
+
+        var rates = (AI.DataStructs.Algebraic.Vector)result.Emitted["шаги"]!;
+        Assert.Equal(20, rates.Count);
+        Assert.Equal(0.004, rates[0], 7);
+        Assert.Equal(0.1, rates[5], 7);
+        Assert.Equal(0.07169430017913009, rates[10], 7);
+        Assert.Equal(4e-7, rates[19], 9);
+    }
+
     /// <summary>Потери обязаны падать: кривая, стоящая на месте, означает, что сеть не учится.</summary>
     [Fact]
     public void Nn_History_Decreases()

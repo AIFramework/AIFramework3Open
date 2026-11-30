@@ -14,12 +14,13 @@ namespace AI.Script.Nn
         public System.Collections.Generic.IReadOnlyList<int> Hidden { get; }
         public AI.DataStructs.Algebraic.Vector History { get; }
         public int Inputs { get; }
+        public AI.DataStructs.Algebraic.Vector LearningRates { get; }
         public long ParameterCount { get; }
         public AI.Script.Nn.NetworkTask Task { get; }
         public AI.DataStructs.Algebraic.Vector Predict(AI.DataStructs.Algebraic.Matrix x) { }
         public AI.DataStructs.Algebraic.Matrix Probabilities(AI.DataStructs.Algebraic.Matrix x) { }
         public double Score(AI.DataStructs.Algebraic.Matrix x, AI.DataStructs.Algebraic.Vector y) { }
-        public static AI.Script.Nn.NeuralNetwork Fit(AI.DataStructs.Algebraic.Matrix x, AI.DataStructs.Algebraic.Vector y, System.Collections.Generic.IReadOnlyList<int> hidden, AI.Script.Nn.NetworkTask task, string activation, int epochs, double learningRate, int batch, double dropout, System.Random random) { }
+        public static AI.Script.Nn.NeuralNetwork Fit(AI.DataStructs.Algebraic.Matrix x, AI.DataStructs.Algebraic.Vector y, System.Collections.Generic.IReadOnlyList<int> hidden, AI.Script.Nn.NetworkTask task, string activation, int epochs, double learningRate, int batch, double dropout, System.Random random, bool oneCycle = false) { }
     }
     public static class NnLibrary
     {
@@ -34,10 +35,14 @@ namespace AI.Script.Nn
         [AI.Script.Binding.ScriptMethod("nn.model")]
         public static AI.Script.Runtime.ScriptRecord Describe([AI.Script.Binding.ScriptParam("обученная сеть")] AI.Script.Runtime.ScriptHandle model) { }
         [AI.Script.Binding.ScriptFn("fit", "Обучает сеть прямого распространения", Example="let net = nn.fit(x_train, y_train, hidden: [64, 32], epochs: 100)", Returns="nn.model")]
-        public static AI.Script.Runtime.ScriptHandle Fit(AI.Script.Binding.IScriptContext context, [AI.Script.Binding.ScriptParam("матрица объект × признак")] AI.DataStructs.Algebraic.Matrix x, [AI.Script.Binding.ScriptParam("метки классов либо отклик")] AI.DataStructs.Algebraic.Vector y, [AI.Script.Binding.ScriptParam("размеры скрытых слоёв")] AI.Script.Runtime.ScriptList? hidden = null, [AI.Script.Binding.ScriptParam("задача: \"classification\" либо \"regression\"")] string task = "classification", [AI.Script.Binding.ScriptParam("активация: relu, tanh, sigmoid, gelu, silu")] string activation = "relu", [AI.Script.Binding.ScriptParam("сколько раз пройти выборку")] int epochs = 50, [AI.Script.Binding.ScriptParam("скорость обучения")] double lr = 0.01, [AI.Script.Binding.ScriptParam("размер пачки; 0 — вся выборка")] int batch = 32, [AI.Script.Binding.ScriptParam("доля отключаемых нейронов")] double dropout = 0) { }
+        public static AI.Script.Runtime.ScriptHandle Fit(AI.Script.Binding.IScriptContext context, [AI.Script.Binding.ScriptParam("матрица объект × признак")] AI.DataStructs.Algebraic.Matrix x, [AI.Script.Binding.ScriptParam("метки классов либо отклик")] AI.DataStructs.Algebraic.Vector y, [AI.Script.Binding.ScriptParam("размеры скрытых слоёв")] AI.Script.Runtime.ScriptList? hidden = null, [AI.Script.Binding.ScriptParam("задача: \"classification\" либо \"regression\"")] string task = "classification", [AI.Script.Binding.ScriptParam("активация: relu, tanh, sigmoid, gelu, silu")] string activation = "relu", [AI.Script.Binding.ScriptParam("сколько раз пройти выборку")] int epochs = 50, [AI.Script.Binding.ScriptParam("скорость обучения")] double lr = 0.01, [AI.Script.Binding.ScriptParam("размер пачки; 0 — вся выборка")] int batch = 32, [AI.Script.Binding.ScriptParam("доля отключаемых нейронов")] double dropout = 0, [AI.Script.Binding.ScriptParam("расписание шага: \"none\" — постоянный lr, \"onecycle\" — OneCycle с пиком lr (как to" +
+            "rch OneCycleLR)")] string schedule = "none") { }
         [AI.Script.Binding.ScriptFn("history", "Функция потерь по эпохам", Example="show plot.line(net.history())")]
         [AI.Script.Binding.ScriptMethod("nn.model")]
         public static AI.DataStructs.Algebraic.Vector History([AI.Script.Binding.ScriptParam("обученная сеть")] AI.Script.Runtime.ScriptHandle model) { }
+        [AI.Script.Binding.ScriptFn("lr_history", "Скорость обучения на каждом шаге оптимизатора", Example="show plot.line(net.lr_history())")]
+        [AI.Script.Binding.ScriptMethod("nn.model")]
+        public static AI.DataStructs.Algebraic.Vector LearningRateHistory([AI.Script.Binding.ScriptParam("обученная сеть")] AI.Script.Runtime.ScriptHandle model) { }
         [AI.Script.Binding.ScriptFn("predict", "Предсказание сети: метка класса либо значение отклика", Example="net.predict(x_test)")]
         [AI.Script.Binding.ScriptMethod("nn.model")]
         public static AI.DataStructs.Algebraic.Vector Predict(AI.Script.Binding.IScriptContext context, [AI.Script.Binding.ScriptParam("обученная сеть")] AI.Script.Runtime.ScriptHandle model, [AI.Script.Binding.ScriptParam("матрица объект × признак")] AI.DataStructs.Algebraic.Matrix x) { }

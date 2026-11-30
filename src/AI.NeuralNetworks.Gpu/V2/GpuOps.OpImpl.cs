@@ -35,7 +35,7 @@ internal sealed partial class GpuOps
     {
         OpCode.Sigmoid or OpCode.Tanh or OpCode.Exp or OpCode.Sqrt
             or OpCode.Relu or OpCode.Neg or OpCode.Log or OpCode.Abs
-            or OpCode.Sin or OpCode.Cos or OpCode.Silu or OpCode.Gelu => true,
+            or OpCode.Sin or OpCode.Cos or OpCode.Silu or OpCode.Gelu or OpCode.GeluTanh => true,
         _ => false,
     };
 

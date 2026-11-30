@@ -35,15 +35,21 @@ public static class GradUtils
     {
         float total = TotalGradNorm(parameters);
         if (total <= maxNorm || total == 0f) return total;
-        float scale = maxNorm / (total + 1e-6f);
+        ScaleGrad(parameters, maxNorm / (total + 1e-6f));
+        return total;
+    }
+
+    /// <summary>Умножает градиенты всех параметров на число (на месте).</summary>
+    /// <param name="parameters">Параметры.</param>
+    /// <param name="factor">Множитель.</param>
+    public static void ScaleGrad(IEnumerable<Parameter> parameters, float factor)
+    {
         foreach (var p in parameters)
         {
             var g = p.Tensor.Grad;
             if (g == null) continue;
-            // Если grad — view (например, после reshape/permute), AsSpan вернёт
-            // непрерывную область памяти storage'а, что не совпадает с логическим
-            // порядком элементов. Делаем grad contiguous in-place, копируя данные
-            // обратно в Tensor.Grad.
+            // Если grad — view (например, после reshape/permute), AsSpan вернёт непрерывную область памяти storage'а,
+            // что не совпадает с логическим порядком элементов. Делаем grad contiguous, копируя данные обратно в Grad.
             if (!g.IsContiguous)
             {
                 var c = g.Contiguous();
@@ -51,9 +57,8 @@ public static class GradUtils
                 g = c;
             }
             var s = g.AsSpan<float>();
-            for (int i = 0; i < s.Length; i++) s[i] *= scale;
+            for (int i = 0; i < s.Length; i++) s[i] *= factor;
         }
-        return total;
     }
 
     /// <summary>Поэлементный clip градиентов.</summary>

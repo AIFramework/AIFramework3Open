@@ -517,7 +517,8 @@ namespace AI.ML.NeuralNetworks.V2.Nn
     }
     public sealed class GELU : AI.ML.NeuralNetworks.V2.Nn.Module
     {
-        public GELU() { }
+        public GELU(string approximate = "none") { }
+        public string Approximate { get; }
         public override AI.ML.NeuralNetworks.V2.Tensor Forward(AI.ML.NeuralNetworks.V2.Tensor input) { }
     }
     public sealed class GRU : AI.ML.NeuralNetworks.V2.Nn.Module
@@ -942,6 +943,11 @@ namespace AI.ML.NeuralNetworks.V2.Ops
             public float Backward(float x, float y, float gy) { }
             public float Forward(float x) { }
         }
+        public struct GeluTanh : AI.ML.NeuralNetworks.V2.Ops.IUnaryOp<float>
+        {
+            public float Backward(float x, float y, float gy) { }
+            public float Forward(float x) { }
+        }
         public struct Log : AI.ML.NeuralNetworks.V2.Ops.IUnaryOp<float>
         {
             public float Backward(float x, float y, float gy) { }
@@ -1130,6 +1136,7 @@ namespace AI.ML.NeuralNetworks.V2.Ops
         LstmSeq = 63,
         GruSeq = 64,
         RnnSeq = 65,
+        GeluTanh = 66,
         Custom = 65535,
     }
     public delegate AI.ML.NeuralNetworks.V2.Tensor[] OpKernel(AI.ML.NeuralNetworks.V2.Tensor[] inputs, object attrs);
@@ -1191,6 +1198,7 @@ namespace AI.ML.NeuralNetworks.V2.Ops
         public static AI.ML.NeuralNetworks.V2.Tensor Div(AI.ML.NeuralNetworks.V2.Tensor a, AI.ML.NeuralNetworks.V2.Tensor b) { }
         public static AI.ML.NeuralNetworks.V2.Tensor Exp(AI.ML.NeuralNetworks.V2.Tensor x) { }
         public static AI.ML.NeuralNetworks.V2.Tensor Gelu(AI.ML.NeuralNetworks.V2.Tensor x) { }
+        public static AI.ML.NeuralNetworks.V2.Tensor GeluTanh(AI.ML.NeuralNetworks.V2.Tensor x) { }
         public static AI.ML.NeuralNetworks.V2.Tensor Log(AI.ML.NeuralNetworks.V2.Tensor x) { }
         public static AI.ML.NeuralNetworks.V2.Tensor MatMul(AI.ML.NeuralNetworks.V2.Tensor a, AI.ML.NeuralNetworks.V2.Tensor b) { }
         public static AI.ML.NeuralNetworks.V2.Tensor Mean(AI.ML.NeuralNetworks.V2.Tensor x, int? axis = default, bool keepDim = false) { }
@@ -1235,6 +1243,7 @@ namespace AI.ML.NeuralNetworks.V2.Optim
         public float Beta2 { get; }
         public bool DecoupledWeightDecay { get; }
         public float Eps { get; }
+        public float MomentumDecay { get; init; }
         public AI.ML.NeuralNetworks.V2.Optim.AdamVariant Variant { get; }
         public float WeightDecay { get; }
         public override void Step() { }
@@ -1276,6 +1285,7 @@ namespace AI.ML.NeuralNetworks.V2.Optim
         public int LastEpoch { get; protected set; }
         public AI.ML.NeuralNetworks.V2.Optim.Optimizer Optimizer { get; }
         protected abstract float ComputeLR();
+        protected void Start() { }
         public virtual void Step() { }
     }
     public sealed class LambdaLR : AI.ML.NeuralNetworks.V2.Optim.LRScheduler
@@ -1334,6 +1344,7 @@ namespace AI.ML.NeuralNetworks.V2.Optim
         public bool Minimize { get; }
         public AI.ML.NeuralNetworks.V2.Optim.Optimizer Optimizer { get; }
         public int Patience { get; }
+        public bool RelativeThreshold { get; init; }
         public float Threshold { get; }
         public bool Step(float metric) { }
     }
@@ -1414,6 +1425,7 @@ namespace AI.ML.NeuralNetworks.V2.Train
     {
         public static float ClipGradNorm(System.Collections.Generic.IEnumerable<AI.ML.NeuralNetworks.V2.Nn.Parameter> parameters, float maxNorm) { }
         public static void ClipGradValue(System.Collections.Generic.IEnumerable<AI.ML.NeuralNetworks.V2.Nn.Parameter> parameters, float clipValue) { }
+        public static void ScaleGrad(System.Collections.Generic.IEnumerable<AI.ML.NeuralNetworks.V2.Nn.Parameter> parameters, float factor) { }
         public static float TotalGradNorm(System.Collections.Generic.IEnumerable<AI.ML.NeuralNetworks.V2.Nn.Parameter> parameters) { }
     }
     public interface ITrainStep<TBatch>
@@ -1463,6 +1475,7 @@ namespace AI.ML.NeuralNetworks.V2.Train
         public AI.ML.NeuralNetworks.V2.Optim.Optimizer Optimizer { get; }
         public AI.ML.NeuralNetworks.V2.Optim.LRScheduler Scheduler { get; set; }
         public AI.ML.NeuralNetworks.V2.Train.ITrainStep<TBatch> StepFn { get; }
+        public bool StepSchedulerEachBatch { get; set; }
         public System.Collections.Generic.List<AI.ML.NeuralNetworks.V2.Train.TrainEpochResult> Fit(System.Collections.Generic.IEnumerable<TBatch> dataLoader, int epochs) { }
         public AI.ML.NeuralNetworks.V2.Train.TrainEpochResult TrainEpoch(System.Collections.Generic.IEnumerable<TBatch> dataLoader) { }
     }

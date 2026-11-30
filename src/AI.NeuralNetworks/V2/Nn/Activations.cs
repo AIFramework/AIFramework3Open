@@ -1,3 +1,4 @@
+using System;
 using AI.ML.NeuralNetworks.V2.Ops;
 
 namespace AI.ML.NeuralNetworks.V2.Nn;
@@ -23,11 +24,25 @@ public sealed class Tanh : Module
     public override Tensor Forward(Tensor input) => TensorOps.Tanh(input);
 }
 
-/// <summary>GELU (точная формула через tanh-аппроксимацию).</summary>
+/// <summary>GELU: точная формула через erf (по умолчанию, как torch.nn.GELU) или tanh-приближение.</summary>
 public sealed class GELU : Module
 {
+    /// <summary>Создать.</summary>
+    /// <param name="approximate"><c>"none"</c> — точная формула, <c>"tanh"</c> — приближение (как в PyTorch).</param>
+    public GELU(string approximate = "none")
+    {
+        Approximate = approximate switch
+        {
+            "none" or "tanh" => approximate,
+            _ => throw new ArgumentException($"approximate: \"none\" или \"tanh\", а не \"{approximate}\"", nameof(approximate)),
+        };
+    }
+
+    /// <summary>Вариант формулы: <c>"none"</c> или <c>"tanh"</c>.</summary>
+    public string Approximate { get; }
+
     /// <inheritdoc/>
-    public override Tensor Forward(Tensor input) => TensorOps.Gelu(input);
+    public override Tensor Forward(Tensor input) => Approximate == "tanh" ? TensorOps.GeluTanh(input) : TensorOps.Gelu(input);
 }
 
 /// <summary>SiLU/Swish: x * sigmoid(x).</summary>
