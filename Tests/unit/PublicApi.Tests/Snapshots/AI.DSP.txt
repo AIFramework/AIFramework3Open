@@ -1710,22 +1710,31 @@ namespace AI.DSP.DSPCore
     [System.Serializable]
     public class DCT
     {
+        [System.Obsolete("Используйте AI.SignalProcessing.Dct.")]
         public DCT() { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Dct.")]
         public DCT(int countInp, int countOutp) { }
         public AI.DataStructs.Algebraic.Matrix InvMatrix { get; set; }
         public AI.DataStructs.Algebraic.Matrix MainMatrix { get; set; }
+        [System.Obsolete("Используйте AI.SignalProcessing.Dct.Forward(x, orthonormal: true).")]
         public AI.DataStructs.Algebraic.Vector DirectDCTNorm(AI.DataStructs.Algebraic.Vector inp) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Dct.Inverse(X, orthonormal: true).")]
         public AI.DataStructs.Algebraic.Vector InversDCTNorm(AI.DataStructs.Algebraic.Vector inp) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Dct.Forward(x, orthonormal: true).")]
         public static AI.DataStructs.Algebraic.Matrix GetMatrW(int Count, int M) { }
     }
     [System.Serializable]
     public class DCT2NWaveWrapper
     {
+        [System.Obsolete("Используйте AI.SignalProcessing.Dct.")]
         public DCT2NWaveWrapper(int countElements) { }
         public int Count { get; }
         public bool IsFast { get; }
+        [System.Obsolete("Используйте AI.SignalProcessing.Dct.Forward.")]
         public AI.DataStructs.Algebraic.Vector DirectDCT(AI.DataStructs.Algebraic.Vector st) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Dct.Forward(x, orthonormal: true).")]
         public AI.DataStructs.Algebraic.Vector DirectDCTNorm(AI.DataStructs.Algebraic.Vector st) { }
+        [System.Obsolete("Используйте AI.SignalProcessing.Dct.Inverse.")]
         public AI.DataStructs.Algebraic.Vector InversDCT(AI.DataStructs.Algebraic.Vector dct) { }
     }
     [System.Serializable]

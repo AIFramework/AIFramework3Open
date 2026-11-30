@@ -34,23 +34,17 @@ namespace BackendsTest
 
         private void button2_Click(object sender, EventArgs e)
         {
-            Dct2 dct2 = new Dct2(st.Count);
-            float[] input = (float[])st;
-            float[] dctArr = new float[input.Length];
-            dct2.Direct(input, dctArr);
-            chartVisual1.PlotBlack(dctArr);
+            chartVisual1.PlotBlack(new Vector(AI.SignalProcessing.Dct.Forward(st.ToArray())));
         }
 
         private void button4_Click(object sender, EventArgs e)
         {
-            DCT dct = new DCT(st.Count, st.Count/10);
-            chartVisual1.PlotBlack(dct.DirectDCTNorm(st));
+            chartVisual1.PlotBlack(new Vector(AI.SignalProcessing.Dct.Forward(st.ToArray(), orthonormal: true)[..(st.Count / 10)]));
         }
 
         private void button3_Click(object sender, EventArgs e)
         {
-            DCT2NWaveWrapper dct = new DCT2NWaveWrapper(st.Count);
-            chartVisual1.PlotBlack(dct.DirectDCTNorm(st));
+            chartVisual1.PlotBlack(new Vector(AI.SignalProcessing.Dct.Forward(st.ToArray(), orthonormal: true)));
         }
     }
 }

@@ -1,101 +1,49 @@
-using AI.BackEnds.DSP.NWaves.Transforms;
 using AI.DataStructs.Algebraic;
+using AI.SignalProcessing;
 using System;
 
 namespace AI.DSP.DSPCore;
 
 /// <summary>
-/// Обертка для ДКП-2
+/// Обертка для ДКП-2. Адаптер над <see cref="Dct"/> — единственной реализацией (double, любая длина за O(n log n)).
 /// </summary>
 [Serializable]
 public class DCT2NWaveWrapper
 {
-    private readonly Dct2 dct2;
-    private readonly FastDct2 fastDct;
-
     /// <summary>
     /// Число отсчетов ДКП
     /// </summary>
     public int Count { get; private set; }
+
     /// <summary>
-    /// Использовать ли быструю реализацию
+    /// Быстрая реализация — всегда (ДКП через ДПФ любой длины)
     /// </summary>
-    public bool IsFast { get; private set; }
+    public bool IsFast => true;
 
     /// <summary>
     /// Обертка для ДКП-2
     /// </summary>
+    [Obsolete("Используйте AI.SignalProcessing.Dct.")]
     public DCT2NWaveWrapper(int countElements)
     {
         Count = countElements;
-        if (IsPow2(countElements))
-        {
-            fastDct = new FastDct2(Count);
-            IsFast = true;
-        }
-        else
-        {
-            dct2 = new Dct2(Count);
-            IsFast = false;
-        }
-    }
-
-    #region Вспомогательные методы
-    private static bool IsPow2(int n)
-    {
-        int pow = (int)Math.Log(n, 2);
-        return n == 1 << pow;
     }
 
     /// <summary>
-    /// Прямое преобразование
+    /// Прямое преобразование (как scipy.fft.dct, norm=None)
     /// </summary>
-    /// <param name="st"></param>
-    /// <returns></returns>
-    public Vector DirectDCT(Vector st)
-    {
-        float[] input = (float[])st;
-        float[] dctArr = new float[Count];
-        if (IsFast) fastDct.Direct(input, dctArr);
-        else dct2.Direct(input, dctArr);
-
-        return dctArr;
-    }
+    [Obsolete("Используйте AI.SignalProcessing.Dct.Forward.")]
+    public Vector DirectDCT(Vector st) => new Vector(Dct.Forward(st.ToArray()));
 
     /// <summary>
-    /// Прямое нормированное преобразование
+    /// Прямое ортонормированное преобразование (norm="ortho")
     /// </summary>
-    public Vector DirectDCTNorm(Vector st)
-    {
-        float[] input = (float[])st;
-        float[] dctArr = new float[Count];
-        if (IsFast) fastDct.DirectNorm(input, dctArr);
-        else dct2.DirectNorm(input, dctArr);
-        return dctArr;
-    }
+    [Obsolete("Используйте AI.SignalProcessing.Dct.Forward(x, orthonormal: true).")]
+    public Vector DirectDCTNorm(Vector st) => new Vector(Dct.Forward(st.ToArray(), orthonormal: true));
 
     /// <summary>
-    /// Обратное преобразование
+    /// Обратное без нормировки (ДКП-III, = 2N · idct)
     /// </summary>
-    public Vector InversDCT(Vector dct)
-    {
-        float[] input = (float[])dct;
-        float[] dctArr = new float[Count];
-        if (IsFast) fastDct.Inverse(input, dctArr);
-        else dct2.Inverse(input, dctArr);
-        return dctArr;
-    }
-
-    private Vector InversDCTNorm(Vector dct)
-    {
-        float[] input = (float[])dct;
-        float[] dctArr = new float[Count];
-        if (IsFast)
-            throw new NotSupportedException("Fast inverse normalized DCT-2 is not implemented. Use non-power-of-2 DCT wrapper.");
-        dct2.InverseNorm(input, dctArr);
-        return dctArr;
-    }
-
-    #endregion
-
+    [Obsolete("Используйте AI.SignalProcessing.Dct.Inverse.")]
+    public Vector InversDCT(Vector dct) => new Vector(Dct.ForwardType3(dct.ToArray()));
 }

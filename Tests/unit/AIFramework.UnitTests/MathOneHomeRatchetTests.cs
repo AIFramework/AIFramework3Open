@@ -453,6 +453,7 @@ public sealed partial class MathOneHomeRatchetTests
     private static readonly Dictionary<string, int> s_fourier = new(StringComparer.Ordinal)
     {
         ["src/AI/SignalProcessing/FftPlan.cs"] = 4,
+        ["src/AI/SignalProcessing/Dct.cs"] = 1,   // поворот e^{−iπk/(2N)} ДКП через ДПФ (Махул), не второе ДПФ
         ["src/AI.DSP/IIR/AnalogPrototype.cs"] = 2,
     };
 
@@ -489,6 +490,25 @@ public sealed partial class MathOneHomeRatchetTests
             && (path.StartsWith("src/AI/", StringComparison.Ordinal) || path.StartsWith("src/AI.DSP/", StringComparison.Ordinal)
                 || path.StartsWith("src/AI.ComputerVision/", StringComparison.Ordinal) || path.StartsWith("src/AI.ImageEditor/", StringComparison.Ordinal)
                 || path.StartsWith("src/AI.Script.", StringComparison.Ordinal)));
+
+    /// <summary>
+    /// Ядро ДКП по формуле: cos(π·k·(2n + 1)/(2N)) — множитель (2n + 1) в аргументе косинуса.
+    /// Было 3 реализации (AI.DSP DCT — матрица, NWaves Dct2/FastDct2 через DCT2NWaveWrapper), стала одна —
+    /// <c>AI.SignalProcessing.Dct</c> (через ДПФ, формулы в тексте нет). Остаток — NWaves Dct2/3/4 без потребителей,
+    /// уходят с NWaves.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_dct = new(StringComparer.Ordinal)
+    {
+        ["src/AI.DSP/BackEnds/DSP/NWaves/Transforms/Dct/Dct2.cs"] = 2,
+        ["src/AI.DSP/BackEnds/DSP/NWaves/Transforms/Dct/Dct3.cs"] = 2,
+        ["src/AI.DSP/BackEnds/DSP/NWaves/Transforms/Dct/Dct4.cs"] = 1,
+    };
+
+    [Fact]
+    public void DctKernel_IsWrittenOnce() => AssertRatchet(
+        "ДКП — AI.SignalProcessing.Dct (как scipy.fft.dct)",
+        new Regex(@"Math\.Cos\([^;]*\(\s*\(?\s*(?:2(?:\.0)?\s*\*\s*\w+|\w+\s*<<\s*1)\s*\)?\s*\+\s*1(?:\.0)?\s*\)"),
+        s_dct);
 
     /// <summary>
     /// Минимум функции одной переменной: золотое сечение по формуле — (3 − √5)/2, (√5 − 1)/2 или 0,618…

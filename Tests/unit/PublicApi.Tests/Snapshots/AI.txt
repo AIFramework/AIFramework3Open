@@ -1359,6 +1359,12 @@ namespace AI.SignalProcessing
         public static double[] Correlate2D(double[] image, double[] kernel, AI.SignalProcessing.BoundaryMode boundary = 0, double constant = 0) { }
         public static int FastLength(int n) { }
     }
+    public static class Dct
+    {
+        public static double[] Forward(System.ReadOnlySpan<double> x, bool orthonormal = false) { }
+        public static double[] ForwardType3(System.ReadOnlySpan<double> x) { }
+        public static double[] Inverse(System.ReadOnlySpan<double> spectrum, bool orthonormal = false) { }
+    }
     public static class Fourier
     {
         public static AI.DataStructs.WithComplexElements.ComplexVector Forward(AI.DataStructs.Algebraic.Vector x) { }

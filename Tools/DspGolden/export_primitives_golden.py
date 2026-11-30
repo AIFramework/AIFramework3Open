@@ -130,6 +130,18 @@ def export_spectral():
     return out
 
 
+def export_dct():
+    """scipy.fft.dct / idct: тип II (None, ortho), обратное, тип III."""
+    from scipy import fft as sf
+    rng = np.random.default_rng(13)
+    out = []
+    for n in (1, 2, 7, 8, 64, 100, 1009):
+        x = rng.standard_normal(n)
+        out.append({'n': n, 'x': arr(x), 'dct2': arr(sf.dct(x, 2)), 'dct2_ortho': arr(sf.dct(x, 2, norm='ortho')),
+                    'idct2': arr(sf.idct(x, 2)), 'idct2_ortho': arr(sf.idct(x, 2, norm='ortho')), 'dct3': arr(sf.dct(x, 3))})
+    return out
+
+
 def main():
     path = OUT / 'primitives.json'
     g = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
@@ -137,6 +149,7 @@ def main():
     g['fft'], g['fft2'] = export_fft()
     g['conv'] = export_convolution()
     g['spectral'] = export_spectral()
+    g['dct'] = export_dct()
     path.write_text(json.dumps(g, ensure_ascii=False, allow_nan=False), encoding='utf-8')
     print('written', path)
 

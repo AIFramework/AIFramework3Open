@@ -6,6 +6,18 @@
 
 ## 2026-12-02
 
+### ДКП: одна реализация (этап 4)
+
+Новая единственная реализация — `AI.SignalProcessing.Dct` в ядре: ДКП-II (`Forward`, norm=None и ortho), обратное
+(`Inverse`, как `scipy.fft.idct`), ДКП-III (`ForwardType3`); любая длина за O(n log n) через одно ДПФ; сверка со scipy до
+1e-12 при n = 1…1009. `AI.DSP.DCT` и `DCT2NWaveWrapper` — `[Obsolete]`-адаптеры.
+
+| Место | Вход | Было | Стало |
+|---|---|---|---|
+| `DCT.InversDCTNorm` | 8 отсчётов | умножение на ту же матрицу, что прямое: сигнал не восстанавливался (отн. ошибка 0,34) | обратное ортонормированное ДКП, восстановление точное |
+| `DCT2NWaveWrapper` | любой вход | float (ошибка до 3e-7) | double, = scipy до 1e-12 |
+| `DCT2NWaveWrapper` | n ≠ 2^k | матричный счёт O(n²) | O(n log n) |
+
 ### Гильберт и спектральные оценки: одна реализация (этап 4)
 
 Новая единственная реализация — `AI.SignalProcessing.Spectral` в ядре: `Analytic` / `Hilbert` (как `scipy.signal.hilbert`),
