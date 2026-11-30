@@ -544,6 +544,24 @@ public sealed partial class MathOneHomeRatchetTests
         s_survival);
 
     /// <summary>
+    /// Регрессия Кокса и STL по формуле: член частичного правдоподобия d·ln Σ exp(η), шаг Бреслоу d/Σ exp(η), трикуб
+    /// локальной регрессии (1 − u³)³. Было: внутри AI.Economics (Survival/CoxProportionalHazards,
+    /// Forecasting/StlDecomposition); стали <c>AI.Econometrics.CoxRegression</c> и <c>AI.Econometrics.Stl</c> (Д5),
+    /// Economics оставил записи клиентов, таблицу коэффициентов и толкования.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_coxStl = new(StringComparer.Ordinal)
+    {
+        ["src/AI.Econometrics/CoxRegression.cs"] = 2,
+        ["src/AI.Econometrics/Stl.cs"] = 1,
+    };
+
+    [Fact]
+    public void CoxAndStl_AreComputedInOneHome() => AssertRatchet(
+        "регрессия Кокса и STL — AI.Econometrics.CoxRegression / Stl",
+        new Regex(@"Math\.Pow\(\s*1(?:\.0)?\s*-\s*\(?\s*\w+\s*\*\s*\w+\s*\*\s*\w+\s*\)?\s*,\s*3\s*\)|\+=\s*\w*[dD]eaths?\s*/\s*\w*[rR]isk\w*|ll\s*-=\s*d\s*\*\s*Math\.Log"),
+        s_coxStl);
+
+    /// <summary>
     /// Минимум функции одной переменной: золотое сечение по формуле — (3 − √5)/2, (√5 − 1)/2 или 0,618…
     /// Было 3 копии (AI.DSP Brent internal, AI.Biology TreeLikelihood, AI.Physics DecayChain), стала одна —
     /// <c>AI.HighLevelFunctions.ScalarMinimizer</c>.

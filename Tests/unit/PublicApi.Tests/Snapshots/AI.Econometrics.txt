@@ -54,6 +54,24 @@ namespace AI.Econometrics
         public static AI.Econometrics.VecmResult ErrorCorrection(AI.DataStructs.Algebraic.Matrix data, int rank = 0, int lags = 1, System.Collections.Generic.IReadOnlyList<string>? names = null) { }
         public static AI.Econometrics.JohansenResult Johansen(AI.DataStructs.Algebraic.Matrix data, int lags = 1, System.Collections.Generic.IReadOnlyList<string>? names = null) { }
     }
+    public sealed record CoxFit : System.IEquatable<AI.Econometrics.CoxFit>
+    {
+        public CoxFit(double[] Beta, AI.DataStructs.Algebraic.Matrix? Covariance, double LogPartialLikelihood, int Iterations, double[] BaselineTimes, double[] BaselineCumulativeHazard, double ConcordanceIndex) { }
+        public double[] BaselineCumulativeHazard { get; init; }
+        public double[] BaselineTimes { get; init; }
+        public double[] Beta { get; init; }
+        public double ConcordanceIndex { get; init; }
+        public AI.DataStructs.Algebraic.Matrix? Covariance { get; init; }
+        public int Iterations { get; init; }
+        public double LogPartialLikelihood { get; init; }
+        public double[] PredictSurvival(System.Collections.Generic.IReadOnlyList<double> covariates) { }
+        public double RiskScore(System.Collections.Generic.IReadOnlyList<double> covariates) { }
+        public double StandardError(int j) { }
+    }
+    public static class CoxRegression
+    {
+        public static AI.Econometrics.CoxFit Fit(double[] covariates, System.Collections.Generic.IReadOnlyList<double> time, System.Collections.Generic.IReadOnlyList<bool> observed, int maxIterations = 50, double tolerance = 1E-09) { }
+    }
     public enum DeterministicTerms
     {
         None = 0,
@@ -560,6 +578,21 @@ namespace AI.Econometrics
         public static System.ValueTuple<double, double, double> DickeyFullerCriticalValues(AI.Econometrics.DeterministicTerms terms, int observations) { }
         public static double DickeyFullerPValue(double statistic, AI.Econometrics.DeterministicTerms terms) { }
         public static AI.Econometrics.UnitRootTest Kpss(AI.DataStructs.Algebraic.Vector series, AI.Econometrics.DeterministicTerms terms = 1, int lags = -1) { }
+    }
+    public static class Stl
+    {
+        public static AI.Econometrics.StlComponents Decompose(double[] series, int period, int seasonalSpan = 11, int trendSpan = 0, int robustIterations = 1) { }
+    }
+    public sealed record StlComponents : System.IEquatable<AI.Econometrics.StlComponents>
+    {
+        public StlComponents(double[] Trend, double[] Seasonal, double[] Remainder, double[] SeasonallyAdjusted, double TrendStrength, double SeasonalStrength, System.Collections.Generic.IReadOnlyList<int> Outliers) { }
+        public System.Collections.Generic.IReadOnlyList<int> Outliers { get; init; }
+        public double[] Remainder { get; init; }
+        public double[] Seasonal { get; init; }
+        public double SeasonalStrength { get; init; }
+        public double[] SeasonallyAdjusted { get; init; }
+        public double[] Trend { get; init; }
+        public double TrendStrength { get; init; }
     }
     public static class SyntheticControl
     {

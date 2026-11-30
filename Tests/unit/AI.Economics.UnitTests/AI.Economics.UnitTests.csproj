@@ -25,6 +25,8 @@
     <None Include="Golden\*.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- Эталоны МакКиннона (adf_crit, adf_p) живут с эталонами канона МНК: одна выгрузка, без копии -->
     <None Include="..\AIFramework.UnitTests\Golden\regression.json" Link="Golden\regression.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Эталоны анализа доживания (Каплан — Мейер, лог-ранг, Кокс): одна выгрузка с тестами ядра -->
+    <None Include="..\AIFramework.UnitTests\Golden\survival.json" Link="Golden\survival.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

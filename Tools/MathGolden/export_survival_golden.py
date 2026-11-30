@@ -4,7 +4,7 @@
 
 surv.txt — данные стенда разведки (domain/harness/economics-product/data): столбцы время, событие, группа, …
 Эталоны: Каплан — Мейер и интервал Гринвуда (лог-лог) на numpy (lifelines в окружении нет), scipy.stats.ecdf для кривой,
-scipy.stats.logrank для лог-рангового критерия, формулы размера выборки на scipy.stats.norm.
+scipy.stats.logrank для лог-рангового критерия, statsmodels PHReg (ties="breslow") для регрессии Кокса, формулы размера выборки на scipy.stats.norm.
 Результат: Tests/unit/AIFramework.UnitTests/Golden/survival.json.
 """
 import json
@@ -24,7 +24,7 @@ def arr(v):
 
 def main(path):
     S = np.loadtxt(path)
-    T, E, G = S[:, 0], S[:, 1] > 0, S[:, 2].astype(int)
+    T, E, G, X = S[:, 0], S[:, 1] > 0, S[:, 2].astype(int), S[:, 3:5]
     ts = np.unique(T[E])
     s, gw, surv, lo, hi, risk, ev = 1.0, 0.0, [], [], [], [], []
     z = stats.norm.ppf(0.975)
@@ -54,6 +54,18 @@ def main(path):
         'power': {'prop_n': float(np.ceil((za + zb) ** 2 * (0.1 * 0.9 + 0.11 * 0.89) / 0.01 ** 2)),
                   'means_n': float(np.ceil(2 * (za + zb) ** 2 * 30 ** 2 / 5 ** 2))},
     }
+    from statsmodels.duration.hazard_regression import PHReg
+    ph = PHReg(T, X, status=E.astype(int), ties='breslow').fit()
+    w = np.exp(X @ ph.params); cum = 0.0; h0 = []
+    for t in ts:
+        cum += ((T == t) & E).sum() / w[T >= t].sum(); h0.append(cum)
+    risk = X @ ph.params; conc = comp = 0.0
+    for i in range(len(T)):
+        if not E[i]: continue
+        mk = T > T[i]
+        comp += mk.sum(); conc += (risk[i] > risk[mk]).sum() + 0.5 * (np.abs(risk[i] - risk[mk]) < 1e-12).sum()
+    g['cox'] = {'x': [arr(r) for r in X], 'beta': arr(ph.params), 'se': arr(ph.bse), 'llf': float(ph.llf),
+                'baseline': arr(h0), 'concordance': float(conc / comp)}
     OUT.write_text(json.dumps(g, ensure_ascii=False, allow_nan=False), encoding='utf-8')
     print('written', OUT)
 

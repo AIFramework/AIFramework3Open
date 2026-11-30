@@ -6,6 +6,14 @@
 
 ## 2026-12-02
 
+### Регрессия Кокса и STL — в AI.Econometrics (Д5)
+
+Счёт регрессии Кокса (частичное правдоподобие, Бреслоу, Ньютон с ограничением шага, базовый риск, индекс Харрелла) и
+разложения STL перенесён из AI.Economics в AI.Econometrics: `CoxRegression.Fit` → `CoxFit`, `Stl.Decompose` →
+`StlComponents`. `Economics.Survival.CoxProportionalHazards` и `Economics.Forecasting.StlDecomposition` остались слоем
+записей клиентов, таблицы коэффициентов и толкований и считают через Econometrics; результаты не меняются (Кокс — statsmodels
+`PHReg(ties="breslow")` до 1e-12).
+
 ### Анализ доживания и мощность — в ядре (Д5)
 
 Каплан — Мейер (интервал Гринвуда в лог-лог шкале), лог-ранговый критерий и размер выборки / минимальный обнаруживаемый
