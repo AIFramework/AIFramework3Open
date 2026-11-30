@@ -6,6 +6,15 @@
 
 ## 2026-12-02
 
+### Анализ доживания и мощность — в ядре (Д5)
+
+Каплан — Мейер (интервал Гринвуда в лог-лог шкале), лог-ранговый критерий и размер выборки / минимальный обнаруживаемый
+эффект перенесены из AI.Economics в ядро: `AI.Statistics.SurvivalAnalysis` (`KaplanMeier` → `KaplanMeierCurve`, `LogRank`)
+и `AI.Statistics.PowerAnalysis`. Классы Economics (`Survival.KaplanMeier`, `Experiments.ExperimentDesign`) остались слоем
+наблюдений клиентов, трафика и толкований и считают через ядро; результаты не меняются (сверка: КМ — numpy и
+`scipy.stats.ecdf` до 1e-14, лог-ранг — `scipy.stats.logrank` до 1e-12). Новое: `KaplanMeier.Curve` — кривая в виде
+результата ядра.
+
 ### Изменение размера изображений: полифазный ресемплер (Р12)
 
 Один путь ресайза — `AI.ComputerVision.ImageResize` (матрица, тензор, `SKBitmap`) на новом `AI.DSP.Multirate.PolyphaseResize`:

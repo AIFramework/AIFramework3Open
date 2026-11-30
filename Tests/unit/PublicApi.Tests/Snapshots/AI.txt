@@ -1540,6 +1540,20 @@ namespace AI.Statistics
     {
         public static int Poisson(double u, double lambda) { }
     }
+    public sealed record KaplanMeierCurve : System.IEquatable<AI.Statistics.KaplanMeierCurve>
+    {
+        public KaplanMeierCurve(double[] Times, double[] Survival, double[] Lower, double[] Upper, double[] AtRisk, double[] Events, double MedianSurvivalTime, double ConfidenceLevel) { }
+        public double[] AtRisk { get; init; }
+        public double ConfidenceLevel { get; init; }
+        public double[] Events { get; init; }
+        public double[] Lower { get; init; }
+        public double MedianSurvivalTime { get; init; }
+        public double[] Survival { get; init; }
+        public double[] Times { get; init; }
+        public double[] Upper { get; init; }
+        public double RestrictedMeanSurvival(double tau) { }
+        public double SurvivalAt(double time) { }
+    }
     public sealed class LeastSquaresFit
     {
         public LeastSquaresFit() { }
@@ -1608,6 +1622,12 @@ namespace AI.Statistics
         public static AI.Statistics.LeastSquaresFit Fit(AI.DataStructs.Algebraic.Matrix design, AI.DataStructs.Algebraic.Vector response, AI.Statistics.LeastSquaresOptions? options = null) { }
         public static System.Collections.Generic.IReadOnlyList<AI.Statistics.LeastSquaresFit> FitMany(AI.DataStructs.Algebraic.Matrix design, System.Collections.Generic.IReadOnlyList<AI.DataStructs.Algebraic.Vector> responses, AI.Statistics.LeastSquaresOptions? options = null) { }
         public static AI.Statistics.RidgeSelection SelectRidge(AI.DataStructs.Algebraic.Matrix design, AI.DataStructs.Algebraic.Vector response, AI.Statistics.LeastSquaresOptions? options = null, System.Collections.Generic.IReadOnlyList<double>? candidates = null) { }
+    }
+    public static class PowerAnalysis
+    {
+        public static double MinimumDetectableDifference(double p1, int perGroup, double alpha = 0.05, double power = 0.8) { }
+        public static int SampleSizeForMeans(double delta, double standardDeviation, double alpha = 0.05, double power = 0.8) { }
+        public static int SampleSizeForProportions(double p1, double p2, double alpha = 0.05, double power = 0.8) { }
     }
     [System.Serializable]
     public class Quantile
@@ -1941,6 +1961,14 @@ namespace AI.Statistics
         [System.Obsolete("Используйте CalcVariance (латинская С). Метод оставлен для обратной совместимости" +
             ".", false)]
         public static double СalcVariance(AI.DataStructs.Algebraic.IAlgebraicStructure<double> array) { }
+    }
+    public static class SurvivalAnalysis
+    {
+        public static AI.Statistics.KaplanMeierCurve KaplanMeier(System.Collections.Generic.IReadOnlyList<double> time, System.Collections.Generic.IReadOnlyList<bool> observed, double confidenceLevel = 0.95) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "ChiSquare",
+                "PValue"})]
+        public static System.ValueTuple<double, double> LogRank(System.Collections.Generic.IReadOnlyList<double> time, System.Collections.Generic.IReadOnlyList<bool> observed, System.Collections.Generic.IReadOnlyList<int> group, int groupA = 0, int groupB = 1) { }
     }
     public static class WeightedStatistics
     {

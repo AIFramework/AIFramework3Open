@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
-using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 using AI.Insights;
 
@@ -20,36 +20,35 @@ namespace AI.Economics.Survival;
 /// </remarks>
 public sealed partial class KaplanMeier
 {
-    private double[] _times = [];
-    private double[] _survival = [];
-    private double[] _lower = [];
-    private double[] _upper = [];
-    private double[] _atRisk = [];
-    private double[] _events = [];
+    // Счёт — AI.Statistics.SurvivalAnalysis (единственная реализация); здесь — наблюдения клиентов и толкование
+    private KaplanMeierCurve _curve = new([], [], [], [], [], [], double.NaN, 0.95);
 
     /// <summary>Моменты событий, по возрастанию.</summary>
-    public Vector Times => new(_times);
+    public Vector Times => new(_curve.Times);
 
     /// <summary>Оценка доли доживших в моменты событий.</summary>
-    public Vector SurvivalCurve => new(_survival);
+    public Vector SurvivalCurve => new(_curve.Survival);
 
     /// <summary>Нижняя граница доверительного интервала (лог-логарифмическое преобразование).</summary>
-    public Vector Lower => new(_lower);
+    public Vector Lower => new(_curve.Lower);
 
     /// <summary>Верхняя граница доверительного интервала.</summary>
-    public Vector Upper => new(_upper);
+    public Vector Upper => new(_curve.Upper);
 
     /// <summary>Число клиентов под риском в каждый момент события.</summary>
-    public Vector AtRisk => new(_atRisk);
+    public Vector AtRisk => new(_curve.AtRisk);
 
     /// <summary>Число событий в каждый момент.</summary>
-    public Vector Events => new(_events);
+    public Vector Events => new(_curve.Events);
 
     /// <summary>Медианное время жизни; <c>NaN</c>, если кривая не опустилась до 0,5.</summary>
-    public double MedianSurvivalTime { get; private set; } = double.NaN;
+    public double MedianSurvivalTime => _curve.MedianSurvivalTime;
 
     /// <summary>Уровень доверия интервалов.</summary>
-    public double ConfidenceLevel { get; private set; } = 0.95;
+    public double ConfidenceLevel => _curve.ConfidenceLevel;
+
+    /// <summary>Кривая в виде результата ядра.</summary>
+    public KaplanMeierCurve Curve => _curve;
 
     /// <summary>Строит оценку по наблюдениям.</summary>
     /// <param name="data">Наблюдения дожития.</param>
@@ -61,73 +60,13 @@ public sealed partial class KaplanMeier
         ArgumentNullException.ThrowIfNull(data);
         if (data.Count == 0) throw new ArgumentException("Пустая выборка.", nameof(data));
 
-        ConfidenceLevel = confidenceLevel;
-        double z = EconMath.NormalInv(1.0 - ((1.0 - confidenceLevel) / 2.0));
-
-        List<SurvivalRecord> ordered = [.. data.OrderBy(r => r.Time)];
-        double[] distinct = [.. ordered.Where(r => r.Event).Select(r => r.Time).Distinct().OrderBy(t => t)];
-
-        var times = new List<double>(distinct.Length);
-        var surv = new List<double>(distinct.Length);
-        var lo = new List<double>(distinct.Length);
-        var hi = new List<double>(distinct.Length);
-        var risk = new List<double>(distinct.Length);
-        var evt = new List<double>(distinct.Length);
-
-        double s = 1.0;
-        double greenwood = 0;
-
-        foreach (double t in distinct)
-        {
-            int n = ordered.Count(r => r.Time >= t);
-            int d = ordered.Count(r => r.Event && Math.Abs(r.Time - t) < 1e-12);
-            if (n <= 0) continue;
-
-            s *= 1.0 - ((double)d / n);
-            if (n > d) greenwood += (double)d / (n * (double)(n - d));
-
-            times.Add(t);
-            surv.Add(s);
-            risk.Add(n);
-            evt.Add(d);
-
-            // Лог-логарифмическое преобразование: интервал не выходит за [0; 1]
-            if (s is > 0 and < 1 && greenwood > 0)
-            {
-                double lnS = Math.Log(s);
-                double se = Math.Sqrt(greenwood) / Math.Abs(lnS);
-                double half = z * se;
-                lo.Add(Math.Pow(s, Math.Exp(half)));
-                hi.Add(Math.Pow(s, Math.Exp(-half)));
-            }
-            else
-            {
-                lo.Add(s);
-                hi.Add(s);
-            }
-        }
-
-        _times = [.. times];
-        _survival = [.. surv];
-        _lower = [.. lo];
-        _upper = [.. hi];
-        _atRisk = [.. risk];
-        _events = [.. evt];
-
-        MedianSurvivalTime = double.NaN;
-        for (int i = 0; i < _survival.Length; i++)
-            if (_survival[i] <= 0.5) { MedianSurvivalTime = _times[i]; break; }
+        _curve = SurvivalAnalysis.KaplanMeier([.. data.Select(r => r.Time)], [.. data.Select(r => r.Event)], confidenceLevel);
     }
 
     /// <summary>Значение кривой доживания в произвольный момент (ступенчатая функция).</summary>
     /// <param name="time">Момент времени.</param>
     /// <returns>Доля доживших.</returns>
-    public double SurvivalAt(double time)
-    {
-        double s = 1.0;
-        for (int i = 0; i < _times.Length && _times[i] <= time; i++) s = _survival[i];
-        return s;
-    }
+    public double SurvivalAt(double time) => _curve.SurvivalAt(time);
 
     /// <summary>
     /// Ограниченное среднее время жизни — площадь под кривой до момента
@@ -135,21 +74,7 @@ public sealed partial class KaplanMeier
     /// </summary>
     /// <param name="tau">Правая граница интегрирования.</param>
     /// <returns>Ожидаемое время жизни на отрезке [0; tau].</returns>
-    public double RestrictedMeanSurvival(double tau)
-    {
-        double area = 0;
-        double prevTime = 0;
-        double prevS = 1.0;
-
-        for (int i = 0; i < _times.Length && _times[i] <= tau; i++)
-        {
-            area += prevS * (_times[i] - prevTime);
-            prevTime = _times[i];
-            prevS = _survival[i];
-        }
-
-        return area + (prevS * Math.Max(tau - prevTime, 0));
-    }
+    public double RestrictedMeanSurvival(double tau) => _curve.RestrictedMeanSurvival(tau);
 
     /// <summary>
     /// Лог-ранговый критерий сравнения кривых двух групп.
@@ -164,37 +89,6 @@ public sealed partial class KaplanMeier
     {
         ArgumentNullException.ThrowIfNull(data);
 
-        List<SurvivalRecord> a = [.. data.Where(r => r.Group == groupA)];
-        List<SurvivalRecord> b = [.. data.Where(r => r.Group == groupB)];
-        if (a.Count == 0 || b.Count == 0) return (0, 1);
-
-        double[] eventTimes = [.. data.Where(r => r.Event).Select(r => r.Time).Distinct().OrderBy(t => t)];
-
-        double observedA = 0, expectedA = 0, variance = 0;
-
-        foreach (double t in eventTimes)
-        {
-            int nA = a.Count(r => r.Time >= t);
-            int nB = b.Count(r => r.Time >= t);
-            int n = nA + nB;
-            if (n <= 1) continue;
-
-            int dA = a.Count(r => r.Event && Math.Abs(r.Time - t) < 1e-12);
-            int dB = b.Count(r => r.Event && Math.Abs(r.Time - t) < 1e-12);
-            int d = dA + dB;
-            if (d == 0) continue;
-
-            observedA += dA;
-            expectedA += (double)d * nA / n;
-            variance += (double)d * nA * nB * (n - d) / ((double)n * n * (n - 1));
-        }
-
-        if (variance <= 0) return (0, 1);
-
-        double chi = (observedA - expectedA) * (observedA - expectedA) / variance;
-
-        // Для одной степени свободы p = 2 (1 - Ф(sqrt(chi))) — точное выражение
-        double p = Distributions.NormalPValue(Math.Sqrt(chi));
-        return (chi, EconMath.Clamp(p, 0, 1));
+        return SurvivalAnalysis.LogRank([.. data.Select(r => r.Time)], [.. data.Select(r => r.Event)], [.. data.Select(r => r.Group)], groupA, groupB);
     }
 }

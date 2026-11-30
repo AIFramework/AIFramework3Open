@@ -3027,6 +3027,7 @@ namespace AI.Economics.Survival
         public KaplanMeier() { }
         public AI.DataStructs.Algebraic.Vector AtRisk { get; }
         public double ConfidenceLevel { get; }
+        public AI.Statistics.KaplanMeierCurve Curve { get; }
         public AI.DataStructs.Algebraic.Vector Events { get; }
         public AI.DataStructs.Algebraic.Vector Lower { get; }
         public double MedianSurvivalTime { get; }

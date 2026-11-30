@@ -527,6 +527,23 @@ public sealed partial class MathOneHomeRatchetTests
         s_skiaResize);
 
     /// <summary>
+    /// Анализ доживания и мощность по формуле: слагаемое Гринвуда d/(n·(n − d)), дисперсия лог-ранга n·n·(n − 1),
+    /// дисперсия разницы долей p₁q₁ + p₂q₂. Было: Каплан — Мейер, лог-ранг и размер выборки внутри AI.Economics
+    /// (Survival/KaplanMeier, Experiments/ExperimentDesign); стали <c>AI.Statistics.SurvivalAnalysis</c> и
+    /// <c>PowerAnalysis</c> в ядре (Д5), Economics оставил наблюдения клиентов и толкования.
+    /// </summary>
+    private static readonly Dictionary<string, int> s_survival = new(StringComparer.Ordinal)
+    {
+        ["src/AI/Statistics/SurvivalAnalysis.cs"] = 4,
+    };
+
+    [Fact]
+    public void SurvivalAndPower_AreComputedInOneHome() => AssertRatchet(
+        "Каплан — Мейер, лог-ранг, размер выборки — AI.Statistics.SurvivalAnalysis / PowerAnalysis",
+        new Regex(@"\w+\s*/\s*\(\s*\w+\s*\*\s*\(double\)\s*\(\s*\w+\s*-\s*\w+\s*\)\s*\)|\(double\)\s*\w+\s*\*\s*\w+\s*\*\s*\(\s*\w+\s*-\s*1\s*\)|\(\s*\w+\s*\*\s*\(\s*1(?:\.0)?\s*-\s*\w+\s*\)\s*\)\s*\+\s*\(\s*\w+\s*\*\s*\(\s*1(?:\.0)?\s*-\s*\w+\s*\)\s*\)"),
+        s_survival);
+
+    /// <summary>
     /// Минимум функции одной переменной: золотое сечение по формуле — (3 − √5)/2, (√5 − 1)/2 или 0,618…
     /// Было 3 копии (AI.DSP Brent internal, AI.Biology TreeLikelihood, AI.Physics DecayChain), стала одна —
     /// <c>AI.HighLevelFunctions.ScalarMinimizer</c>.

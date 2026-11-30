@@ -1,6 +1,6 @@
 using System;
 using AI.Insights;
-using AI.Econometrics.Numerics;
+using AI.Statistics;
 
 namespace AI.Economics.Experiments;
 
@@ -119,14 +119,7 @@ public static class ExperimentDesign
 
         double adjustedAlpha = AdjustAlpha(alpha, variants);
         double treatmentRate = Math.Min(baselineRate * (1 + relativeEffect), 0.999999);
-
-        double za = EconMath.NormalInv(1 - (adjustedAlpha / 2));
-        double zb = EconMath.NormalInv(power);
-
-        double variance = (baselineRate * (1 - baselineRate)) + (treatmentRate * (1 - treatmentRate));
-        double delta = treatmentRate - baselineRate;
-
-        int perVariant = (int)Math.Ceiling(Math.Pow(za + zb, 2) * variance / (delta * delta));
+        int perVariant = PowerAnalysis.SampleSizeForProportions(baselineRate, treatmentRate, adjustedAlpha, power);
 
         return Build(baselineRate, relativeEffect, alpha, adjustedAlpha, power,
             perVariant, variants, dailyTraffic, isContinuous: false);
@@ -153,12 +146,7 @@ public static class ExperimentDesign
             throw new ArgumentException("Эффект должен быть положительным.", nameof(relativeEffect));
 
         double adjustedAlpha = AdjustAlpha(alpha, variants);
-        double za = EconMath.NormalInv(1 - (adjustedAlpha / 2));
-        double zb = EconMath.NormalInv(power);
-        double delta = Math.Abs(baselineMean * relativeEffect);
-
-        int perVariant = (int)Math.Ceiling(
-            2 * Math.Pow(za + zb, 2) * standardDeviation * standardDeviation / (delta * delta));
+        int perVariant = PowerAnalysis.SampleSizeForMeans(Math.Abs(baselineMean * relativeEffect), standardDeviation, adjustedAlpha, power);
 
         return Build(baselineMean, relativeEffect, alpha, adjustedAlpha, power,
             perVariant, variants, dailyTraffic, isContinuous: true);
@@ -185,18 +173,7 @@ public static class ExperimentDesign
         if (perVariant < 2)
             throw new ArgumentException("Размер группы должен быть не меньше двух.", nameof(perVariant));
 
-        double za = EconMath.NormalInv(1 - (alpha / 2));
-        double zb = EconMath.NormalInv(power);
-        double delta = 0;
-
-        for (int iteration = 0; iteration < 8; iteration++)
-        {
-            double treatment = EconMath.Clamp(baselineRate + delta, 1e-6, 1 - 1e-6);
-            double variance = (baselineRate * (1 - baselineRate)) + (treatment * (1 - treatment));
-            delta = (za + zb) * Math.Sqrt(variance / perVariant);
-        }
-
-        return delta / baselineRate;
+        return PowerAnalysis.MinimumDetectableDifference(baselineRate, perVariant, alpha, power) / baselineRate;
     }
 
     private static double AdjustAlpha(double alpha, int variants) =>
