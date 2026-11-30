@@ -7,6 +7,7 @@ namespace AI.ML.Clustering;
 /// <summary>
 /// Дерево поиска ближайшего соседа BallTree
 /// </summary>
+[System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). Это KD-дерево под именем дерева шаров; использовал его только FastKMeans, и тот выбрасывал результат.")]
 public class BallTree
 {
     private readonly BallTreeNode _root;
@@ -132,6 +133,7 @@ public class BallTree
 /// Ветвь дерева гиперсфер
 /// </summary>
 [Serializable]
+[System.Obsolete("Узел устаревшего AI.ML.Clustering.BallTree.")]
 public class BallTreeNode
 {
     /// <summary>

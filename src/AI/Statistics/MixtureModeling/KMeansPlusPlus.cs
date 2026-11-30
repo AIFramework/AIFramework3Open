@@ -38,25 +38,9 @@ public static class KMeansPlusPlus
 
         for (int c = 1; c < k; c++)
         {
-            double total = 0;
-            for (int i = 0; i < n; i++) total += d2[i];
-            if (total <= 0)
-            {
-                // все точки уже совпадают с выбранными центрами — добираем случайными
-                centers[c] = data[rng.Next(n)].Clone();
-                continue;
-            }
-
-            double u = rng.NextDouble() * total;
-            double acc = 0;
-            int picked = n - 1;
-            for (int i = 0; i < n; i++)
-            {
-                acc += d2[i];
-                if (acc >= u) { picked = i; break; }
-            }
-
-            centers[c] = data[picked].Clone();
+            // Выбор пропорционально D² — канон взвешенного выбора ядра; все D² нулевые (точки совпали с центрами) —
+            // равномерно
+            centers[c] = data[RandomItemSelection.GetIndex(new Vector(d2), rng)].Clone();
             for (int i = 0; i < n; i++)
             {
                 double cand = AI.Distances.BaseDist.SquaredEuclidean(data[i], centers[c]);

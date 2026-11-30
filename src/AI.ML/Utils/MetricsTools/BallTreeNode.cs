@@ -9,6 +9,7 @@ namespace AI.ML.Utils.MetricsTools;
 /// Узел Ball-дерева, представляющий подмножество точек и их меток
 /// </summary>
 [Serializable]
+[System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). Дерево без вызовов; отсечение по неравенству треугольника неверно с квадратом расстояния, а точки на одинаковом расстоянии от центра зацикливают построение.")]
 public class BallTreeNode
 {
     /// <summary>

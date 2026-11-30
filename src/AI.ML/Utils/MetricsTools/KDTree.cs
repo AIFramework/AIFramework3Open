@@ -9,6 +9,7 @@ namespace AI.ML.Utils.MetricsTools;
 /// kd-дерево, метод ускорения ближ. соседа, эффективен на малых размерностях
 /// </summary>
 [Serializable]
+[System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). KD-дерево без вызовов.")]
 public class KDTree
 {
     /// <summary>

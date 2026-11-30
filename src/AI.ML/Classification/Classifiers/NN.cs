@@ -86,22 +86,14 @@ public class NN : IClassifier
     /// <param name="inp">Вход</param>
     public int Classify(Vector inp)
     {
+        if (_classes.Count == 0)
+            return -1;
 
-        double _stMin = 1e+300, _st;
-        int output = -1;
-
-        for (int i = 0; i < _classes.Count; i++)
-        {
-            _st = Dist(inp, _classes[i].Features); // Вычисление билжайшего центра
-            if (_st < _stMin)
-            {
-                _stMin = _st;
-                output = _classes[i].ClassMark;
-            }
-        }
-
-
-        return output;
+        // Ближайший эталон — канон поиска соседей (k = 1); при равных расстояниях — первый добавленный
+        var distances = new double[_classes.Count];
+        for (int i = 0; i < distances.Length; i++)
+            distances[i] = Dist(inp, _classes[i].Features);
+        return _classes[AI.ML.Utils.MetricsTools.NearestNeighbors.TopK(distances, 1)[0]].ClassMark;
     }
     /// <summary>
     /// Добавить класс

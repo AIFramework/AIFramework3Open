@@ -211,18 +211,20 @@ public static class MlModule
         return new ScriptHandle(ClassifierHandle, model, $"SVM ({kernel}), C={c}, опорных векторов: {model.SupportVectors.Length}");
     }
 
-    [ScriptFn("linear_cls", "Линейный классификатор (двухклассовый)", Returns = ClassifierHandle,
-        Example = "ml.linear_cls(x, y)")]
+    [ScriptFn("linear_cls", "Линейный классификатор (двухклассовый): логистическая регрессия с L2-штрафом, как sklearn LogisticRegression", Returns = ClassifierHandle,
+        Example = "ml.linear_cls(x, y, c: 1.0)")]
     public static ScriptHandle LinearClassifier(
         [ScriptParam("матрица объект × признак")] Matrix data,
         [ScriptParam("метки классов: ровно два значения")] Vector labels,
-        [ScriptParam("скорость обучения")] double lr = 0.01,
-        [ScriptParam("число эпох")] int epochs = 10)
+        [ScriptParam("обратная сила L2-штрафа C (гребень 1/C)")] double c = 1.0)
     {
         Prepare(data, labels, "ml.linear_cls", out Vector[] rows, out int[] classes);
         RequireBinary(classes, "ml.linear_cls");
 
-        var model = new LinearClassifierBinarry(data.Width) { LearningRate = lr, EpochesToPass = epochs };
+        if (!(c > 0))
+            throw new ScriptError(DiagnosticCodes.BadOperand, "ml.linear_cls: C должно быть положительным");
+
+        var model = new LinearClassifierBinarry(data.Width) { C = c };
         model.Train(rows, classes);
 
         return new ScriptHandle(ClassifierHandle, model, $"линейный, признаков: {data.Width}");

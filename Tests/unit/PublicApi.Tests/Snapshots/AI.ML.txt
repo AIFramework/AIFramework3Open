@@ -55,12 +55,16 @@ namespace AI.ML.Classification
     {
         public BayesianClassifier() { }
         public BayesianClassifier(int nInp, int nOutp) { }
+        public AI.DataStructs.Algebraic.Vector[] Means { get; set; }
+        public AI.DataStructs.Algebraic.Vector Priors { get; set; }
+        public AI.DataStructs.Algebraic.Vector[] Stds { get; set; }
         public int Classify(AI.DataStructs.Algebraic.Vector inp) { }
         public AI.DataStructs.Algebraic.Vector ClassifyProbVector(AI.DataStructs.Algebraic.Vector inp) { }
         public void Save(System.IO.Stream stream) { }
         public void Save(string path) { }
         public void Train(AI.ML.DataHandling.DataSets.VectorDataset dataset) { }
         public void Train(AI.DataStructs.Algebraic.Vector[] features, int[] classes) { }
+        public static AI.ML.Classification.BayesianClassifier Load(string path) { }
     }
     [System.Serializable]
     public class CorrelationClassifier : AI.DataStructs.IAlgorithm, AI.DataStructs.IEstimator<AI.DataStructs.Algebraic.Vector, int>, AI.DataStructs.ISavable, AI.ML.Classification.IClassifier
@@ -102,13 +106,20 @@ namespace AI.ML.Classification
     {
         public LinearClassifierBinarry(int dim) { }
         public double C { get; set; }
+        public AI.DataStructs.Algebraic.Vector Coefficients { get; set; }
+        [System.Obsolete("Не используется: обучение — метод Ньютона логита (BinaryLogit).")]
         public int EpochesToPass { get; set; }
+        [System.Obsolete("Не используется: штраф задаёт C (гребень 1/C).")]
         public double L1 { get; set; }
+        [System.Obsolete("Не используется: штраф задаёт C (гребень 1/C).")]
         public double L2 { get; set; }
+        [System.Obsolete("Не используется: обучение — метод Ньютона логита (BinaryLogit).")]
         public double LearningRate { get; set; }
+        [System.Obsolete("Не используется: обучение — метод Ньютона логита (BinaryLogit).")]
         public double MinimalMargin { get; set; }
         public override int Classify(AI.DataStructs.Algebraic.Vector inp) { }
         public override AI.DataStructs.Algebraic.Vector ClassifyProbVector(AI.DataStructs.Algebraic.Vector inp) { }
+        public double Probability(AI.DataStructs.Algebraic.Vector inp) { }
         public override void Train(AI.DataStructs.Algebraic.Vector[] features, int[] classes) { }
     }
     [System.Serializable]
@@ -261,12 +272,15 @@ namespace AI.ML.Classification.LinearModelTools
 }
 namespace AI.ML.Clustering
 {
+    [System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). Это KD-дерево под именем дерева" +
+        " шаров; использовал его только FastKMeans, и тот выбрасывал результат.")]
     public class BallTree
     {
         public BallTree(AI.DataStructs.Algebraic.Vector[] dataset) { }
         public double NearestDistanceToCentroids(AI.DataStructs.Algebraic.Vector point, AI.DataStructs.Algebraic.Vector[] centroids) { }
         public AI.DataStructs.Algebraic.Vector NearestNeighbor(AI.DataStructs.Algebraic.Vector point) { }
     }
+    [System.Obsolete("Узел устаревшего AI.ML.Clustering.BallTree.")]
     [System.Serializable]
     public class BallTreeNode
     {
@@ -336,20 +350,32 @@ namespace AI.ML.Clustering
     [System.Serializable]
     public class KohonenNet : AI.DataStructs.IAlgorithm, AI.ML.Clustering.IClustering
     {
+        [System.Obsolete("Не используется: классификация SOM — по ближайшему весу нейрона.")]
         public AI.DataStructs.Algebraic.Vector bias;
         public KohonenNet(int clusters, int inpDim, int seed = 1) { }
+        public KohonenNet(int rows, int columns, int inpDim, int seed) { }
         public AI.DataStructs.Algebraic.Vector[] Centroids { get; set; }
         public AI.ML.Clustering.Cluster[] Clusters { get; }
+        public int Columns { get; }
         public System.Func<AI.DataStructs.Algebraic.Vector, AI.DataStructs.Algebraic.Vector, double> DistanceFunction { get; set; }
         public double Eta0 { get; set; }
-        public double EtaFinal { get; }
+        public double EtaFinal { get; set; }
+        [System.Obsolete("Не используется: карта обучается в исходных координатах.")]
         public AI.DataStructs.Algebraic.Vector Mean { get; }
+        public int Rows { get; }
+        public double Sigma0 { get; set; }
+        public double SigmaFinal { get; set; }
+        [System.Obsolete("Не используется: карта обучается в исходных координатах.")]
         public AI.DataStructs.Algebraic.Vector Std { get; }
         public int Steps { get; set; }
         public int Classify(AI.DataStructs.Algebraic.Vector vector) { }
         public int[] Classify(System.Collections.Generic.IEnumerable<AI.DataStructs.Algebraic.Vector> vectors) { }
         public int ClassifyAndTrain(AI.DataStructs.Algebraic.Vector vect) { }
         public AI.DataStructs.Algebraic.Vector[] GetOriginalCentroids() { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Row",
+                "Column"})]
+        public System.ValueTuple<int, int> GridPosition(int unit) { }
         public void Train(AI.DataStructs.Algebraic.Vector[] datasetInp, int param) { }
     }
 }
@@ -889,6 +915,9 @@ namespace AI.ML.SequenceAnalysis.SeqPredict
 }
 namespace AI.ML.Utils.MetricsTools
 {
+    [System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). Дерево без вызовов; отсечение п" +
+        "о неравенству треугольника неверно с квадратом расстояния, а точки на одинаковом" +
+        " расстоянии от центра зацикливают построение.")]
     [System.Serializable]
     public class BallTreeNode
     {
@@ -921,6 +950,7 @@ namespace AI.ML.Utils.MetricsTools
         public AI.ML.Utils.MetricsTools.KDNode Left { get; set; }
         public AI.ML.Utils.MetricsTools.KDNode Right { get; set; }
     }
+    [System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). KD-дерево без вызовов.")]
     [System.Serializable]
     public class KDTree
     {
@@ -928,6 +958,10 @@ namespace AI.ML.Utils.MetricsTools
         public System.Func<AI.DataStructs.Algebraic.Vector, AI.DataStructs.Algebraic.Vector, double> Dist { get; set; }
         public AI.ML.Utils.MetricsTools.KDNode Root { get; }
         public AI.ML.Utils.MetricsTools.KDNode NearestNeighbor(double[] point, int depth = 0, AI.ML.Utils.MetricsTools.KDNode best = null) { }
+    }
+    public static class NearestNeighbors
+    {
+        public static int[] TopK(System.ReadOnlySpan<double> distances, int k) { }
     }
 }
 namespace AI.ML.Utils.NeuralSymbolic

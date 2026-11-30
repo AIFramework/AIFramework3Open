@@ -228,6 +228,23 @@ public static class BinaryLogit
     /// <summary>Логистическая функция 1/(1 + e⁻ˣ) без переполнения.</summary>
     public static double Logistic(double x) => StatUtils.Logistic(x);
 
+    /// <summary>
+    /// Вероятность единицы для объекта по коэффициентам модели со свободным членом первым: σ(β₀ + Σ βⱼ·xⱼ).
+    /// </summary>
+    /// <param name="coefficients">[β₀, β₁, …, β_d] — свободный член и веса признаков.</param>
+    /// <param name="features">Признаки объекта (d штук).</param>
+    /// <exception cref="ArgumentException">Длины не согласованы.</exception>
+    public static double Probability(Vector coefficients, Vector features)
+    {
+        ArgumentNullException.ThrowIfNull(coefficients);
+        ArgumentNullException.ThrowIfNull(features);
+        if (coefficients.Count != features.Count + 1)
+            throw new ArgumentException($"Коэффициентов {coefficients.Count}, признаков {features.Count}: нужно на один больше", nameof(features));
+
+        ReadOnlySpan<double> weights = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(coefficients)[1..];
+        return StatUtils.Logistic(coefficients[0] + Vector.Dot(weights, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(features)));
+    }
+
     // ln σ(x) = −ln(1 + e⁻ˣ), устойчиво на хвостах
     private static double LogLogistic(double x) => x >= 0 ? -Math.Log(1 + Math.Exp(-x)) : x - Math.Log(1 + Math.Exp(x));
 }

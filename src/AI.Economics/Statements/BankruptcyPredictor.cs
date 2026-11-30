@@ -505,11 +505,7 @@ public sealed class BankruptcyPredictor
     private double Probability(Vector scaled)
     {
         if (_logistic is not null)
-        {
-            double index = _logistic.Coefficients[0];
-            for (int j = 0; j < scaled.Count; j++) index += _logistic.Coefficients[j + 1] * scaled[j];
-            return BinaryLogit.Logistic(index);
-        }
+            return BinaryLogit.Probability(_logistic.Coefficients, scaled);
 
         if (_classifier is null) throw new InvalidOperationException("Сначала обучите модель.");
 

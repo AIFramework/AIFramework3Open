@@ -51,9 +51,9 @@ public static partial class MlDemoRunner
                 int epochs = Math.Max(5, (int)N("epochs", 40));
                 int ds = (int)N("dataset", 0);
                 (var feats, var labels) = MakeClassificationData(n, seed, ds);
-                var cls = new LinearClassifierBinarry(2) { EpochesToPass = epochs, LearningRate = 0.02 };
+                var cls = new LinearClassifierBinarry(2) { C = 1 };
                 cls.Train(feats, labels);
-                RunClassifierDemo(cv, cls, feats, labels, $"Линейный классификатор  —  {epochs} эпох", ds, out textOut, out plotly);
+                RunClassifierDemo(cv, cls, feats, labels, $"Линейный классификатор (логит, C = 1)", ds, out textOut, out plotly);
                 break;
             }
             case "svm_binary":

@@ -2,6 +2,7 @@
 using AI.DataStructs.Algebraic;
 using AI.ML.Classification;
 using AI.ML.DataHandling.DataSets;
+using AI.ML.Utils.MetricsTools;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -264,68 +265,15 @@ public class KNNCl : IClassifier
     }
 
     /// <summary>
-    /// Частичная сортировка: переупорядочивает _idxBuf так, что первые k элементов —
-    /// индексы k ближайших точек в произвольном порядке. O(n log k).
-    /// Возвращает расстояние до k-го ближайшего соседа.
+    /// Первые k элементов _idxBuf — номера k ближайших точек по возрастанию расстояния (канон
+    /// <see cref="NearestNeighbors.TopK"/>). Возвращает расстояние до k-го соседа.
     /// </summary>
     private double GetKthDist(int k)
     {
-        // Min-heap на k элементах -> быстрее полного Sort при k << n
-        double[] dist = _distBuf;
-        int[]    idx  = _idxBuf;
-        int n = _count;
-
-        // Инициализируем первые k элементов в max-heap (по расстоянию)
-        // Heap: idx[0..k-1], ключ — dist[idx[i]]
-        int[] heap = new int[k];
-        for (int i = 0; i < k; i++) heap[i] = idx[i];
-        BuildMaxHeap(heap, dist, k);
-
-        // Обрабатываем оставшиеся n-k точек
-        for (int i = k; i < n; i++)
-        {
-            if (dist[idx[i]] < dist[heap[0]])
-            {
-                heap[0] = idx[i];
-                SiftDown(heap, dist, 0, k);
-            }
-        }
-
-        // Перекладываем heap -> _idxBuf[0..k-1]
-        for (int i = 0; i < k; i++) idx[i] = heap[i];
-
-        // Находим максимальное расстояние среди k соседей (= k-е расстояние)
-        double kthDist = 0;
-        for (int i = 0; i < k; i++)
-            if (dist[idx[i]] > kthDist) kthDist = dist[idx[i]];
-
+        int[] nearest = NearestNeighbors.TopK(_distBuf.AsSpan(0, _count), k);
+        nearest.CopyTo(_idxBuf, 0);
+        double kthDist = _distBuf[nearest[^1]];
         return kthDist < 1e-12 ? 1e-12 : kthDist;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void BuildMaxHeap(int[] heap, double[] dist, int k)
-    {
-        for (int i = k / 2 - 1; i >= 0; i--)
-            SiftDown(heap, dist, i, k);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void SiftDown(int[] heap, double[] dist, int root, int k)
-    {
-        while (true)
-        {
-            int largest = root;
-            int left    = 2 * root + 1;
-            int right   = 2 * root + 2;
-
-            if (left  < k && dist[heap[left]]  > dist[heap[largest]]) largest = left;
-            if (right < k && dist[heap[right]] > dist[heap[largest]]) largest = right;
-
-            if (largest == root) break;
-
-            (heap[root], heap[largest]) = (heap[largest], heap[root]);
-            root = largest;
-        }
     }
 
     private void EnsureBuffers()

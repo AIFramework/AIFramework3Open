@@ -1,132 +1,123 @@
+using AI.DataStructs;
 using AI.DataStructs.Algebraic;
 using AI.ML.DataHandling.DataSets;
+using AI.ML.Json;
 using AI.Statistics.Distributions;
+using AI.Statistics.MixtureModeling;
 using System;
-using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Text.Json.Serialization;
 
 namespace AI.ML.Classification;
 
 /// <summary>
-/// Классификатор основанный на теореме Байеса
+/// Гауссов наивный байесовский классификатор — как sklearn <c>GaussianNB</c>.
 /// </summary>
+/// <remarks>
+/// <para>Класс k — нормальное распределение с независимыми признаками: среднее и смещённая дисперсия класса (делитель
+/// n_k, канон ядра Statistic.CalcVariance) плюс сглаживание 1e-9·(наибольшая дисперсия признака по всей выборке), как <c>var_smoothing</c> sklearn. Априорные
+/// вероятности — доли классов.</para>
+/// <para>Апостериор считает канон ядра <see cref="Bayesian"/> в лог-шкале: ln π_k + ln p(x | k) и мягкий максимум.
+/// Прежде плотности перемножались напрямую, и при многих признаках все уходили ниже 1e-300 — классификатор возвращал
+/// равномерное распределение.</para>
+/// </remarks>
 [Serializable]
 public class BayesianClassifier : IClassifier
 {
-    private readonly NonCorrelatedGaussian nonCorrelatedGaussian = new NonCorrelatedGaussian();
-    private List<Dictionary<string, Vector>> classifiersParams = new List<Dictionary<string, Vector>>();
-    private Vector w = new Vector();
+    /// <summary>Средние классов.</summary>
+    public Vector[] Means { get; set; } = [];
+
+    /// <summary>СКО признаков в классах (со сглаживанием).</summary>
+    public Vector[] Stds { get; set; } = [];
+
+    /// <summary>Априорные вероятности классов.</summary>
+    public Vector Priors { get; set; } = new Vector(0);
+
+    [NonSerialized]
+    private Bayesian _posterior;
 
     /// <summary>
-    /// Классификатор основанный на теореме Байеса
+    /// Необученный классификатор с заданными размерами: средние 0, СКО 1, равные априорные вероятности.
     /// </summary>
+    /// <param name="nInp">Число признаков.</param>
+    /// <param name="nOutp">Число классов.</param>
     public BayesianClassifier(int nInp, int nOutp)
     {
-        w = new Vector(nOutp) + 0.5;
-
-        for (int i = 0; i < nOutp; i++)
-        {
-            var dat = new Dictionary<string, Vector>();
-            dat.Add("std", new Vector(nInp) + 1);
-            dat.Add("mean", new Vector(nInp));
-            classifiersParams.Add(dat);
-        }
+        Means = [.. Enumerable.Range(0, nOutp).Select(_ => new Vector(nInp))];
+        Stds = [.. Enumerable.Range(0, nOutp).Select(_ => new Vector(nInp) + 1)];
+        Priors = new Vector(nOutp) + (1.0 / nOutp);
     }
 
-    /// <summary>
-    /// Классификатор основанный на теореме Байеса
-    /// </summary>
+    /// <summary>Создать.</summary>
     public BayesianClassifier()
     {
-
     }
 
-    /// <summary>
-    /// Классификация
-    /// </summary>
-    public int Classify(Vector inp)
-    {
-        return ClassifyProbVector(inp).MaxElementIndex();
-    }
+    /// <inheritdoc/>
+    public int Classify(Vector inp) => Posterior.LogArgmaxND(inp);
 
-    /// <summary>
-    /// Классификация
-    /// </summary>
-    /// <param name="inp"></param>
-    /// <returns></returns>
-    public Vector ClassifyProbVector(Vector inp)
-    {
-        if (classifiersParams.Count == 0)
-            throw new InvalidOperationException("Классификатор не обучен. Вызовите Train() перед классификацией.");
+    /// <inheritdoc/>
+    public Vector ClassifyProbVector(Vector inp) => Posterior.Posterior(inp);
 
-        Vector classes = new Vector(classifiersParams.Count);
+    /// <inheritdoc/>
+    public void Save(string path) => SafeSerializer.Save(path, this, AiMlJsonOptions.Default);
 
-        for (int i = 0; i < classifiersParams.Count; i++)
-            classes[i] = w[i] * nonCorrelatedGaussian.CulcProb(inp, classifiersParams[i]);
+    /// <inheritdoc/>
+    public void Save(Stream stream) => SafeSerializer.Save(stream, this, AiMlJsonOptions.Default);
 
-        double sum = classes.Sum();
-        if (sum < 1e-300)
-        {
-            // Все плотности близки к нулю (точка далеко от всех кластеров) — возвращаем равномерное распределение
-            double uniform = 1.0 / classifiersParams.Count;
-            return new Vector(classifiersParams.Count) + uniform;
-        }
+    /// <summary>Загрузка из файла.</summary>
+    /// <param name="path">Путь.</param>
+    public static BayesianClassifier Load(string path) => SafeSerializer.Load<BayesianClassifier>(path, AiMlJsonOptions.Default);
 
-        return classes / sum;
-    }
-
-    /// <summary>
-    /// Не реализовано
-    /// </summary>
-    /// <param name="path">Путь до файла</param>
-    /// <exception cref="NotImplementedException"></exception>
-    public void Save(string path)
-    {
-        throw new NotImplementedException();
-    }
-
-    /// <summary>
-    /// Не реализовано
-    /// </summary>
-    public void Save(Stream stream)
-    {
-        throw new NotImplementedException();
-    }
-
-
-    /// <summary>
-    /// Обучение байесовского классификатора
-    /// </summary>
+    /// <inheritdoc/>
     public void Train(Vector[] features, int[] classes)
     {
-        VectorDataset vectorClasses = new VectorDataset();
+        ArgumentNullException.ThrowIfNull(features);
+        ArgumentNullException.ThrowIfNull(classes);
+        if (features.Length != classes.Length || features.Length == 0)
+            throw new ArgumentException("Объектов и меток должно быть поровну и больше нуля", nameof(classes));
+        if (classes.Any(c => c < 0))
+            throw new ArgumentException("Метки классов — числа от 0", nameof(classes));
 
-        for (int i = 0; i < features.Length; i++)
+        int n = features.Length, d = features[0].Count, k = classes.Max() + 1;
+        double smoothing = 1e-9 * Enumerable.Range(0, d).Max(j => AI.Statistics.Statistic.CalcVariance([.. features.Select(x => x[j])], population: true));
+
+        Means = new Vector[k];
+        Stds = new Vector[k];
+        Priors = new Vector(k);
+        for (int c = 0; c < k; c++)
         {
-            vectorClasses.Add(new VectorDatasetItem(features[i], classes[i]));
+            Vector[] members = [.. features.Where((_, i) => classes[i] == c)];
+            if (members.Length == 0)
+                throw new ArgumentException($"У класса {c} нет ни одного объекта", nameof(classes));
+
+            Means[c] = Vector.Mean(members);
+            Stds[c] = new Vector(d);
+            for (int j = 0; j < d; j++)
+                Stds[c][j] = Math.Sqrt(AI.Statistics.Statistic.CalcVariance([.. members.Select(x => x[j])], population: true) + smoothing);
+            Priors[c] = (double)members.Length / n;
         }
 
-        Train(vectorClasses);
+        _posterior = null;
     }
 
-    /// <summary>
-    /// Обучение байесовского классификатора
-    /// </summary>
-    /// <param name="dataset"></param>
+    /// <inheritdoc/>
     public void Train(VectorDataset dataset)
     {
-        var gr = dataset.GetGroupes();
-        w = new Vector(gr.Length);
-        classifiersParams = new List<Dictionary<string, Vector>>();
+        ArgumentNullException.ThrowIfNull(dataset);
+        Train([.. dataset.Select(item => item.Features)], [.. dataset.Select(item => item.ClassMark)]);
+    }
 
-        for (int i = 0; i < gr.Length; i++)
+    [JsonIgnore]
+    private Bayesian Posterior
+    {
+        get
         {
-            var dat = new Dictionary<string, Vector>();
-            dat.Add("std", gr[i].Std);
-            dat.Add("mean", gr[i].Mean);
+            if (Means.Length == 0)
+                throw new InvalidOperationException("Классификатор не обучен. Вызовите Train() перед классификацией.");
 
-            w[i] = gr[i].GroupeFeatures.Count;
-            classifiersParams.Add(dat);
+            return _posterior ??= new Bayesian(Means.Select((m, c) => (IDistributionWithoutParams)new GaussianDistND(m, Stds[c])), Priors);
         }
     }
 }

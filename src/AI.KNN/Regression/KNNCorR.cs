@@ -1,5 +1,6 @@
 using AI.DataStructs;
 using AI.DataStructs.Algebraic;
+using AI.ML.Utils.MetricsTools;
 using AI.Distances;
 using AI.KNN.Json;
 using AI.ML.Regression;
@@ -133,7 +134,7 @@ public class KNNCorR : IRegression
             dists[i] = Dist(inp, _reges.Classes[i].Features);
 
         // Partial sort — top-K ближайших
-        int[] order = KnnHeap.TopK(dists, K);
+        int[] order = NearestNeighbors.TopK(dists, K);
 
         double h = dists[order[0]];
         for (int i = 1; i < K; i++)

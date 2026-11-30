@@ -1,5 +1,6 @@
 using AI.DataStructs;
 using AI.DataStructs.Algebraic;
+using AI.ML.Utils.MetricsTools;
 using AI.Distances;
 using AI.KNN.Json;
 using AI.ML.Regression;
@@ -91,7 +92,7 @@ public class KnnMultyRegr : IMultyRegression<Vector>
             dists[i] = Dist(inp, Reg.Classes[i].CentGiperSfer);
 
         // Partial sort — top-limit ближайших
-        int[] order = KnnHeap.TopK(dists, limit);
+        int[] order = NearestNeighbors.TopK(dists, limit);
         double h = FixedH && IsNadrMethod ? H : dists[order[limit - 1]];
         if (h < 1e-12) h = 1e-12;
 

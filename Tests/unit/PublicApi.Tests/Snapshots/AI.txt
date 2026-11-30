@@ -1411,6 +1411,7 @@ namespace AI.Statistics
     {
         public static AI.Statistics.LogitFit Fit(AI.DataStructs.Algebraic.Matrix design, AI.DataStructs.Algebraic.Vector response, double ridge = 0, int maxIterations = 100, double tolerance = 1E-10) { }
         public static double Logistic(double x) { }
+        public static double Probability(AI.DataStructs.Algebraic.Vector coefficients, AI.DataStructs.Algebraic.Vector features) { }
     }
     public static class CircularStatistics
     {
