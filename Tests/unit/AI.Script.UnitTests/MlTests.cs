@@ -127,6 +127,56 @@ public sealed class MlTests
         Assert.Equal(new double[] { 0, 0, 1, 1, 2, 2 }, ((AI.DataStructs.Algebraic.Vector)result.Emitted["p"]!).ToArray());
     }
 
+    /// <summary>
+    /// Прежние вызовы с параметрами спуска lr и epochs (позиционно и по имени) работают: параметры
+    /// игнорируются, а описание модели говорит об этом. Функции скрипта — открытый интерфейс.
+    /// </summary>
+    [Theory]
+    [InlineData("ml.linear_cls(x, y, 0.05, 20)", "логистическая регрессия с параметром C", true, true)]
+    [InlineData("ml.linear_cls(x, y, lr: 0.05)", "логистическая регрессия с параметром C", true, false)]
+    [InlineData("ml.svm(x, y, 1.0, 0.01, 10)", "двойственная задача SMO", true, true)]
+    [InlineData("ml.svm(x, y, epochs: 10, kernel: \"rbf\")", "двойственная задача SMO", false, true)]
+    public void Ml_RetiredDescentParameters_AreAcceptedWithWarning(string call, string training, bool lr, bool epochs)
+    {
+        RunResult result = Script.RunOk($$"""
+            {{TwoClouds}}
+            let m = {{call}}
+            emit p = m.predict(x)
+            emit m = m
+            """);
+
+        string summary = result.Emitted["m"]!.ToString()!;
+
+        Assert.Equal(new double[] { 0, 0, 0, 0, 1, 1, 1, 1 }, ((AI.DataStructs.Algebraic.Vector)result.Emitted["p"]!).ToArray());
+        Assert.Equal(lr, summary.Contains("параметр lr больше не действует", StringComparison.Ordinal));
+        Assert.Equal(epochs, summary.Contains("параметр epochs больше не действует", StringComparison.Ordinal));
+        Assert.Contains(training, summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Ml_NewCalls_CarryNoRetiredParameterWarning()
+    {
+        RunResult result = Script.RunOk($$"""
+            {{TwoClouds}}
+            emit a = ml.linear_cls(x, y, c: 0.5)
+            emit b = ml.svm(x, y, c: 1.0, kernel: "linear")
+            """);
+
+        Assert.DoesNotContain("больше не действует", result.Emitted["a"]!.ToString()!, StringComparison.Ordinal);
+        Assert.DoesNotContain("больше не действует", result.Emitted["b"]!.ToString()!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Ml_RetiredDescentParameter_MustStillBeNumber()
+    {
+        Diagnostic error = Script.FailsWith($$"""
+            {{TwoClouds}}
+            emit r = ml.linear_cls(x, y, lr: "быстро")
+            """);
+
+        Assert.Equal(DiagnosticCodes.TypeMismatch, error.Code);
+    }
+
     [Fact]
     public void Ml_FractionalLabel_IsRejected()
     {

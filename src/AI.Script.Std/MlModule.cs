@@ -187,6 +187,8 @@ public static class MlModule
         [ScriptParam("матрица объект × признак")] Matrix data,
         [ScriptParam("метки классов 0…K−1")] Vector labels,
         [ScriptParam("штраф за нарушение зазора C")] double c = 1.0,
+        [ScriptParam("прежний параметр спуска; больше не действует (принимается с предупреждением)")] ScriptValue lr = default,
+        [ScriptParam("прежний параметр спуска; больше не действует (принимается с предупреждением)")] ScriptValue epochs = default,
         [ScriptParam("ядро: \"linear\", \"rbf\" или \"poly\"")] string kernel = "linear",
         [ScriptParam("γ ядер rbf и poly; 0 — как sklearn gamma=\"scale\"")] double gamma = 0,
         [ScriptParam("степень ядра poly")] int degree = 3,
@@ -208,7 +210,9 @@ public static class MlModule
         var model = new SupportVectorClassifier { Kernel = kind, C = c, Gamma = gamma, Degree = degree, Coef0 = coef0 };
         model.Train(rows, classes);
 
-        return new ScriptHandle(ClassifierHandle, model, $"SVM ({kernel}), C={c}, опорных векторов: {model.SupportVectors.Length}");
+        return new ScriptHandle(ClassifierHandle, model, WithWarnings(
+            $"SVM ({kernel}), C={c}, опорных векторов: {model.SupportVectors.Length}",
+            RetiredDescentParameters(lr, epochs, "ml.svm", "обучение — двойственная задача SMO с параметром C")));
     }
 
     [ScriptFn("linear_cls", "Линейный классификатор (двухклассовый): логистическая регрессия с L2-штрафом, как sklearn LogisticRegression", Returns = ClassifierHandle,
@@ -216,6 +220,8 @@ public static class MlModule
     public static ScriptHandle LinearClassifier(
         [ScriptParam("матрица объект × признак")] Matrix data,
         [ScriptParam("метки классов: ровно два значения")] Vector labels,
+        [ScriptParam("прежний параметр спуска; больше не действует (принимается с предупреждением)")] ScriptValue lr = default,
+        [ScriptParam("прежний параметр спуска; больше не действует (принимается с предупреждением)")] ScriptValue epochs = default,
         [ScriptParam("обратная сила L2-штрафа C (гребень 1/C)")] double c = 1.0)
     {
         Prepare(data, labels, "ml.linear_cls", out Vector[] rows, out int[] classes);
@@ -227,7 +233,9 @@ public static class MlModule
         var model = new LinearClassifierBinarry(data.Width) { C = c };
         model.Train(rows, classes);
 
-        return new ScriptHandle(ClassifierHandle, model, $"линейный, признаков: {data.Width}");
+        return new ScriptHandle(ClassifierHandle, model, WithWarnings(
+            $"линейный, признаков: {data.Width}",
+            RetiredDescentParameters(lr, epochs, "ml.linear_cls", "обучение — логистическая регрессия с параметром C")));
     }
 
     [ScriptFn("predict", "Предсказанные метки классов", Example = "model.predict(x)")]
@@ -330,6 +338,30 @@ public static class MlModule
     /// Описание модели с предупреждениями МНК ядра (линейная зависимость, мультиколлинеарность):
     /// вырожденная выборка видна при печати модели, а не прячется за числами.
     /// </summary>
+    /// <summary>
+    /// Предупреждения о прежних параметрах градиентного спуска <c>lr</c> и <c>epochs</c>.
+    /// </summary>
+    /// <remarks>
+    /// Функции скрипта — открытый интерфейс: скрипты, которые передают эти параметры, продолжают работать, а результат
+    /// говорит, что параметр больше ни на что не влияет. Значение должно быть числом — как и прежде.
+    /// </remarks>
+    private static IReadOnlyList<string> RetiredDescentParameters(ScriptValue lr, ScriptValue epochs, string what, string training)
+    {
+        var warnings = new List<string>(2);
+
+        foreach ((string name, ScriptValue value) in new[] { ("lr", lr), ("epochs", epochs) })
+        {
+            if (value.IsNone) continue;
+
+            if (value.Type != ScriptType.Num)
+                throw new ScriptError(DiagnosticCodes.TypeMismatch, $"{what}: параметр {name} должен быть числом");
+
+            warnings.Add($"параметр {name} больше не действует: {training}.");
+        }
+
+        return warnings;
+    }
+
     private static string WithWarnings(string description, IReadOnlyList<string> warnings) =>
         warnings.Count == 0 ? description : $"{description}; предупреждение: {string.Join(" ", warnings)}";
 
