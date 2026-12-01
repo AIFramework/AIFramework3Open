@@ -366,3 +366,4 @@ obj-light/
 # Локальное состояние Claude Code (общий .claude/launch.json остаётся в репозитории)
 .claude/settings.local.json
 .claude/worktrees/
+/Docs/reports
