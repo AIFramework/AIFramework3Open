@@ -272,6 +272,23 @@ public sealed class FusedAdamWAttrs
 public delegate Tensor[] OpKernel(Tensor[] inputs, object attrs);
 
 /// <summary>
+/// Ускоритель умножения матриц float32: C = alpha · op(A) · op(B) + beta · C, всё по строкам (row-major).
+/// </summary>
+/// <param name="a">op(A) — M×K (при <paramref name="transA"/> хранится как K×M).</param>
+/// <param name="b">op(B) — K×N (при <paramref name="transB"/> хранится как N×K).</param>
+/// <param name="c">C — M×N.</param>
+/// <param name="m">M.</param>
+/// <param name="n">N.</param>
+/// <param name="k">K.</param>
+/// <param name="transA">Транспонировать A.</param>
+/// <param name="transB">Транспонировать B.</param>
+/// <param name="alpha">Множитель произведения.</param>
+/// <param name="beta">Множитель прежнего C.</param>
+public delegate void SgemmKernel(
+    ReadOnlySpan<float> a, ReadOnlySpan<float> b, Span<float> c,
+    int m, int n, int k, bool transA, bool transB, float alpha, float beta);
+
+/// <summary>
 /// Реестр kernel-ов для V2-операций. Ключ — <c>(OpCode, DType, DeviceType, DeviceIndex)</c>.
 /// </summary>
 /// <remarks>
@@ -313,6 +330,36 @@ public static class OpRegistry
     }
 
     private static readonly ConcurrentDictionary<Key, OpKernel> _kernels = new();
+
+    private static readonly ConcurrentDictionary<DeviceType, SgemmKernel> _sgemm = CreateSgemmKernels();
+
+    /// <summary>
+    /// Ускоритель умножения матриц (<see cref="OpCode.MatMul"/>, свёртки через im2col) для устройства или <c>null</c>.
+    /// </summary>
+    /// <remarks>
+    /// На CPU по умолчанию зарегистрирован OpenBLAS — если есть и управляемая сборка OpenBlasSharp, и нативная
+    /// libopenblas. Иначе ядра нет, и MatMul, Linear, Conv2d, ConvTranspose2d считают управляемым кодом (результат тот же
+    /// до округления float32). Так OpenBLAS — необязательный ускоритель, а не зависимость.
+    /// </remarks>
+    public static SgemmKernel TryGetSgemm(DeviceType device)
+        => _sgemm.TryGetValue(device, out var kernel) ? kernel : null;
+
+    /// <summary>
+    /// Заменить ускоритель умножения матриц; <c>null</c> — убрать (операции пойдут управляемым кодом).
+    /// </summary>
+    public static void RegisterSgemm(DeviceType device, SgemmKernel kernel)
+    {
+        if (kernel == null) _sgemm.TryRemove(device, out _);
+        else _sgemm[device] = kernel;
+    }
+
+    private static ConcurrentDictionary<DeviceType, SgemmKernel> CreateSgemmKernels()
+    {
+        var kernels = new ConcurrentDictionary<DeviceType, SgemmKernel>();
+        SgemmKernel openBlas = CpuBlas.TryCreate();
+        if (openBlas != null) kernels[DeviceType.Cpu] = openBlas;
+        return kernels;
+    }
 
     /// <summary>
     /// Зарегистрировать kernel для указанного op + dtype + device (включая <see cref="Device.Index"/>).

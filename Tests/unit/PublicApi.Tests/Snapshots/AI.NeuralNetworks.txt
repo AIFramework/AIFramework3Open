@@ -1146,8 +1146,10 @@ namespace AI.ML.NeuralNetworks.V2.Ops
         public static AI.ML.NeuralNetworks.V2.Ops.OpKernel Get(AI.ML.NeuralNetworks.V2.Ops.OpCode op, AI.ML.NeuralNetworks.V2.DType dt, AI.ML.NeuralNetworks.V2.DeviceType dev) { }
         public static void Register(AI.ML.NeuralNetworks.V2.Ops.OpCode op, AI.ML.NeuralNetworks.V2.DType dt, AI.ML.NeuralNetworks.V2.Device device, AI.ML.NeuralNetworks.V2.Ops.OpKernel kernel) { }
         public static void Register(AI.ML.NeuralNetworks.V2.Ops.OpCode op, AI.ML.NeuralNetworks.V2.DType dt, AI.ML.NeuralNetworks.V2.DeviceType dev, AI.ML.NeuralNetworks.V2.Ops.OpKernel kernel) { }
+        public static void RegisterSgemm(AI.ML.NeuralNetworks.V2.DeviceType device, AI.ML.NeuralNetworks.V2.Ops.SgemmKernel kernel) { }
         public static AI.ML.NeuralNetworks.V2.Ops.OpKernel TryGet(AI.ML.NeuralNetworks.V2.Ops.OpCode op, AI.ML.NeuralNetworks.V2.DType dt, AI.ML.NeuralNetworks.V2.Device device) { }
         public static AI.ML.NeuralNetworks.V2.Ops.OpKernel TryGet(AI.ML.NeuralNetworks.V2.Ops.OpCode op, AI.ML.NeuralNetworks.V2.DType dt, AI.ML.NeuralNetworks.V2.DeviceType dev) { }
+        public static AI.ML.NeuralNetworks.V2.Ops.SgemmKernel TryGetSgemm(AI.ML.NeuralNetworks.V2.DeviceType device) { }
     }
     public sealed class ReduceAttrs
     {
@@ -1176,6 +1178,7 @@ namespace AI.ML.NeuralNetworks.V2.Ops
         public int Length { get; }
         public int Start { get; }
     }
+    public delegate void SgemmKernel(System.ReadOnlySpan<float> a, System.ReadOnlySpan<float> b, System.Span<float> c, int m, int n, int k, bool transA, bool transB, float alpha, float beta);
     public sealed class SoftmaxAttrs
     {
         public SoftmaxAttrs(int axis, long outer, int dim, long inner) { }

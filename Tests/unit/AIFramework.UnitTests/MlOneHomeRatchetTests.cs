@@ -63,6 +63,25 @@ public sealed partial class MathOneHomeRatchetTests
             new Dictionary<string, int>(StringComparer.Ordinal) { ["src/AI/Statistics/DataSplit.cs"] = 2 });
     }
 
+    /// <summary>
+    /// OpenBLAS — необязательный ускоритель через OpRegistry (Н8): было 27 прямых вызовов CpuBlas в MatMul, Conv2d и
+    /// ConvTranspose2d, стало одно — регистрация в OpRegistry; типы OpenBlasSharp видит только CpuBlas.
+    /// </summary>
+    [Fact]
+    public void OpenBlas_IsReachedOnlyThroughOpRegistry()
+    {
+        AssertRatchet("ускоритель умножения — OpRegistry.TryGetSgemm", DirectCpuBlasCall(),
+            new Dictionary<string, int>(StringComparer.Ordinal) { ["src/AI.NeuralNetworks/V2/Ops/OpRegistry.cs"] = 1 });
+        AssertRatchet("OpenBlasSharp — только в CpuBlas", OpenBlasSharpUsing(),
+            new Dictionary<string, int>(StringComparer.Ordinal) { ["src/AI.NeuralNetworks/V2/Ops/CpuBlas.cs"] = 1 });
+    }
+
+    [GeneratedRegex(@"\bCpuBlas\.")]
+    private static partial Regex DirectCpuBlasCall();
+
+    [GeneratedRegex(@"using\s+OpenBlasSharp\b")]
+    private static partial Regex OpenBlasSharpUsing();
+
     [GeneratedRegex(@"\.Next\(\s*\w+\s*\+\s*1\s*\)")]
     private static partial Regex FisherYatesStep();
 

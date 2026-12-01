@@ -117,8 +117,8 @@ public sealed class Conv2d : Module
         var ys = y.AsSpan<float>();
 
         bool isDepthwise = groups > 1 && CinPerG == 1;
-        bool useBlas = !isDepthwise &&
-            CpuBlas.ShouldUseBlas(CoutPerG, (long)Hout * Wout, (long)CinPerG * kH * kW);
+        SgemmKernel gemm = isDepthwise ? null : CpuGemm.For(CoutPerG, (long)Hout * Wout, (long)CinPerG * kH * kW);
+        bool useBlas = gemm != null;
 
         if (useBlas)
         {
@@ -132,11 +132,11 @@ public sealed class Conv2d : Module
                 int yOff = n * Cout * Hout * Wout + g * CoutPerG * Hout * Wout;
                 int wOff = g * CoutPerG * CinPerG * kH * kW;
 
-                CpuBlas.Im2Col(xs.Slice(xOff, CinPerG * H * W), colsBuf,
+                ConvColumns.Im2Col(xs.Slice(xOff, CinPerG * H * W), colsBuf,
                     CinPerG, H, W, kH, kW,
                     stride.H, stride.W, padding.H, padding.W, dilation.H, dilation.W);
 
-                CpuBlas.Sgemm(
+                gemm.Run(
                     ws.Slice(wOff, CoutPerG * CinPerG * kH * kW),
                     new ReadOnlySpan<float>(colsBuf),
                     ys.Slice(yOff, CoutPerG * Hout * Wout),
@@ -247,8 +247,8 @@ public sealed class Conv2d : Module
             if (_b != null && _b.RequiresGrad) { db = Tensor.Zeros(_b.Shape, _b.DType, _b.Device); dbs = db.AsSpan<float>(); }
 
             bool isDepthwise = _groups > 1 && _CinPerG == 1;
-            bool useBlas = !isDepthwise &&
-                CpuBlas.ShouldUseBlas(_CoutPerG, (long)_Hout * _Wout, (long)_CinPerG * _kH * _kW);
+            SgemmKernel gemm = isDepthwise ? null : CpuGemm.For(_CoutPerG, (long)_Hout * _Wout, (long)_CinPerG * _kH * _kW);
+            bool useBlas = gemm != null;
 
             if (useBlas)
             {
@@ -264,13 +264,13 @@ public sealed class Conv2d : Module
                     int yOff = n * _Cout * _Hout * _Wout + g * _CoutPerG * _Hout * _Wout;
                     int wOff = g * _CoutPerG * _CinPerG * _kH * _kW;
 
-                    CpuBlas.Im2Col(xs.Slice(xOff, _CinPerG * _H * _W), colsBuf,
+                    ConvColumns.Im2Col(xs.Slice(xOff, _CinPerG * _H * _W), colsBuf,
                         _CinPerG, _H, _W, _kH, _kW,
                         _stride.H, _stride.W, _padding.H, _padding.W, _dilation.H, _dilation.W);
 
                     if (!dws.IsEmpty)
                     {
-                        CpuBlas.Sgemm(
+                        gemm.Run(
                             gys.Slice(yOff, _CoutPerG * _Hout * _Wout),
                             new ReadOnlySpan<float>(colsBuf),
                             dws.Slice(wOff, _CoutPerG * _CinPerG * _kH * _kW),
@@ -281,14 +281,14 @@ public sealed class Conv2d : Module
                     if (!dxs.IsEmpty)
                     {
                         var dcolsBuf = new float[colLen];
-                        CpuBlas.Sgemm(
+                        gemm.Run(
                             ws.Slice(wOff, _CoutPerG * _CinPerG * _kH * _kW),
                             gys.Slice(yOff, _CoutPerG * _Hout * _Wout),
                             dcolsBuf,
                             _CinPerG * _kH * _kW, _Hout * _Wout, _CoutPerG,
                             transA: true);
 
-                        CpuBlas.Col2Im(new ReadOnlySpan<float>(dcolsBuf),
+                        ConvColumns.Col2Im(new ReadOnlySpan<float>(dcolsBuf),
                             dxs.Slice(xOff, _CinPerG * _H * _W),
                             _CinPerG, _H, _W, _kH, _kW,
                             _stride.H, _stride.W, _padding.H, _padding.W, _dilation.H, _dilation.W);

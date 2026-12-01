@@ -9,7 +9,7 @@
 | Проект | Зачем |
 |--------|--------|
 | **`AI.ML`** | Базовые ML-типы; транзитивно — `AI.ClassicMath` и `AI`. |
-| **OpenBlasSharp** | CPU BLAS (SGEMM) для матричных умножений в `CpuBlas`. |
+| **OpenBlasSharp** | Необязательный ускоритель SGEMM на CPU: регистрируется в `OpRegistry`, если доступен. |
 | **ILGPU 1.5.3** | *(только Gpu)* JIT-компиляция и запуск GPU-ядер. |
 | **ILGPU.Algorithms** | *(только Gpu)* Встроенные GPU-алгоритмы (XMath и др.). |
 
@@ -23,7 +23,7 @@
 | `V2.Storage` | `TensorStorage` (абстракция), `CpuStorage`, `StorageBackends` — реестр фабрик для plug-in устройств. |
 | `V2.Autograd` | `Engine` — обратное распространение по tape; `Function` — узел графа; `TapeContext` — per-thread `AsyncLocal`-лента; `GradCheck` — числовая проверка градиентов; `ViewFunction` — grad через view-операции. |
 | `V2.Nn` | `Module` (фрактальный дизайн с `RegisterParameter`/`RegisterModule`), `Linear`, `Conv1d`/`Conv2d`/`ConvTranspose2d`, `RNNCell`/`LSTMCell`/`GRUCell` + многослойные `RNN`/`LSTM`/`GRU`, `Embedding`, `ScaledDotProductAttention`, `MultiHeadAttention`, `TransformerEncoderLayer`/`TransformerEncoder`, `FeedForward`, `Sequential`, `BatchNorm`/`LayerNorm`/`GroupNorm`/`InstanceNorm`/`RMSNorm`, `Dropout`, `MaxPool2d`/`AvgPool2d`, `Activations` (ReLU, GELU, SiLU, Sigmoid, Tanh, …), `Parameter`, `Buffer`, `Init` (Kaiming, Xavier и др.). |
-| `V2.Ops` | `TensorOps` (арифметика, MatMul, редукции), `Float32Ops`, `CpuBlas`, `Broadcasting`, `Softmax`, `IndexingOps`, `OpRegistry` — диспатч ядер по `(DeviceType, DType)`, `ElementwiseDispatch`, `IElementwiseOp`. |
+| `V2.Ops` | `TensorOps` (арифметика, MatMul, редукции), `Float32Ops`, `CpuBlas` (обёртка OpenBLAS), `ConvColumns` (im2col), `Broadcasting`, `Softmax`, `IndexingOps`, `OpRegistry` — диспатч ядер по `(DeviceType, DType)`, `ElementwiseDispatch`, `IElementwiseOp`. |
 | `V2.Losses` | `ClassificationLosses` (CrossEntropy, NLL, BCEWithLogits, KL), `RegressionLosses` (MSE, L1, SmoothL1/Huber), `EmbeddingLosses` (Triplet, CosineEmbedding, MarginRanking, HingeEmbedding), `Reduction`. |
 | `V2.Optim` | `Optimizer` → `Adam`, `SGD`, прочие (`OtherOptimizers`); `LRScheduler`-ы (Step, Cosine и др.); `OptimHostMirror` — зеркалирование параметров для GPU. |
 | `V2.Train` | `Trainer<TBatch>` — универсальный цикл с gradient accumulation, grad clipping, EMA, hooks; `GradUtils`. |
@@ -35,7 +35,7 @@
 
 Центральный тип — `Tensor`: view поверх линейного `TensorStorage` с `Shape`/`Strides`/`Offset`. Reshape, transpose, slice **не копируют данные** — создают новый view. Если `RequiresGrad = true`, операции записываются в per-thread `TapeContext` (`AsyncLocal`), а `Backward()` запускает `Engine.Run` — топологическая сортировка и in-place аккумуляция градиентов.
 
-`OpRegistry` связывает `(DeviceType, DType)` → реализацию: на CPU зарегистрированы `Float32Ops` + `CpuBlas` (OpenBLAS SGEMM). GPU-сборка добавляет свои kernel-ы при `GpuBackend.Initialize()` — после этого `TensorOps.Add`, `MatMul` и т.д. автоматически диспатчатся на GPU для тензоров на `Device.Cuda(0)`.
+`OpRegistry` связывает `(DeviceType, DType)` → реализацию. Умножение матриц (`MatMul`, `Linear`, `Conv2d` и `ConvTranspose2d` через im2col) берёт ускоритель из `OpRegistry.TryGetSgemm(DeviceType.Cpu)`: по умолчанию это OpenBLAS SGEMM, если есть и сборка OpenBlasSharp, и нативная libopenblas. Без них ядра нет, и те же операции считаются управляемым кодом с тем же результатом до округления float32; `OpRegistry.RegisterSgemm` заменяет или убирает ускоритель. GPU-сборка добавляет свои kernel-ы при `GpuBackend.Initialize()` — после этого `TensorOps.Add`, `MatMul` и т.д. автоматически диспатчатся на GPU для тензоров на `Device.Cuda(0)`.
 
 ---
 

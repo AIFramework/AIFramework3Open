@@ -71,14 +71,15 @@ public static partial class TensorOps
 
         bool tA = IsTranspose2D(a);
         bool tB = IsTranspose2D(b);
+        SgemmKernel gemm = CpuGemm.For(M, N, K);
 
-        if ((tA || tB) && CpuBlas.ShouldUseBlas(M, N, K))
+        if ((tA || tB) && gemm != null)
         {
             var ac = tA ? a : a.Contiguous();
             var bc = tB ? b : b.Contiguous();
             var aSpan = tA ? RawSpan(a) : ac.AsReadOnlySpan<float>();
             var bSpan = tB ? RawSpan(b) : bc.AsReadOnlySpan<float>();
-            CpuBlas.Sgemm(aSpan, bSpan, yS, M, N, K, tA, tB);
+            gemm.Run(aSpan, bSpan, yS, M, N, K, tA, tB);
         }
         else
         {
@@ -87,9 +88,9 @@ public static partial class TensorOps
             var aSpan = ac.AsReadOnlySpan<float>();
             var bSpan = bc.AsReadOnlySpan<float>();
 
-            if (CpuBlas.ShouldUseBlas(M, N, K))
+            if (gemm != null)
             {
-                CpuBlas.Sgemm(aSpan, bSpan, yS, M, N, K);
+                gemm.Run(aSpan, bSpan, yS, M, N, K);
             }
             else
             {
@@ -131,7 +132,9 @@ public static partial class TensorOps
         var y = Tensor.Zeros(new Shape(B, M, N), a.DType, a.Device);
         var yS = y.AsSpan<float>();
 
-        bool useBlas = CpuBlas.ShouldUseBlas(M, N, K);
+        SgemmKernel gemm = CpuGemm.For(M, N, K);
+
+        bool useBlas = gemm != null;
         bool tA = useBlas && IsBatchedTranspose(a);
         bool tB = useBlas && IsBatchedTranspose(b);
 
@@ -159,7 +162,7 @@ public static partial class TensorOps
             int yBase = p * yBatch;
             if (useBlas)
             {
-                CpuBlas.Sgemm(
+                gemm.Run(
                     aSp.Slice(aBase, aBatch),
                     bSp.Slice(bBase, bBatch),
                     yS.Slice(yBase, yBatch),
@@ -239,23 +242,24 @@ public static partial class TensorOps
 
         bool tA = IsTranspose2D(a);
         bool tB = IsTranspose2D(b);
+        SgemmKernel gemm = CpuGemm.For(M, N, K);
 
-        if ((tA || tB) && CpuBlas.ShouldUseBlas(M, N, K))
+        if ((tA || tB) && gemm != null)
         {
             var ac = tA ? a : a.Contiguous();
             var bc = tB ? b : b.Contiguous();
             var aSpan = tA ? RawSpan(a) : ac.AsReadOnlySpan<float>();
             var bSpan = tB ? RawSpan(b) : bc.AsReadOnlySpan<float>();
-            CpuBlas.Sgemm(aSpan, bSpan, yS, M, N, K, tA, tB);
+            gemm.Run(aSpan, bSpan, yS, M, N, K, tA, tB);
         }
         else
         {
             var ac = a.Contiguous(); var bc = b.Contiguous();
             var aSpan = ac.AsReadOnlySpan<float>();
             var bSpan = bc.AsReadOnlySpan<float>();
-            if (CpuBlas.ShouldUseBlas(M, N, K))
+            if (gemm != null)
             {
-                CpuBlas.Sgemm(aSpan, bSpan, yS, M, N, K);
+                gemm.Run(aSpan, bSpan, yS, M, N, K);
             }
             else
             {
@@ -281,7 +285,9 @@ public static partial class TensorOps
         var y = Tensor.Zeros(new Shape(B, M, N), a.DType, a.Device);
         var yS = y.AsSpan<float>();
 
-        bool useBlas = CpuBlas.ShouldUseBlas(M, N, K);
+        SgemmKernel gemm = CpuGemm.For(M, N, K);
+
+        bool useBlas = gemm != null;
         bool tA = useBlas && IsBatchedTranspose(a);
         bool tB = useBlas && IsBatchedTranspose(b);
 
@@ -306,7 +312,7 @@ public static partial class TensorOps
             int aBase = p * aBatch, bBase = p * bBatch, yBase = p * yBatch;
             if (useBlas)
             {
-                CpuBlas.Sgemm(
+                gemm.Run(
                     aSp.Slice(aBase, aBatch),
                     bSp.Slice(bBase, bBatch),
                     yS.Slice(yBase, yBatch),
