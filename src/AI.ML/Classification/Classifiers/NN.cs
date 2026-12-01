@@ -90,10 +90,7 @@ public class NN : IClassifier
             return -1;
 
         // Ближайший эталон — канон поиска соседей (k = 1); при равных расстояниях — первый добавленный
-        var distances = new double[_classes.Count];
-        for (int i = 0; i < distances.Length; i++)
-            distances[i] = Dist(inp, _classes[i].Features);
-        return _classes[AI.ML.Utils.MetricsTools.NearestNeighbors.TopK(distances, 1)[0]].ClassMark;
+        return _classes[AI.ML.Utils.MetricsTools.NearestNeighbors.TopK(_classes, c => Dist(inp, c.Features), 1, out _)[0]].ClassMark;
     }
     /// <summary>
     /// Добавить класс

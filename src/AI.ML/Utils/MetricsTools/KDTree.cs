@@ -1,156 +1,58 @@
 using AI.DataStructs.Algebraic;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace AI.ML.Utils.MetricsTools;
 
 /// <summary>
-/// kd-дерево, метод ускорения ближ. соседа, эффективен на малых размерностях
+/// Прежнее имя поиска ближайшего соседа с меткой: адаптер на <see cref="NearestNeighbors"/> без своей логики.
 /// </summary>
+/// <remarks>
+/// Прежде здесь было KD-дерево. Теперь ответ — точный перебор канона; при равных расстояниях выбирается точка с меньшим
+/// номером. Дерево больше не строится: <see cref="Root"/> — <c>null</c>. Без <see cref="Dist"/> расстояние евклидово
+/// (прежде — исключение). Удаление — в 5.0.
+/// </remarks>
 [Serializable]
-[System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). KD-дерево без вызовов.")]
+[System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). KDTree — адаптер на нём; удаление в 5.0.")]
 public class KDTree
 {
+    private readonly KDNode[] _nodes;
+
     /// <summary>
-    /// Функция расстояния
+    /// Функция расстояния; <c>null</c> — евклидово.
     /// </summary>
     public Func<Vector, Vector, double> Dist { get; set; }
 
     /// <summary>
-    /// Корень
+    /// Всегда <c>null</c>: дерево больше не строится.
     /// </summary>
     public KDNode Root { get; private set; }
 
     /// <summary>
-    /// kd-дерево, метод ускорения ближ. соседа, эффективен на малых размерностях
+    /// Точки и их метки.
     /// </summary>
-    /// <param name="points"></param>
-    /// <param name="labels"></param>
     public KDTree(List<IEnumerable<double>> points, List<int> labels)
     {
-        var arrPoints = new List<double[]>(points.Count);
-        foreach (var point in points) arrPoints.Add(point.ToArray());
+        _nodes = new KDNode[points.Count];
 
-        var pointLabelPairs = new List<(double[], int)>();
-        for (int i = 0; i < arrPoints.Count; i++)
-            pointLabelPairs.Add((arrPoints[i], labels[i]));
-
-        Root = BuildTree(pointLabelPairs, 0);
-    }
-
-    // Алгоритм построения дерева
-    private KDNode BuildTree(List<(double[] Point, int Label)> points, int depth)
-    {
-        if (points.Count == 0)
-            return null;
-
-        int k = points[0].Point.Length;
-        int axis = depth % k;
-
-        points.Sort((a, b) => a.Point[axis].CompareTo(b.Point[axis]));
-        int median = points.Count / 2;
-
-        return new KDNode(
-            points[median].Point,
-            points[median].Label)
-        {
-            Left = BuildTree(points.GetRange(0, median), depth + 1),
-            Right = BuildTree(points.GetRange(median + 1, points.Count - (median + 1)), depth + 1)
-        };
+        for (int i = 0; i < _nodes.Length; i++) _nodes[i] = new KDNode(points[i], labels[i]);
     }
 
     /// <summary>
-    /// Поиск ближайшего соседа в kd дереве
+    /// Ближайшая точка; <paramref name="best"/> — кандидат, который остаётся ответом, если ни одна точка не ближе.
     /// </summary>
-    /// <param name="point"></param>
-    /// <param name="depth"></param>
-    /// <param name="best"></param>
-    /// <returns></returns>
+    /// <param name="point">Запрос.</param>
+    /// <param name="depth">Не используется (глубина обхода прежнего дерева).</param>
+    /// <param name="best">Кандидат или <c>null</c>.</param>
     public KDNode NearestNeighbor(double[] point, int depth = 0, KDNode best = null)
     {
-        if (Root == null)
-        {
-            return best;
-        }
+        Func<Vector, Vector, double> dist = Dist ?? Distances.BaseDist.EuclideanDistance;
+        Vector query = point;
+        int[] nearest = NearestNeighbors.TopK(_nodes, node => dist(query, node.DataVector), 1, out double[] distances);
 
-        int k = point.Length;
-        int axis = depth % k;
+        if (nearest.Length == 0) return best;
+        if (best != null && !(distances[nearest[0]] < dist(query, best.DataVector))) return best;
 
-        KDNode nextBest = best;
-        KDNode nextBranch = null;
-
-        if (best == null || Dist(point, Root.DataVector) < Dist(point, best.DataVector))
-        {
-            nextBest = Root;
-        }
-
-        if (point[axis] < Root.DataVector[axis])
-        {
-            nextBranch = Root.Left;
-            nextBest = NearestNeighborRecursive(point, Root.Left, depth + 1, nextBest);
-        }
-        else
-        {
-            nextBranch = Root.Right;
-            nextBest = NearestNeighborRecursive(point, Root.Right, depth + 1, nextBest);
-        }
-
-        // Проверяем «другую» ветку (противоположную той, в которую пошли)
-    KDNode otherBranch = (point[axis] < Root.DataVector[axis]) ? Root.Right : Root.Left;
-    if (otherBranch != null && Math.Abs(point[axis] - Root.DataVector[axis]) < Dist(point, nextBest.DataVector))
-    {
-        nextBest = NearestNeighborRecursive(point, otherBranch, depth + 1, nextBest);
+        return _nodes[nearest[0]];
     }
-
-        return nextBest;
-    }
-
-    /// <summary>
-    /// Рекурсивный алгоритм поиска ближайшего соседа
-    /// </summary>
-    /// <param name="point"></param>
-    /// <param name="node"></param>
-    /// <param name="depth"></param>
-    /// <param name="best"></param>
-    /// <returns></returns>
-    private KDNode NearestNeighborRecursive(double[] point, KDNode node, int depth, KDNode best)
-    {
-        if (node == null)
-        {
-            return best;
-        }
-
-        int k = point.Length;
-        int axis = depth % k;
-
-        KDNode nextBest = best;
-        KDNode nextBranch = null;
-
-        if (best == null || Dist(point, node.DataVector) < Dist(point, best.DataVector))
-        {
-            nextBest = node;
-        }
-
-        if (point[axis] < node.DataVector[axis])
-        {
-            nextBranch = node.Left;
-            nextBest = NearestNeighborRecursive(point, node.Left, depth + 1, nextBest);
-        }
-        else
-        {
-            nextBranch = node.Right;
-            nextBest = NearestNeighborRecursive(point, node.Right, depth + 1, nextBest);
-        }
-
-        // Проверяем «другую» ветку (противоположную той, в которую пошли)
-        KDNode otherBranch = (point[axis] < node.DataVector[axis]) ? node.Right : node.Left;
-        if (otherBranch != null && Math.Abs(point[axis] - node.DataVector[axis]) < Dist(point, nextBest.DataVector))
-        {
-            nextBest = NearestNeighborRecursive(point, otherBranch, depth + 1, nextBest);
-        }
-
-        return nextBest;
-    }
-
 }

@@ -94,10 +94,7 @@ public class KohonenNet : IClustering
     /// <param name="vector">Объект.</param>
     public int Classify(Vector vector)
     {
-        var distances = new double[Centroids.Length];
-        for (int j = 0; j < distances.Length; j++)
-            distances[j] = DistanceFunction(vector, Centroids[j]);
-        return AI.ML.Utils.MetricsTools.NearestNeighbors.TopK(distances, 1)[0];
+        return AI.ML.Utils.MetricsTools.NearestNeighbors.TopK(Centroids, c => DistanceFunction(vector, c), 1, out _)[0];
     }
 
     /// <inheritdoc/>

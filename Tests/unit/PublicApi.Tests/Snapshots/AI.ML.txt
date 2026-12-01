@@ -272,15 +272,16 @@ namespace AI.ML.Classification.LinearModelTools
 }
 namespace AI.ML.Clustering
 {
-    [System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). Это KD-дерево под именем дерева" +
-        " шаров; использовал его только FastKMeans, и тот выбрасывал результат.")]
+    [System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). BallTree — адаптер на нём; удал" +
+        "ение в 5.0.")]
     public class BallTree
     {
         public BallTree(AI.DataStructs.Algebraic.Vector[] dataset) { }
         public double NearestDistanceToCentroids(AI.DataStructs.Algebraic.Vector point, AI.DataStructs.Algebraic.Vector[] centroids) { }
         public AI.DataStructs.Algebraic.Vector NearestNeighbor(AI.DataStructs.Algebraic.Vector point) { }
     }
-    [System.Obsolete("Узел устаревшего AI.ML.Clustering.BallTree.")]
+    [System.Obsolete("Узел устаревшего AI.ML.Clustering.BallTree; дерево больше не строится, удаление в" +
+        " 5.0.")]
     [System.Serializable]
     public class BallTreeNode
     {
@@ -915,9 +916,8 @@ namespace AI.ML.SequenceAnalysis.SeqPredict
 }
 namespace AI.ML.Utils.MetricsTools
 {
-    [System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). Дерево без вызовов; отсечение п" +
-        "о неравенству треугольника неверно с квадратом расстояния, а точки на одинаковом" +
-        " расстоянии от центра зацикливают построение.")]
+    [System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). BallTreeNode — адаптер на нём; " +
+        "удаление в 5.0.")]
     [System.Serializable]
     public class BallTreeNode
     {
@@ -950,7 +950,8 @@ namespace AI.ML.Utils.MetricsTools
         public AI.ML.Utils.MetricsTools.KDNode Left { get; set; }
         public AI.ML.Utils.MetricsTools.KDNode Right { get; set; }
     }
-    [System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). KD-дерево без вызовов.")]
+    [System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). KDTree — адаптер на нём; удален" +
+        "ие в 5.0.")]
     [System.Serializable]
     public class KDTree
     {
@@ -962,6 +963,7 @@ namespace AI.ML.Utils.MetricsTools
     public static class NearestNeighbors
     {
         public static int[] TopK(System.ReadOnlySpan<double> distances, int k) { }
+        public static int[] TopK<T>(System.Collections.Generic.IReadOnlyList<T> points, System.Func<T, double> distanceTo, int k, out double[] distances) { }
     }
 }
 namespace AI.ML.Utils.NeuralSymbolic

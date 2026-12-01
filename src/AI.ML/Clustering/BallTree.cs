@@ -1,131 +1,47 @@
 using AI.DataStructs.Algebraic;
+using AI.ML.Utils.MetricsTools;
 using System;
-using System.Linq;
 
 namespace AI.ML.Clustering;
 
 /// <summary>
-/// Дерево поиска ближайшего соседа BallTree
+/// Прежнее имя поиска ближайшего соседа: адаптер на <see cref="NearestNeighbors"/> без своей логики.
 /// </summary>
-[System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). Это KD-дерево под именем дерева шаров; использовал его только FastKMeans, и тот выбрасывал результат.")]
+/// <remarks>
+/// Прежде здесь было KD-дерево под именем дерева шаров (евклидово расстояние). Теперь поиск — точный перебор канона;
+/// при равных расстояниях выбирается точка с меньшим номером. Удаление — в 5.0.
+/// </remarks>
+[System.Obsolete("Поиск ближайших — NearestNeighbors.TopK (точный). BallTree — адаптер на нём; удаление в 5.0.")]
 public class BallTree
 {
-    private readonly BallTreeNode _root;
+    private readonly Vector[] _dataset;
 
     /// <summary>
-    /// Дерево поиска ближайшего соседа BallTree
+    /// Набор точек для поиска.
     /// </summary>
     public BallTree(Vector[] dataset)
     {
-        _root = BuildTree(dataset, 0);
+        _dataset = dataset ?? throw new ArgumentNullException(nameof(dataset));
     }
 
     /// <summary>
-    /// Рекурсивная функция для построения дерева BallTree
-    /// </summary>
-    private BallTreeNode BuildTree(Vector[] dataset, int depth)
-    {
-        if (dataset.Length == 1)
-        {
-            return new BallTreeNode(dataset[0]) { Depth = depth };
-        }
-
-        // Выбираем медиану для разделения на две группы
-        int dimension = dataset[0].Count;
-        int axis = depth % dimension;  // Чередуем оси
-        var sortedDataset = dataset.OrderBy(v => v[axis]).ToArray();
-        int medianIndex = sortedDataset.Length / 2;
-
-        // Разделяем данные на две части
-        Vector[] left = sortedDataset.Take(medianIndex).ToArray();
-        Vector[] right = sortedDataset.Skip(medianIndex).ToArray();
-
-        // Создаем узел дерева с выставленной глубиной
-        var node = new BallTreeNode
-        {
-            Point = sortedDataset[medianIndex],
-            Depth = depth,
-            Left = left.Length > 0 ? BuildTree(left, depth + 1) : null,
-            Right = right.Length > 0 ? BuildTree(right, depth + 1) : null
-        };
-
-        return node;
-    }
-
-    /// <summary>
-    /// Метод для поиска ближайшего соседа с использованием BallTree
+    /// Ближайшая к <paramref name="point"/> точка набора (евклидово расстояние); пустой набор — <c>null</c>.
     /// </summary>
     public Vector NearestNeighbor(Vector point)
     {
-        return FindNearestNeighbor(_root, point);
+        int[] nearest = NearestNeighbors.TopK(_dataset, p => Distances.BaseDist.EuclideanDistance(point, p), 1, out _);
+
+        return nearest.Length == 0 ? null : _dataset[nearest[0]];
     }
 
     /// <summary>
-    /// Рекурсивный поиск ближайшего соседа в дереве
-    /// </summary>
-    private Vector FindNearestNeighbor(BallTreeNode node, Vector point)
-    {
-        if (node == null) return null;
-
-        double distToNode = Distances.BaseDist.EuclideanDistance(point, node.Point);
-
-        // Проверка в левой и правой поддеревьях
-        Vector bestMatch = node.Point;
-        double bestDist = distToNode;
-
-        // Определим, в какое поддерево идти дальше
-        BallTreeNode nextNode = (point[node.Depth % point.Count] < node.Point[node.Depth % point.Count]) ? node.Left : node.Right;
-        BallTreeNode otherNode = (nextNode == node.Left) ? node.Right : node.Left;
-
-        // Рекурсивно ищем ближайшего соседа
-        Vector temp = FindNearestNeighbor(nextNode, point);
-        if (temp != null)
-        {
-            double tempDist = Distances.BaseDist.EuclideanDistance(point, temp);
-            if (tempDist < bestDist)
-            {
-                bestMatch = temp;
-                bestDist = tempDist;
-            }
-        }
-
-        // Проверяем, не можем ли мы улучшить результат, проверив другое поддерево
-        double radius = Math.Abs(point[node.Depth % point.Count] - node.Point[node.Depth % point.Count]);
-        if (radius < bestDist)
-        {
-            temp = FindNearestNeighbor(otherNode, point);
-            if (temp != null)
-            {
-                double tempDist = Distances.BaseDist.EuclideanDistance(point, temp);
-                if (tempDist < bestDist)
-                {
-                    bestMatch = temp;
-                    bestDist = tempDist;
-                }
-            }
-        }
-
-        return bestMatch;
-    }
-
-    /// <summary>
-    /// Метод для поиска минимального расстояния до нескольких центроидов
+    /// Расстояние от точки до ближайшего центроида (евклидово); центроидов нет — +∞.
     /// </summary>
     public double NearestDistanceToCentroids(Vector point, Vector[] centroids)
     {
-        // Для каждого центроида ищем расстояние до точки
-        double minDist = double.PositiveInfinity;
+        int[] nearest = NearestNeighbors.TopK(centroids, c => Distances.BaseDist.EuclideanDistance(point, c), 1, out double[] distances);
 
-        foreach (var centroid in centroids)
-        {
-            double dist = Distances.BaseDist.EuclideanDistance(point, centroid);
-            if (dist < minDist)
-            {
-                minDist = dist;
-            }
-        }
-
-        return minDist;
+        return nearest.Length == 0 ? double.PositiveInfinity : distances[nearest[0]];
     }
 }
 
@@ -133,7 +49,7 @@ public class BallTree
 /// Ветвь дерева гиперсфер
 /// </summary>
 [Serializable]
-[System.Obsolete("Узел устаревшего AI.ML.Clustering.BallTree.")]
+[System.Obsolete("Узел устаревшего AI.ML.Clustering.BallTree; дерево больше не строится, удаление в 5.0.")]
 public class BallTreeNode
 {
     /// <summary>

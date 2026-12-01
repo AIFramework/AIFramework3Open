@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
 namespace AI.ML.Utils.MetricsTools;
 
 /// <summary>
 /// Поиск k ближайших — единственная реализация (kNN-классификатор и регрессии AI.KNN, метод эталонов
-/// <see cref="Classification.NN"/>).
+/// <see cref="Classification.NN"/>, карта Кохонена, устаревшие деревья поиска как адаптеры).
 /// </summary>
 /// <remarks>
 /// Точный перебор: расстояния считает вызывающий, отбор k наименьших — куча за O(n log k). Результат упорядочен по
@@ -53,6 +54,24 @@ public static class NearestNeighbors
         }
 
         return sorted;
+    }
+
+    /// <summary>
+    /// Номера k ближайших точек набора по возрастанию расстояния (при равенстве — меньший номер раньше).
+    /// </summary>
+    /// <param name="points">Точки.</param>
+    /// <param name="distanceTo">Расстояние от запроса до точки.</param>
+    /// <param name="k">Сколько соседей; больше числа точек — все точки.</param>
+    /// <param name="distances">Расстояния до всех точек, по номерам точек.</param>
+    public static int[] TopK<T>(IReadOnlyList<T> points, Func<T, double> distanceTo, int k, out double[] distances)
+    {
+        ArgumentNullException.ThrowIfNull(points);
+        ArgumentNullException.ThrowIfNull(distanceTo);
+
+        distances = new double[points.Count];
+        for (int i = 0; i < distances.Length; i++) distances[i] = distanceTo(points[i]);
+
+        return TopK(distances, k);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
