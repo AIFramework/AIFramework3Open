@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Economics.Credit;
+using AI.Extensions;
 using AI.Insights;
 using AI.Econometrics.Numerics;
 using AI.ML.Classification;
@@ -518,24 +519,9 @@ public sealed class BankruptcyPredictor
     /// <summary>Собирает вероятности вне обучения по стратифицированным блокам.</summary>
     private Vector CrossValidate(Vector[] design, int[] targets, int folds, int seed)
     {
-        Random rng = RandomEngine.Create(seed);
-        var assignment = new int[design.Length];
-
-        // Стратификация: положительные и отрицательные раскладываются по блокам отдельно,
-        // иначе в блоке может не оказаться ни одного банкротства.
-        foreach (int label in new[] { 0, 1 })
-        {
-            var indices = Enumerable.Range(0, design.Length).Where(i => targets[i] == label).ToList();
-
-            for (int i = indices.Count - 1; i > 0; i--)
-            {
-                int j = rng.Next(i + 1);
-                (indices[i], indices[j]) = (indices[j], indices[i]);
-            }
-
-            for (int position = 0; position < indices.Count; position++)
-                assignment[indices[position]] = position % folds;
-        }
+        // Стратификация (канон ядра, как sklearn StratifiedKFold с перемешиванием): доли банкротств в блоках
+        // одинаковы, иначе в блоке может не оказаться ни одного банкротства.
+        int[] assignment = DataSplit.StratifiedKFold(targets, folds, RandomEngine.Create(seed));
 
         var outOfFold = new Vector(design.Length);
         var snapshot = (_classifier, _logistic);
@@ -578,12 +564,7 @@ public sealed class BankruptcyPredictor
 
         for (int j = 0; j < _features.Count; j++)
         {
-            var order = Enumerable.Range(0, design.Length).ToList();
-            for (int i = order.Count - 1; i > 0; i--)
-            {
-                int k = rng.Next(i + 1);
-                (order[i], order[k]) = (order[k], order[i]);
-            }
+            int[] order = rng.Permutation(design.Length);
 
             var permuted = new Vector(design.Length);
             for (int i = 0; i < design.Length; i++)

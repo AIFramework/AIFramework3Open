@@ -34,6 +34,27 @@ public class DataTrainerTests
         Assert.Equal(Enumerable.Range(0, 10), indices.OrderBy(i => i));
     }
 
+    /// <summary>
+    /// Сэмплер V2 перешёл на канон ядра (AI.Extensions.ShuffleExtensions), а порядок при том же зерне прежний:
+    /// эталон — цикл, который стоял в RandomSampler до волны 6.
+    /// </summary>
+    [Fact]
+    public void RandomSampler_KeepsPreviousOrderForSameSeed()
+    {
+        for (int seed = 0; seed < 5; seed++)
+        {
+            var rng = new Random(seed);
+            var expected = Enumerable.Range(0, 25).ToArray();
+            for (int i = expected.Length - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (expected[i], expected[j]) = (expected[j], expected[i]);
+            }
+
+            Assert.Equal(expected, new RandomSampler(25, seed).Iterate());
+        }
+    }
+
     [Fact]
     public void BatchSampler_GroupsCorrectly()
     {

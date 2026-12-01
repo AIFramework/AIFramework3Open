@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
+using AI.Extensions;
 using AI.Insights;
 using AI.Econometrics.Numerics;
 using AI.Statistics;
@@ -191,7 +192,7 @@ public static class CausalForest
 
         for (int b = 0; b < trees; b++)
         {
-            var indices = Enumerable.Range(0, n).OrderBy(_ => rng.Next()).ToList();
+            var indices = rng.Permutation(n).ToList();
             int half = indices.Count / 2;
 
             var structure = indices.Take(half).ToList();
@@ -269,8 +270,7 @@ public static class CausalForest
         if (depth >= maxDepth || node.Structure.Count < 4 * minLeaf) return;
 
         int featureCount = features.Width;
-        var candidates = Enumerable.Range(0, featureCount)
-            .OrderBy(_ => rng.Next())
+        var candidates = rng.Permutation(featureCount)
             .Take(Math.Max(1, (int)Math.Ceiling(Math.Sqrt(featureCount))))
             .ToList();
 

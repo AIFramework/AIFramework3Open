@@ -1,4 +1,5 @@
 using System.Numerics;
+using AI.Extensions;
 using AI.Insights;
 using AI.Statistics;
 using Quaternion = AI.Geometry.Transforms.Quaternion;
@@ -829,7 +830,7 @@ public sealed class Tr38901Channel : IInterpretable
     private static int[] Shuffled(int[] items, Random rng)
     {
         int[] result = (int[])items.Clone();
-        rng.Shuffle(result);
+        result.Shuffle(rng);
 
         return result;
     }

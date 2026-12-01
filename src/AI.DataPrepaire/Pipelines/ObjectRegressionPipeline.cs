@@ -5,6 +5,7 @@ using AI.DataPrepaire.Pipelines.Utils;
 using AI.DataStructs.Algebraic;
 using AI.Extensions;
 using AI.ML.Regression;
+using AI.Statistics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -155,29 +156,13 @@ public abstract class ObjectRegressionPipeline<T>
     /// </summary>
     public virtual double TrainTest(T[] data, double[] marks, double trainPart = 0.9, int seed = 0, bool yNormal = true)
     {
-        List<T> trainX = new List<T>((int)(trainPart * data.Length));
-        List<double> trainY = new List<double>((int)(trainPart * data.Length));
+        // Разделение на обучающую и тестовую выборку — канон ядра (как sklearn train_test_split)
+        (int[] train, int[] test) = DataSplit.TrainTest(data.Length, 1 - trainPart, new Random(seed));
 
-
-        List<T> testX = new List<T>((int)((1 - trainPart) * data.Length));
-        List<double> testY = new List<double>((int)((1 - trainPart) * data.Length));
-
-        Random random = new Random(seed);
-
-        // Разделение на обучающую и тестовую выборку
-        for (int i = 0; i < data.Length; i++)
-        {
-            if (random.NextDouble() <= trainPart)
-            {
-                trainX.Add(data[i]);
-                trainY.Add(marks[i]);
-            }
-            else
-            {
-                testX.Add(data[i]);
-                testY.Add(marks[i]);
-            }
-        }
+        List<T> trainX = [.. train.Select(i => data[i])];
+        List<double> trainY = [.. train.Select(i => marks[i])];
+        List<T> testX = [.. test.Select(i => data[i])];
+        List<double> testY = [.. test.Select(i => marks[i])];
 
         Train(trainX, trainY, yNormal);
 

@@ -960,7 +960,11 @@ namespace AI.Extensions
     }
     public static class ShuffleExtensions
     {
+        public static int[] Permutation(this System.Random random, int count) { }
+        public static void Shuffle<T>(this System.Collections.Generic.IList<T> data, System.Random random) { }
         public static void Shuffle<T>(this System.Collections.Generic.IList<T> data, int? seed = default) { }
+        public static void Shuffle<T>(this System.Span<T> data, System.Random random) { }
+        public static void Shuffle<T>(this T[] data, System.Random random) { }
         public static void Shuffle<T>(this T[] data, int? seed = default) { }
     }
     public static class StatisticsExtensions
@@ -1445,6 +1449,19 @@ namespace AI.Statistics
         Hc3 = 4,
         NeweyWest = 5,
         Clustered = 6,
+    }
+    public static class DataSplit
+    {
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Train",
+                "Test"})]
+        public static System.ValueTuple<int[], int[]> Fold(System.Collections.Generic.IReadOnlyList<int> assignment, int fold) { }
+        public static int[] KFold(int count, int folds, System.Random random) { }
+        public static int[] StratifiedKFold(System.Collections.Generic.IReadOnlyList<int> labels, int folds, System.Random random) { }
+        [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
+                "Train",
+                "Test"})]
+        public static System.ValueTuple<int[], int[]> TrainTest(int count, double testFraction, System.Random random) { }
     }
     [System.Obsolete("Используйте FormStatistics (без опечатки).", false)]
     [System.Serializable]

@@ -7,6 +7,7 @@ using AI.ML.Regression;
 using AI.Script.Binding;
 using AI.Script.Runtime;
 using AI.Script.Semantics;
+using AI.Statistics;
 
 namespace AI.Script.Std;
 
@@ -429,6 +430,8 @@ public static class MlModule
     /// <remarks>
     /// Перемешивание идёт от ГСЧ прогона, засеянного <c>options.seed</c>: разбиение обязано
     /// повторяться от запуска к запуску, иначе сравнивать метрики двух прогонов бессмысленно.
+    /// Алгоритм — <see cref="DataSplit.TrainTest"/>, как sklearn <c>train_test_split</c>: тестовых объектов ⌈доля · n⌉;
+    /// без перемешивания обучающая часть — первые объекты, тестовая — последние.
     /// </remarks>
     [ScriptFn("split", "Делит выборку на обучающую и тестовую части",
         Example = "let s = ml.split(x, y, test: 0.25)\nlet m = ml.knn(s.x_train, s.y_train)")]
@@ -436,46 +439,23 @@ public static class MlModule
         IScriptContext context,
         [ScriptParam("матрица объект × признак")] Matrix data,
         [ScriptParam("метки либо отклик")] Vector labels,
-        [ScriptParam("доля тестовой части от 0 до 1")] double test = 0.25,
-        [ScriptParam("перемешивать перед разбиением")] bool shuffle = true)
+        [ScriptParam("доля тестовой части от 0 до 1; тестовых ⌈доля · n⌉, как в sklearn")] double test = 0.25,
+        [ScriptParam("перемешивать перед разбиением; без перемешивания тестовая часть — последние объекты")] bool shuffle = true)
     {
         Datasets.RequireSameLength(data, labels, "ml.split");
 
         if (test is < 0 or > 1)
             throw new ScriptError(DiagnosticCodes.BadOperand, "ml.split: доля должна лежать в [0, 1]");
 
-        int count = data.Height;
-        int[] order = shuffle ? Datasets.Shuffled(context.Random, count) : Sequence(count);
-        int testCount = (int)Math.Round(count * test);
-
+        (int[] train, int[] tested) = DataSplit.TrainTest(data.Height, test, shuffle ? context.Random : null);
         Vector[] rows = Datasets.Rows(data);
-
-        var trainRows = new List<Vector>(count - testCount);
-        var testRows = new List<Vector>(testCount);
-        var trainLabels = new Vector(count - testCount);
-        var testLabels = new Vector(testCount);
-
-        for (int i = 0; i < count; i++)
-        {
-            int source = order[i];
-
-            if (i < testCount)
-            {
-                testRows.Add(rows[source]);
-                testLabels[i] = labels[source];
-                continue;
-            }
-
-            trainRows.Add(rows[source]);
-            trainLabels[i - testCount] = labels[source];
-        }
 
         return ScriptRecord.From(
         [
-            new KeyValuePair<string, ScriptValue>("x_train", ScriptValue.Mat(Datasets.FromRows(trainRows))),
-            new KeyValuePair<string, ScriptValue>("y_train", ScriptValue.Vec(trainLabels)),
-            new KeyValuePair<string, ScriptValue>("x_test", ScriptValue.Mat(Datasets.FromRows(testRows))),
-            new KeyValuePair<string, ScriptValue>("y_test", ScriptValue.Vec(testLabels)),
+            new KeyValuePair<string, ScriptValue>("x_train", ScriptValue.Mat(Datasets.FromRows([.. train.Select(i => rows[i])]))),
+            new KeyValuePair<string, ScriptValue>("y_train", ScriptValue.Vec(new Vector([.. train.Select(i => labels[i])]))),
+            new KeyValuePair<string, ScriptValue>("x_test", ScriptValue.Mat(Datasets.FromRows([.. tested.Select(i => rows[i])]))),
+            new KeyValuePair<string, ScriptValue>("y_test", ScriptValue.Vec(new Vector([.. tested.Select(i => labels[i])]))),
         ]);
     }
 
@@ -557,13 +537,4 @@ public static class MlModule
     }
 
     private static int Distinct(int[] classes) => new HashSet<int>(classes).Count;
-
-    private static int[] Sequence(int count)
-    {
-        var order = new int[count];
-
-        for (int i = 0; i < count; i++) order[i] = i;
-
-        return order;
-    }
 }

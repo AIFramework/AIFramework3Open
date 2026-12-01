@@ -1,7 +1,9 @@
 ﻿using AI.DataStructs.Algebraic;
+using AI.Extensions;
 using AI.Script.Binding;
 using AI.Script.Runtime;
 using AI.Script.Semantics;
+using AI.Statistics;
 
 namespace AI.Script.Std;
 
@@ -625,25 +627,20 @@ public static partial class TableModule
     /// <remarks>
     /// Перемешивание идёт от ГСЧ прогона, засеянного <c>options.seed</c>: разбиение обязано
     /// повторяться от запуска к запуску, иначе сравнивать метрики двух прогонов бессмысленно.
+    /// Алгоритм — <see cref="DataSplit.TrainTest"/>, как sklearn <c>train_test_split</c>: тестовых строк ⌈доля · n⌉;
+    /// без перемешивания обучающая часть — первые строки, тестовая — последние.
     /// </remarks>
     [ScriptFn("split", "Делит таблицу на train и test", Example = "let s = table.split(t, test: 0.25)")]
     public static ScriptRecord Split(
         IScriptContext context,
         [ScriptParam("таблица")] ScriptTable t,
-        [ScriptParam("доля тестовой части от 0 до 1")] double test = 0.25,
-        [ScriptParam("перемешивать перед разбиением")] bool shuffle = true)
+        [ScriptParam("доля тестовой части от 0 до 1; тестовых ⌈доля · n⌉, как в sklearn")] double test = 0.25,
+        [ScriptParam("перемешивать перед разбиением; без перемешивания тестовая часть — последние строки")] bool shuffle = true)
     {
         if (test is < 0 or > 1)
             throw new ScriptError(DiagnosticCodes.BadOperand, "table.split: доля должна лежать в [0, 1]");
 
-        int[] order = shuffle ? Shuffled(context, t.RowCount) : Sequence(0, t.RowCount);
-        int testCount = (int)Math.Round(t.RowCount * test);
-
-        var testRows = new int[testCount];
-        var trainRows = new int[t.RowCount - testCount];
-
-        Array.Copy(order, 0, testRows, 0, testCount);
-        Array.Copy(order, testCount, trainRows, 0, trainRows.Length);
+        (int[] trainRows, int[] testRows) = DataSplit.TrainTest(t.RowCount, test, shuffle ? context.Random : null);
 
         return ScriptRecord.From(
         [
@@ -798,18 +795,7 @@ public static partial class TableModule
         return items;
     }
 
-    private static int[] Shuffled(IScriptContext context, int count)
-    {
-        int[] order = Sequence(0, count);
-
-        for (int i = count - 1; i > 0; i--)
-        {
-            int j = context.Random.Next(i + 1);
-            (order[i], order[j]) = (order[j], order[i]);
-        }
-
-        return order;
-    }
+    private static int[] Shuffled(IScriptContext context, int count) => context.Random.Permutation(count);
 
     private static int Compare(ScriptValue left, ScriptValue right)
     {

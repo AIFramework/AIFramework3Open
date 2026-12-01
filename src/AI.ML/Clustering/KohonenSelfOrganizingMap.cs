@@ -1,4 +1,5 @@
 using AI.DataStructs.Algebraic;
+using AI.Extensions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -137,7 +138,7 @@ public class KohonenNet : IClustering
 
         for (int epoch = 0; epoch < Steps; epoch++)
         {
-            _rnd.Shuffle(order);
+            order.Shuffle(_rnd);
             foreach (int i in order)
             {
                 double fraction = (double)t++ / Math.Max(1, total - 1);

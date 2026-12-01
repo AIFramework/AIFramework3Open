@@ -1,3 +1,4 @@
+using AI.Extensions;
 using System;
 
 namespace AI.Statistics.MonteCarlo;
@@ -105,14 +106,7 @@ public class MCMC_1D
 
     // Перемешивание Фишера–Йетса собственным ГПСЧ экземпляра:
     // при UseSeed = true результат остаётся воспроизводимым.
-    private void ShuffleInPlace(double[] data)
-    {
-        for (int i = data.Length - 1; i > 0; i--)
-        {
-            int j = _random.Next(i + 1);
-            (data[i], data[j]) = (data[j], data[i]);
-        }
-    }
+    private void ShuffleInPlace(double[] data) => data.Shuffle(_random);
 
     private void InitRnd()
         => _random = _useSeed ? RandomEngine.Create(_rndSeed) : RandomEngine.Create();

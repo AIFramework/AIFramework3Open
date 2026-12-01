@@ -177,6 +177,30 @@ public sealed class MlTests
         Assert.Equal(DiagnosticCodes.TypeMismatch, error.Code);
     }
 
+    /// <summary>
+    /// Разбиение как sklearn train_test_split: тестовых ⌈доля · n⌉ (0,3 · 8 = 2,4 → 3), без перемешивания тестовая
+    /// часть — последние объекты; прежде было округление и тестовая часть в начале.
+    /// </summary>
+    [Fact]
+    public void Ml_Split_FollowsSklearnTrainTestSplit()
+    {
+        RunResult result = Script.RunOk($$"""
+            {{TwoClouds}}
+            let s = ml.split(x, <0, 1, 2, 3, 4, 5, 6, 7>, test: 0.3, shuffle: false)
+            emit train = s.y_train
+            emit test = s.y_test
+            let shuffled = ml.split(x, y, test: 0.3)
+            emit shuffledTest = len(shuffled.y_test)
+            let t = table.split(table.of({ a: <1, 2, 3, 4, 5, 6> }), test: 0.34, shuffle: false)
+            emit tableTest = vec.sum(t.test["a"])
+            """);
+
+        Assert.Equal(new double[] { 0, 1, 2, 3, 4 }, ((AI.DataStructs.Algebraic.Vector)result.Emitted["train"]!).ToArray());
+        Assert.Equal(new double[] { 5, 6, 7 }, ((AI.DataStructs.Algebraic.Vector)result.Emitted["test"]!).ToArray());
+        Assert.Equal(3.0, result.Emitted["shuffledTest"]);
+        Assert.Equal(15.0, result.Emitted["tableTest"]);
+    }
+
     [Fact]
     public void Ml_FractionalLabel_IsRejected()
     {

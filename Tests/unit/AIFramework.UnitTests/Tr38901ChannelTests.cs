@@ -363,7 +363,9 @@ public class Tr38901ChannelTests
         for (int i = 0; i < now.Count; i++)
         {
             double advance = (next[i].Coefficients[0, 0] / now[i].Coefficients[0, 0]).Phase;
-            Assert.Equal(2 * Math.PI * now[i].DopplerHz * step, advance, 4);
+            // Допуск абсолютный: сравнение «до 4 знаков» округляет оба числа и падает на границе округления
+            // (−0,00774982 и −0,00775152 дают −0,0077 и −0,0078 при разнице 1,7e-6)
+            Assert.Equal(2 * Math.PI * now[i].DopplerHz * step, advance, 5e-5);
         }
 
         // Прямой путь пересчитывается по геометрии точно

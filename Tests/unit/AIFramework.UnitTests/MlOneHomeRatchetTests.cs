@@ -3,7 +3,7 @@ using Xunit;
 
 namespace AIFramework.UnitTests;
 
-/// <summary>Храповик классического ML (волна 6, Н6): поиск k ближайших и k-means++ — по одному дому.</summary>
+/// <summary>Храповик классического ML (волна 6, Н6): поиск k ближайших, k-means++, перемешивание и разбиение — по одному дому.</summary>
 public sealed partial class MathOneHomeRatchetTests
 {
     /// <summary>Куча отбора k наименьших: было 2 (KNNCl, KnnHeap), стало 1 — NearestNeighbors.TopK.</summary>
@@ -26,6 +26,54 @@ public sealed partial class MathOneHomeRatchetTests
                 ["src/AI.Algorithms/VRP/ALNS.cs"] = 1,
                 ["src/AI.Solvers.Chem/Kinetics/StochasticKinetics.cs"] = 1,
             });
+
+    /// <summary>
+    /// Перемешивание Фишера — Йетса (№ 49): было 15 копий в двух направлениях, стало одно — ShuffleExtensions (сверху
+    /// вниз). Остаток — AI.Algorithms (LaCAM*, генетический и табу-поиск VRP): у проекта нет ссылки на ядро.
+    /// </summary>
+    [Fact]
+    public void FisherYatesShuffle_HasOneHome() =>
+        AssertRatchet("перемешивание — AI.Extensions.ShuffleExtensions", FisherYatesStep(),
+            new Dictionary<string, int>(StringComparer.Ordinal)
+            {
+                ["src/AI/Extensions/ShuffleExtensions.cs"] = 1,
+                ["src/AI.Algorithms/MAPF/LaCAMStar.cs"] = 1,
+                ["src/AI.Algorithms/VRP/GeneticVRP.cs"] = 1,
+                ["src/AI.Algorithms/VRP/TabuSearchVRP.cs"] = 1,
+            });
+
+    /// <summary>
+    /// Обходы канона перемешивания: System.Random.Shuffle (другая формула — другая перестановка при том же зерне) и
+    /// сортировка по случайному ключу. Было 4 (Кохонен, Tr38901, два в CausalForest), стало 0.
+    /// </summary>
+    [Fact]
+    public void RandomOrderShortcuts_AreNotUsed() =>
+        AssertRatchet("перемешивание — AI.Extensions.ShuffleExtensions", RandomOrderShortcut(), new Dictionary<string, int>());
+
+    /// <summary>
+    /// Разбиение выборки (№ 50): train/test «монеткой» по объекту было в двух конвейерах, блоки k-fold по остатку
+    /// <c>% folds</c> — в банкротстве и QSAR. Стало: AI.Statistics.DataSplit (две строки с <c>% folds</c> — размеры
+    /// блоков KFold и раздача StratifiedKFold).
+    /// </summary>
+    [Fact]
+    public void DataSplit_HasOneHome()
+    {
+        AssertRatchet("train/test — AI.Statistics.DataSplit.TrainTest", CoinFlipSplit(), new Dictionary<string, int>());
+        AssertRatchet("k-fold — AI.Statistics.DataSplit", FoldByRemainder(),
+            new Dictionary<string, int>(StringComparer.Ordinal) { ["src/AI/Statistics/DataSplit.cs"] = 2 });
+    }
+
+    [GeneratedRegex(@"\.Next\(\s*\w+\s*\+\s*1\s*\)")]
+    private static partial Regex FisherYatesStep();
+
+    [GeneratedRegex(@"\b(_?rng|_?rnd|_?random|Random\.Shared|context\.Random)\.Shuffle\s*\(|OrderBy\(\s*\w+\s*=>\s*\w+\.Next(Double)?\(\)\s*\)")]
+    private static partial Regex RandomOrderShortcut();
+
+    [GeneratedRegex(@"NextDouble\(\)\s*<=?\s*\w*(train|Train)\w*")]
+    private static partial Regex CoinFlipSplit();
+
+    [GeneratedRegex(@"%\s*folds\b")]
+    private static partial Regex FoldByRemainder();
 
     [GeneratedRegex(@"static\s+void\s+SiftDown\s*\(\s*int\[\]\s+heap")]
     private static partial Regex HeapSiftDown();

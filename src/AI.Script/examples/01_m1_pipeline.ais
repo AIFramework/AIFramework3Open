@@ -57,7 +57,7 @@ assert math.approx(mat.mean(features)[0], 0, eps: 1e-9), "признаки до�
 
 # --- разбиение и итоги ---
 
-let split = table.split(sales, test: 0.34)
+let split = table.split(sales, test: 0.33)
 
 show table.describe(clients)
 

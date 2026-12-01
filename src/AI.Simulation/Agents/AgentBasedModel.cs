@@ -1,3 +1,5 @@
+using AI.Extensions;
+
 namespace AI.Simulation.Agents;
 
 /// <summary>
@@ -133,12 +135,5 @@ public sealed class AgentBasedModel<TWorld>
         return executed;
     }
 
-    private void Shuffle()
-    {
-        for (int i = _order.Count - 1; i > 0; i--)
-        {
-            int j = Random.Next(i + 1);
-            (_order[i], _order[j]) = (_order[j], _order[i]);
-        }
-    }
+    private void Shuffle() => _order.Shuffle(Random);
 }

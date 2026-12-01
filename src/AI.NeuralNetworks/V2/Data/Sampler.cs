@@ -1,3 +1,4 @@
+using AI.Extensions;
 using System;
 using System.Collections.Generic;
 
@@ -45,15 +46,8 @@ public sealed class RandomSampler : ISampler
     /// <inheritdoc/>
     public IEnumerable<int> Iterate()
     {
-        var indices = new int[N];
-        for (int i = 0; i < N; i++) indices[i] = i;
-        // Fisher–Yates
-        for (int i = N - 1; i > 0; i--)
-        {
-            int j = _rng.Next(i + 1);
-            (indices[i], indices[j]) = (indices[j], indices[i]);
-        }
-        return indices;
+        // Фишер — Йетс сверху вниз — канон ядра AI.Extensions.ShuffleExtensions
+        return _rng.Permutation(N);
     }
 }
 

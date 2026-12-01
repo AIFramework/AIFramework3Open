@@ -1,4 +1,5 @@
 using AI.DataStructs.Algebraic;
+using AI.Extensions;
 using AI.ML.NeuralNetworks.V2;
 using AI.ML.NeuralNetworks.V2.Losses;
 using AI.ML.NeuralNetworks.V2.Nn;
@@ -361,15 +362,7 @@ public sealed class NeuralNetwork
     /// Через ГСЧ прогона, а не собственный: обучение обязано воспроизводиться при том же
     /// <c>options.seed</c>, иначе точность на одних и тех же данных гуляет от запуска к запуску.
     /// </remarks>
-    private static void Shuffle(int[] order, Random random)
-    {
-        for (int i = order.Length - 1; i > 0; i--)
-        {
-            int j = random.Next(i + 1);
-
-            (order[i], order[j]) = (order[j], order[i]);
-        }
-    }
+    private static void Shuffle(int[] order, Random random) => order.Shuffle(random);
 
     private static Tensor Rows(Tensor source, int[] order, int start, int count, int width)
     {

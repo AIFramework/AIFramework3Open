@@ -191,29 +191,13 @@ public abstract class ObjectClassifierPipeline<T>
 
         var dataset = ClearData(data, marks);
 
-        List<T> trainX = new List<T>((int)(trainPart * dataset.Count));
-        List<int> trainY = new List<int>((int)(trainPart * dataset.Count));
+        // Разделение на обучающую и тестовую выборку — канон ядра (как sklearn train_test_split)
+        (int[] train, int[] test) = DataSplit.TrainTest(dataset.Count, 1 - trainPart, new Random(seed));
 
-
-        List<T> testX = new List<T>((int)((1 - trainPart) * dataset.Count));
-        List<int> testY = new List<int>((int)((1 - trainPart) * dataset.Count));
-
-        Random random = new Random(seed);
-
-        // Разделение на обучающую и тестовую выборку
-        for (int i = 0; i < dataset.Count; i++)
-        {
-            if (random.NextDouble() <= trainPart)
-            {
-                trainX.Add(dataset[i].Obj);
-                trainY.Add(dataset[i].ClassN);
-            }
-            else
-            {
-                testX.Add(dataset[i].Obj);
-                testY.Add(dataset[i].ClassN);
-            }
-        }
+        List<T> trainX = [.. train.Select(i => dataset[i].Obj)];
+        List<int> trainY = [.. train.Select(i => dataset[i].ClassN)];
+        List<T> testX = [.. test.Select(i => dataset[i].Obj)];
+        List<int> testY = [.. test.Select(i => dataset[i].ClassN)];
 
         Train(trainX, trainY);
 

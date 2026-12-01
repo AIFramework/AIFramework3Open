@@ -1,4 +1,5 @@
 using AI.DataStructs.Algebraic;
+using AI.Extensions;
 using AI.Script.Runtime;
 using AI.Script.Semantics;
 
@@ -88,18 +89,5 @@ internal static class Datasets
             : throw new ScriptError(DiagnosticCodes.SizeMismatch, $"{what}: выборка пуста");
 
     /// <summary>Перемешанный порядок индексов от ГСЧ прогона.</summary>
-    public static int[] Shuffled(Random random, int count)
-    {
-        var order = new int[count];
-
-        for (int i = 0; i < count; i++) order[i] = i;
-
-        for (int i = count - 1; i > 0; i--)
-        {
-            int j = random.Next(i + 1);
-            (order[i], order[j]) = (order[j], order[i]);
-        }
-
-        return order;
-    }
+    public static int[] Shuffled(Random random, int count) => random.Permutation(count);
 }

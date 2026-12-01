@@ -265,30 +265,20 @@ public sealed partial class QsarModel
 
         var predicted = new double[features.Length];
 
+        // Блоки подряд, без перемешивания — канон ядра (как sklearn KFold)
+        int[] assignment = DataSplit.KFold(features.Length, folds, random: null);
+
         for (int fold = 0; fold < folds; fold++)
         {
-            var trainFeatures = new List<Vector>();
-            var trainTargets = new List<double>();
+            (int[] train, int[] test) = DataSplit.Fold(assignment, fold);
 
-            for (int i = 0; i < features.Length; i++)
-            {
-                if (i % folds != fold)
-                {
-                    trainFeatures.Add(features[i]);
-                    trainTargets.Add(targets[i]);
-                }
-            }
-
-            if (trainFeatures.Count <= features[0].Count + 1)
+            if (train.Length <= features[0].Count + 1)
                 return (double.NaN, double.NaN);
 
-            MultipleRegression regression = Fit(trainFeatures.ToArray(), new Vector(trainTargets.ToArray()), options);
+            MultipleRegression regression = Fit([.. train.Select(i => features[i])], new Vector([.. train.Select(i => targets[i])]), options);
 
-            for (int i = 0; i < features.Length; i++)
-            {
-                if (i % folds == fold)
-                    predicted[i] = regression.Predict(features[i]);
-            }
+            foreach (int i in test)
+                predicted[i] = regression.Predict(features[i]);
         }
 
         var predictions = new Vector(predicted);
