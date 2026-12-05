@@ -11,6 +11,7 @@ namespace AI.BackEnds.DSP.NWaves.Audio
         Average = 254,
         Interleave = 255,
     }
+    [System.Obsolete("Используйте AI.DSP.IO.WavFile.Read / Write (реестр № 63).")]
     [System.Serializable]
     public class WaveFile : AI.BackEnds.DSP.NWaves.Audio.Interfaces.IAudioContainer
     {
@@ -56,21 +57,11 @@ namespace AI.BackEnds.DSP.NWaves.Filters.Fda
         public static double[] FirWinHp(int order, double freq, AI.BackEnds.DSP.NWaves.Windows.WindowTypes window = 3) { }
         public static double[] FirWinLp(int order, double freq, AI.BackEnds.DSP.NWaves.Windows.WindowTypes window = 3) { }
     }
+    [System.Obsolete("Используйте AI.DSP.FIR.Remez (реестр № 63).")]
     [System.Serializable]
-    public class Remez
+    public class Remez : AI.DSP.FIR.Remez
     {
         public Remez(int order, double[] freqs, double[] desired, double[] weights, int gridDensity = 16) { }
-        public double[] Error { get; }
-        public double[] ExtremalFrequencies { get; }
-        public double[] InterpolatedResponse { get; }
-        public int Iterations { get; }
-        public int K { get; }
-        public int Order { get; }
-        public double[] Design(int maxIterations = 100) { }
-        public static double DbToPassbandWeight(double db) { }
-        public static double DbToStopbandWeight(double db) { }
-        public static int EstimateOrder(double[] freqs, double[] deltas) { }
-        public static int EstimateOrder(double fp, double fa, double dp, double da) { }
     }
 }
 namespace AI.BackEnds.DSP.NWaves.Signals
@@ -645,6 +636,22 @@ namespace AI.DSP.FIR
         public AI.DataStructs.Algebraic.Vector FilterOutp(AI.DataStructs.Algebraic.Vector input) { }
         public double FilterOutp(double signal) { }
     }
+    [System.Serializable]
+    public class Remez
+    {
+        public Remez(int order, double[] freqs, double[] desired, double[] weights, int gridDensity = 16) { }
+        public double[] Error { get; }
+        public double[] ExtremalFrequencies { get; }
+        public double[] InterpolatedResponse { get; }
+        public int Iterations { get; }
+        public int K { get; }
+        public int Order { get; }
+        public double[] Design(int maxIterations = 100) { }
+        public static double DbToPassbandWeight(double db) { }
+        public static double DbToStopbandWeight(double db) { }
+        public static int EstimateOrder(double[] freqs, double[] deltas) { }
+        public static int EstimateOrder(double fp, double fa, double dp, double da) { }
+    }
 }
 namespace AI.DSP.IIR
 {
@@ -807,6 +814,24 @@ namespace AI.DSP.IIR
         public bool IsStableDigital { get; }
         public AI.DataStructs.WithComplexElements.ComplexVector Poles { get; }
         public AI.DataStructs.WithComplexElements.ComplexVector Zeros { get; }
+    }
+}
+namespace AI.DSP.IO
+{
+    public sealed record WavAudio : System.IEquatable<AI.DSP.IO.WavAudio>
+    {
+        public WavAudio(float[][] Channels, int SampleRate, int BitsPerSample, bool IsFloat = false) { }
+        public int BitsPerSample { get; init; }
+        public float[][] Channels { get; init; }
+        public bool IsFloat { get; init; }
+        public int Length { get; }
+        public int SampleRate { get; init; }
+    }
+    public static class WavFile
+    {
+        public static System.Collections.Generic.IReadOnlyList<int> SupportedBitDepths { get; }
+        public static AI.DSP.IO.WavAudio Read(System.IO.Stream stream, bool normalized = true) { }
+        public static void Write(System.IO.Stream stream, System.Collections.Generic.IReadOnlyList<float[]> channels, int sampleRate, int bitsPerSample = 16, bool normalized = true) { }
     }
 }
 namespace AI.DSP.Modulation

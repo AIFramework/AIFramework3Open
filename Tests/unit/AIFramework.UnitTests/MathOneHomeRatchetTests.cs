@@ -45,7 +45,7 @@ public sealed partial class MathOneHomeRatchetTests
         ["src/AI.Solvers.Math/Core/Functions/Erf.cs"] = 1,
         ["src/AI.Solvers.Math/Core/Functions/Erfc.cs"] = 1,
         // Γ(k) в алгоритме Ремеза — множитель полинома Лагранжа, с гамма-функцией совпадает только именем
-        ["src/AI.DSP/BackEnds/DSP/NWaves/Filters/Fda/Remez.cs"] = 1,
+        ["src/AI.DSP/FIR/Remez.cs"] = 1,
     };
 
     [Fact]
@@ -409,7 +409,7 @@ public sealed partial class MathOneHomeRatchetTests
     private static readonly Dictionary<string, int> s_decibels = new(StringComparer.Ordinal)
     {
         ["src/AI/Units/Decibels.cs"] = 4,
-        ["src/AI.DSP/BackEnds/DSP/NWaves/Filters/Fda/Remez.cs"] = 2,
+        ["src/AI.DSP/FIR/Remez.cs"] = 2,
     };
 
     [Fact]
@@ -850,6 +850,29 @@ public sealed partial class MathOneHomeRatchetTests
         new Dictionary<string, int>(StringComparer.Ordinal));
 
     // --- механика храповика ---
+
+    /// <summary>
+    /// Равноволновый КИХ (реестр № 63): алгоритм Ремеза переехал из остатка NWaves в AI.DSP.FIR.Remez; старый тип —
+    /// [Obsolete]-наследник без логики.
+    /// </summary>
+    [Fact]
+    public void Remez_HasOneHome() => AssertRatchet(
+        "реестр № 63: равноволновый КИХ (Паркс — Макклеллан) — AI.DSP.FIR.Remez",
+        new Regex(@"\bclass\s+\w*(Remez|Equiripple|ParksMcClellan)\w*\b"),
+        new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["src/AI.DSP/FIR/Remez.cs"] = 1,
+            ["src/AI.DSP/BackEnds/DSP/NWaves/Filters/Fda/Remez.cs"] = 1,
+        });
+
+    /// <summary>
+    /// WAV (реестр № 63): один разборщик RIFF — AI.DSP.IO.WavFile; NWaves WaveFile — [Obsolete]-адаптер на него.
+    /// </summary>
+    [Fact]
+    public void WavRiff_HasOneHome() => AssertRatchet(
+        "реестр № 63: чтение и запись WAV — AI.DSP.IO.WavFile.Read / Write",
+        new Regex(@"""RIFF""|0x46464952"),
+        new Dictionary<string, int>(StringComparer.Ordinal) { ["src/AI.DSP/IO/WavFile.cs"] = 2 });
 
     private static void AssertRatchet(string concept, Regex pattern, IReadOnlyDictionary<string, int> allowed, Func<string, bool>? scope = null)
     {

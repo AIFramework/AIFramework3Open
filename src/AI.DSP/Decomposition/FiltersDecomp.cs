@@ -144,7 +144,7 @@ public class FiltersDecomp
             order++;
         }
 
-        return DesignFilter.FirEquirippleBp(order, f1_stop / fd, f1_pass / fd, f2_stop / fd, f2_pass / fd, w_stop, w_pass, w_stop);
+        return DesignFilter.FirEquirippleBp(order, f1_stop / fd, f1_pass / fd, f2_pass / fd, f2_stop / fd, w_stop, w_pass, w_stop);
     }
 
     /// <summary>

@@ -143,7 +143,7 @@ namespace AI.BackEnds.DSP.NWaves.Filters.Fda
         /// <returns>Filter kernel</returns>
         public static double[] FirEquirippleLp(int order, double fp, double fa, double wp, double wa)
         {
-            return new Remez(order, new[] { 0, fp, fa, 0.5 }, new[] { 1, 0.0 }, new[] { wp, wa }).Design();
+            return new AI.DSP.FIR.Remez(order, new[] { 0, fp, fa, 0.5 }, new[] { 1, 0.0 }, new[] { wp, wa }).Design();
         }
 
         /// <summary>
@@ -157,7 +157,7 @@ namespace AI.BackEnds.DSP.NWaves.Filters.Fda
         /// <returns>Filter kernel</returns>
         public static double[] FirEquirippleHp(int order, double fa, double fp, double wa, double wp)
         {
-            return new Remez(order, new[] { 0, fa, fp, 0.5 }, new[] { 0, 1.0 }, new[] { wa, wp }).Design();
+            return new AI.DSP.FIR.Remez(order, new[] { 0, fa, fp, 0.5 }, new[] { 0, 1.0 }, new[] { wa, wp }).Design();
         }
 
         /// <summary>
@@ -174,7 +174,7 @@ namespace AI.BackEnds.DSP.NWaves.Filters.Fda
         /// <returns>Filter kernel</returns>
         public static double[] FirEquirippleBp(int order, double fa1, double fp1, double fp2, double fa2, double wa1, double wp, double wa2)
         {
-            return new Remez(order, new[] { 0, fa1, fp1, fp2, fa2, 0.5 }, new[] { 0, 1.0, 0 }, new[] { wa1, wp, wa2 }).Design();
+            return new AI.DSP.FIR.Remez(order, new[] { 0, fa1, fp1, fp2, fa2, 0.5 }, new[] { 0, 1.0, 0 }, new[] { wa1, wp, wa2 }).Design();
         }
 
         /// <summary>
@@ -191,7 +191,7 @@ namespace AI.BackEnds.DSP.NWaves.Filters.Fda
         /// <returns>Filter kernel</returns>
         public static double[] FirEquirippleBs(int order, double fp1, double fa1, double fa2, double fp2, double wp1, double wa, double wp2)
         {
-            return new Remez(order, new[] { 0, fp1, fa1, fa2, fp2, 0.5 }, new[] { 1, 0.0, 1 }, new[] { wp1, wa, wp2 }).Design();
+            return new AI.DSP.FIR.Remez(order, new[] { 0, fp1, fa1, fa2, fp2, 0.5 }, new[] { 1, 0.0, 1 }, new[] { wp1, wa, wp2 }).Design();
         }
     }
 }

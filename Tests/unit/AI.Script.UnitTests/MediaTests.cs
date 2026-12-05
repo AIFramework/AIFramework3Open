@@ -1,5 +1,4 @@
-using AI.BackEnds.DSP.NWaves.Audio;
-using AI.BackEnds.DSP.NWaves.Signals;
+using AI.DSP.IO;
 using AI.Script.Hosting;
 using AI.Script.Media;
 using AI.Script.Office;
@@ -198,7 +197,7 @@ public sealed class MediaTests
 
         using var stream = new MemoryStream();
 
-        new WaveFile(new DiscreteSignal(Rate, samples), 16).SaveTo(stream);
+        WavFile.Write(stream, [samples], Rate);
 
         return stream.ToArray();
     }
