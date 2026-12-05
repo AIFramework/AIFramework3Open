@@ -844,6 +844,7 @@ namespace AI.ML.NeuralNetworks.V2.Nn
     {
         public TransformerDecoderLayer(int dModel, int nHead, int dimFeedforward = 2048, float dropout = 0.1, string activation = "gelu", bool normFirst = true, System.Random rng = null) { }
         public string ActivationName { get; }
+        public bool BatchFirst { get; init; }
         public AI.ML.NeuralNetworks.V2.Nn.MultiHeadAttention CrossAttn { get; }
         public AI.ML.NeuralNetworks.V2.Nn.Dropout Dropout1 { get; }
         public AI.ML.NeuralNetworks.V2.Nn.Dropout Dropout2 { get; }
@@ -857,6 +858,7 @@ namespace AI.ML.NeuralNetworks.V2.Nn
         public AI.ML.NeuralNetworks.V2.Nn.MultiHeadAttention SelfAttn { get; }
         public override AI.ML.NeuralNetworks.V2.Tensor Forward(AI.ML.NeuralNetworks.V2.Tensor input) { }
         public AI.ML.NeuralNetworks.V2.Tensor Forward(AI.ML.NeuralNetworks.V2.Tensor tgt, AI.ML.NeuralNetworks.V2.Tensor memory, AI.ML.NeuralNetworks.V2.Tensor tgtMask = null, AI.ML.NeuralNetworks.V2.Tensor memMask = null, bool tgtCausal = true) { }
+        public static AI.ML.NeuralNetworks.V2.Nn.TransformerDecoderLayer LikePyTorch(int dModel, int nHead, int dimFeedforward = 2048, float dropout = 0.1, bool batchFirst = false, System.Random rng = null) { }
     }
     public sealed class TransformerEncoder : AI.ML.NeuralNetworks.V2.Nn.Module
     {
@@ -870,6 +872,7 @@ namespace AI.ML.NeuralNetworks.V2.Nn
     {
         public TransformerEncoderLayer(int dModel, int nHead, int dimFeedforward = 2048, float dropout = 0.1, string activation = "gelu", bool normFirst = true, System.Random rng = null) { }
         public string ActivationName { get; }
+        public bool BatchFirst { get; init; }
         public AI.ML.NeuralNetworks.V2.Nn.Dropout Dropout1 { get; }
         public AI.ML.NeuralNetworks.V2.Nn.Dropout Dropout2 { get; }
         public float DropoutP { get; }
@@ -880,6 +883,7 @@ namespace AI.ML.NeuralNetworks.V2.Nn
         public AI.ML.NeuralNetworks.V2.Nn.MultiHeadAttention SelfAttn { get; }
         public override AI.ML.NeuralNetworks.V2.Tensor Forward(AI.ML.NeuralNetworks.V2.Tensor input) { }
         public AI.ML.NeuralNetworks.V2.Tensor Forward(AI.ML.NeuralNetworks.V2.Tensor input, AI.ML.NeuralNetworks.V2.Tensor srcMask, bool isCausal) { }
+        public static AI.ML.NeuralNetworks.V2.Nn.TransformerEncoderLayer LikePyTorch(int dModel, int nHead, int dimFeedforward = 2048, float dropout = 0.1, bool batchFirst = false, System.Random rng = null) { }
     }
 }
 namespace AI.ML.NeuralNetworks.V2.Ops

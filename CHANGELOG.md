@@ -15,6 +15,13 @@
 | Контакты капсул и рёбер ящиков | `1e-6` в двух местах как квадрат синуса угла почти параллельных осей | `Eps.NearParallel` | — |
 | Храповик допусков вне Eps | 36 | 21: остались параметры одного алгоритма (ряды Тейлора, решатель эскизов, квадратура, GJK/EPA) | — |
 
+### Пресет PyTorch для трансформера и полные имена параметров (V2, решение В1)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `TransformerEncoderLayer`, `TransformerDecoderLayer` | умолчания V2 (Pre-LN, GELU) — единственный путь; чтобы повторить PyTorch, параметры надо было знать и задать руками | `LikePyTorch(dModel, nHead, …)`: Post-LN, ReLU и вход (T, B, E), как `torch.nn.TransformerEncoderLayer` / `TransformerDecoderLayer` (`batch_first=False`); свойство `BatchFirst` у слоёв (умолчание `true`, стеки копируют его у прототипа); умолчания V2 не изменились | torch 2.10, eval: выход совпадает до 1e-5 |
+| `Module.NamedParameters`, `NamedBuffers`, `StateDict`, `LoadStateDict` | имя вложенного параметра теряло все уровни, кроме последнего: у декодера `self_attn.q_proj.weight` и `cross_attn.q_proj.weight` оба назывались `q_proj.weight`, `StateDict` затирал одно другим | полный путь от модуля, как `named_parameters` PyTorch; для глубины 0–1 имена прежние | тест `StateDict_NestedNames_AreFullPaths` |
+
 ### Даты: одна точка разбора, культура ru (решение Р13; реестр № 125)
 
 | Место | Было | Стало | Эталон |

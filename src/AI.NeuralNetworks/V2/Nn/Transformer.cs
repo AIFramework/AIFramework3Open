@@ -77,6 +77,11 @@ public sealed class TransformerEncoderLayer : Module
     public float DropoutP { get; }
     /// <summary>Имя активации (для копирования слоя).</summary>
     public string ActivationName { get; }
+    /// <summary>
+    /// Раскладка входа: <c>true</c> — (B, T, E), умолчание V2; <c>false</c> — (T, B, E), умолчание PyTorch
+    /// (<c>batch_first=False</c>). Внутри слой всегда считает в (B, T, E).
+    /// </summary>
+    public bool BatchFirst { get; init; } = true;
 
     /// <summary>Создать слой.</summary>
     public TransformerEncoderLayer(int dModel, int nHead, int dimFeedforward = 2048,
@@ -96,11 +101,28 @@ public sealed class TransformerEncoderLayer : Module
         NormFirst = normFirst;
     }
 
+    /// <summary>
+    /// Слой с умолчаниями <c>torch.nn.TransformerEncoderLayer</c>: Post-LN (<c>norm_first=False</c>) и ReLU.
+    /// </summary>
+    /// <remarks>
+    /// Умолчания V2 другие (Pre-LN, GELU, вход (B, T, E)) и не меняются (решение В1); пресет нужен, чтобы перенос
+    /// модели из PyTorch давал тот же выход. Вход по умолчанию — (T, B, E), как <c>batch_first=False</c>.
+    /// </remarks>
+    public static TransformerEncoderLayer LikePyTorch(int dModel, int nHead, int dimFeedforward = 2048,
+        float dropout = 0.1f, bool batchFirst = false, Random rng = null) =>
+        new(dModel, nHead, dimFeedforward, dropout, activation: "relu", normFirst: false, rng) { BatchFirst = batchFirst };
+
     /// <inheritdoc/>
     public override Tensor Forward(Tensor input) => Forward(input, srcMask: null, isCausal: false);
 
     /// <summary>Forward с опциональной маской.</summary>
-    public Tensor Forward(Tensor input, Tensor srcMask, bool isCausal)
+    public Tensor Forward(Tensor input, Tensor srcMask, bool isCausal) =>
+        BatchFirst ? ForwardBatchFirst(input, srcMask, isCausal) : Swap(ForwardBatchFirst(Swap(input), srcMask, isCausal));
+
+    /// <summary>(T, B, E) ↔ (B, T, E).</summary>
+    internal static Tensor Swap(Tensor x) => x.Transpose(0, 1).Contiguous();
+
+    private Tensor ForwardBatchFirst(Tensor input, Tensor srcMask, bool isCausal)
     {
         if (NormFirst)
         {
@@ -152,6 +174,11 @@ public sealed class TransformerDecoderLayer : Module
     public float DropoutP { get; }
     /// <summary>Имя активации (для копирования слоя).</summary>
     public string ActivationName { get; }
+    /// <summary>
+    /// Раскладка входа: <c>true</c> — (B, T, E), умолчание V2; <c>false</c> — (T, B, E), умолчание PyTorch
+    /// (<c>batch_first=False</c>). Внутри слой всегда считает в (B, T, E).
+    /// </summary>
+    public bool BatchFirst { get; init; } = true;
 
     /// <summary>Создать decoder-слой.</summary>
     public TransformerDecoderLayer(int dModel, int nHead, int dimFeedforward = 2048,
@@ -175,6 +202,17 @@ public sealed class TransformerDecoderLayer : Module
         NormFirst = normFirst;
     }
 
+    /// <summary>
+    /// Слой с умолчаниями <c>torch.nn.TransformerDecoderLayer</c>: Post-LN (<c>norm_first=False</c>) и ReLU.
+    /// </summary>
+    /// <remarks>
+    /// Умолчания V2 (Pre-LN, GELU, вход (B, T, E)) не меняются (решение В1). Вход по умолчанию — (T, B, E), как
+    /// <c>batch_first=False</c>.
+    /// </remarks>
+    public static TransformerDecoderLayer LikePyTorch(int dModel, int nHead, int dimFeedforward = 2048,
+        float dropout = 0.1f, bool batchFirst = false, Random rng = null) =>
+        new(dModel, nHead, dimFeedforward, dropout, activation: "relu", normFirst: false, rng) { BatchFirst = batchFirst };
+
     /// <inheritdoc/>
     public override Tensor Forward(Tensor input)
     {
@@ -184,7 +222,13 @@ public sealed class TransformerDecoderLayer : Module
 
     /// <summary>Forward decoder-слоя.</summary>
     public Tensor Forward(Tensor tgt, Tensor memory, Tensor tgtMask = null,
-        Tensor memMask = null, bool tgtCausal = true)
+        Tensor memMask = null, bool tgtCausal = true) =>
+        BatchFirst
+            ? ForwardBatchFirst(tgt, memory, tgtMask, memMask, tgtCausal)
+            : TransformerEncoderLayer.Swap(ForwardBatchFirst(
+                TransformerEncoderLayer.Swap(tgt), TransformerEncoderLayer.Swap(memory), tgtMask, memMask, tgtCausal));
+
+    private Tensor ForwardBatchFirst(Tensor tgt, Tensor memory, Tensor tgtMask, Tensor memMask, bool tgtCausal)
     {
         Tensor x = tgt;
         if (NormFirst)
@@ -236,7 +280,7 @@ public sealed class TransformerEncoder : Module
                 dropout: prototype.DropoutP,
                 activation: prototype.ActivationName,
                 normFirst: prototype.NormFirst,
-                rng: rng);
+                rng: rng) { BatchFirst = prototype.BatchFirst };
             Layers.Add(l);
         }
         if (finalNorm != null) FinalNorm = RegisterModule("final_norm", finalNorm);
@@ -282,7 +326,7 @@ public sealed class TransformerDecoder : Module
                 dropout: prototype.DropoutP,
                 activation: prototype.ActivationName,
                 normFirst: prototype.NormFirst,
-                rng: rng);
+                rng: rng) { BatchFirst = prototype.BatchFirst };
             Layers.Add(l);
         }
         if (finalNorm != null) FinalNorm = RegisterModule("final_norm", finalNorm);

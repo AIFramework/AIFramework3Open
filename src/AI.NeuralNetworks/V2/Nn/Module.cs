@@ -120,14 +120,25 @@ public abstract class Module
     /// <summary>
     /// Перечислить (имя, параметр) (рекурсивно).
     /// </summary>
-    public IEnumerable<(string name, Parameter param)> NamedParameters()
+    /// <remarks>
+    /// Имя — полный путь от этого модуля, как <c>named_parameters</c> PyTorch: <c>self_attn.q_proj.weight</c>. Путь
+    /// строится при обходе, а не из имени, запомненного при регистрации: потомок регистрируется в конструкторе
+    /// родителя раньше, чем родитель получает своё имя, и запомненное имя теряло все уровни, кроме последнего
+    /// (у декодера <c>self_attn.q_proj</c> и <c>cross_attn.q_proj</c> оба давали <c>q_proj.weight</c>).
+    /// </remarks>
+    public IEnumerable<(string name, Parameter param)> NamedParameters() => NamedParameters(Prefix);
+
+    private IEnumerable<(string name, Parameter param)> NamedParameters(string prefix)
     {
         foreach (var kv in _parameters)
-            yield return (QualifiedName(kv.Key), kv.Value);
+            yield return (prefix + kv.Key, kv.Value);
         foreach (var (childName, child) in _modules)
-            foreach (var (name, p) in child.NamedParameters())
-                yield return (name, p);
+            foreach (var item in child.NamedParameters(prefix + childName + "."))
+                yield return item;
     }
+
+    /// <summary>Префикс имён: имя этого модуля в родителе, если он вложен.</summary>
+    private string Prefix => string.IsNullOrEmpty(Name) ? string.Empty : Name + ".";
 
     /// <summary>
     /// Перечислить буферы (рекурсивно).
@@ -140,13 +151,15 @@ public abstract class Module
     }
 
     /// <summary>(имя, буфер) рекурсивно.</summary>
-    public IEnumerable<(string name, Tensor buffer)> NamedBuffers()
+    public IEnumerable<(string name, Tensor buffer)> NamedBuffers() => NamedBuffers(Prefix);
+
+    private IEnumerable<(string name, Tensor buffer)> NamedBuffers(string prefix)
     {
         foreach (var kv in _buffers)
-            yield return (QualifiedName(kv.Key), kv.Value.Tensor);
+            yield return (prefix + kv.Key, kv.Value.Tensor);
         foreach (var (childName, child) in _modules)
-            foreach (var (name, b) in child.NamedBuffers())
-                yield return (name, b);
+            foreach (var item in child.NamedBuffers(prefix + childName + "."))
+                yield return item;
     }
 
     /// <summary>Перечислить дочерние модули (только прямые потомки).</summary>
