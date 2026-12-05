@@ -218,7 +218,7 @@ public static partial class DocModule
             case "date":
                 foreach (Match match in DatePattern().Matches(text))
                 {
-                    if (DocDates.TryParse(match.Value, out DateTime moment)) yield return ScriptValue.Date(moment);
+                    if (DateText.TryParse(match.Value, out DateTime moment)) yield return ScriptValue.Date(moment);
                 }
 
                 break;

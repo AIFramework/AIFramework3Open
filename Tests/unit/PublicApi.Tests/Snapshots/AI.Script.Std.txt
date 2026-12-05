@@ -217,6 +217,11 @@ namespace AI.Script.Std
         [AI.Script.Binding.ScriptFn("year", "Год из даты", Example="date.year(d)")]
         public static double Year([AI.Script.Binding.ScriptParam("дата")] System.DateTime d) { }
     }
+    public static class DateText
+    {
+        public static bool TryParse(string? text, out System.DateTime value) { }
+        public static bool TryParseExact(string? text, string format, out System.DateTime value) { }
+    }
     [AI.Script.Binding.ScriptModule("dec", "Точные числа: деньги без потери копейки", Group="данные", Version="0.1")]
     public static class DecModule
     {

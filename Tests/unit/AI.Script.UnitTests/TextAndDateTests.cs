@@ -100,6 +100,30 @@ public sealed class TextAndDateTests
         Assert.Equal("2026-08-28", Script.Text("date.format(date.parse(\"28.08.2026\", format: \"dd.MM.yyyy\"))"));
     }
 
+    /// <summary>
+    /// Одна точка разбора дат (реестр № 125, Р13): date.parse без формата читает русскую запись так же, как
+    /// table.clean, — день впереди. Раньше «03.04.2026» было 4 марта.
+    /// </summary>
+    [Theory]
+    [InlineData("03.04.2026", "2026-04-03")]
+    [InlineData("2026-04-03", "2026-04-03")]
+    [InlineData("3.4.26", "2026-04-03")]
+    [InlineData("15 марта 2026 г.", "2026-03-15")]
+    [InlineData("1 мая 2026", "2026-05-01")]
+    [InlineData("12/31/2026", "2026-12-31")]
+    [InlineData("April 3, 2026", "2026-04-03")]
+    [InlineData("3 апреля 2026 10:00", "2026-04-03")]
+    public void Date_ParseRussianFirst(string text, string expected) =>
+        Assert.Equal(expected, Script.Text($"date.format(date.parse(\"{text}\"))"));
+
+    [Theory]
+    [InlineData("31 июня 2026")]
+    [InlineData("1 234,5")]
+    [InlineData("1,5")]
+    [InlineData("10.005")]
+    public void DateText_RejectsNonDates(string text) =>
+        Assert.False(AI.Script.Std.DateText.TryParse(text, out _));
+
     [Fact]
     public void Date_ParseFailureGivesNone()
     {

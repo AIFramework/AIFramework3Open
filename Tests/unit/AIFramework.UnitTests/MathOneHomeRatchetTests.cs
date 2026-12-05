@@ -874,6 +874,22 @@ public sealed partial class MathOneHomeRatchetTests
         new Regex(@"""RIFF""|0x46464952"),
         new Dictionary<string, int>(StringComparer.Ordinal) { ["src/AI.DSP/IO/WavFile.cs"] = 2 });
 
+    /// <summary>
+    /// Разбор даты из текста (реестр № 125, Р13): было 5 своих разборов (date.parse, table.clean, SchemaFit, DocDates,
+    /// калькулятор), стало AI.Script.Std.DateText. Литерал даты в синтаксисе (Lexer) и калькулятор — свои форматы,
+    /// не текст пользователя.
+    /// </summary>
+    [Fact]
+    public void DateParse_HasOneHome() => AssertRatchet(
+        "реестр № 125: разбор даты из текста — AI.Script.Std.DateText.TryParse",
+        new Regex(@"\bDate(Time|Only)\.(Try)?Parse(Exact)?\s*\("),
+        new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["src/AI.Script.Std/DateText.cs"] = 4,
+            ["src/AI.Script/Syntax/Lexer.cs"] = 1,
+            ["src/AI.ClassicMath/Calculator/Libs/BaseMathLib.Algebraic.cs"] = 1,
+        });
+
     private static void AssertRatchet(string concept, Regex pattern, IReadOnlyDictionary<string, int> allowed, Func<string, bool>? scope = null)
     {
         var found = new Dictionary<string, int>(StringComparer.Ordinal);

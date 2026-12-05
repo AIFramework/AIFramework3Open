@@ -47,8 +47,8 @@ public static class DateModule
         [ScriptParam("формат; пусто — распознать автоматически")] string format = "")
     {
         bool ok = format.Length > 0
-            ? DateTime.TryParseExact(text, format, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime value)
-            : DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
+            ? DateText.TryParseExact(text, format, out DateTime value)
+            : DateText.TryParse(text, out value);
 
         return ok ? ScriptValue.Date(value) : ScriptValue.None;
     }

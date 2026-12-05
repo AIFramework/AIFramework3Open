@@ -1,6 +1,5 @@
 using AI.Script.Runtime;
 using AI.Script.Std;
-using System.Globalization;
 using System.Text;
 
 namespace AI.Script.Llm;
@@ -169,12 +168,8 @@ public static class SchemaFit
                 if (value.Type == ScriptType.Date) return true;
                 if (value.Type != ScriptType.Str) return false;
 
-                // Сперва ISO, затем русская запись: «01.02.2026» это первое февраля, а инвариантная
-                // культура прочла бы ее как второе января.
-                if (DateTime.TryParseExact(value.AsString().Trim(), ["yyyy-MM-dd", "yyyy-MM-ddTHH:mm:ss", "yyyy-MM-ddTHH:mm:ssZ"],
-                        CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime moment)
-                    || DateTime.TryParse(value.AsString(), CultureInfo.GetCultureInfo("ru-RU"), DateTimeStyles.None, out moment)
-                    || DateTime.TryParse(value.AsString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out moment))
+                // Общая точка разбора: сперва ISO, затем русская запись («01.02.2026» — первое февраля).
+                if (DateText.TryParse(value.AsString(), out DateTime moment))
                 {
                     converted = ScriptValue.Date(moment);
                     return true;

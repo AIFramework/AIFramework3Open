@@ -1,7 +1,6 @@
 ﻿using AI.Script.Binding;
 using AI.Script.Runtime;
 using AI.Script.Semantics;
-using System.Globalization;
 
 namespace AI.Script.Std;
 
@@ -35,13 +34,6 @@ public static partial class TableModule
     };
 
     /// <summary>Форматы дат, которые пишут люди и выгружают учётные системы.</summary>
-    private static readonly string[] s_dateFormats =
-    [
-        "dd.MM.yyyy", "dd.MM.yy", "d.M.yyyy", "d.M.yy",
-        "yyyy-MM-dd", "dd/MM/yyyy", "MM/dd/yyyy", "dd-MM-yyyy",
-        "dd.MM.yyyy HH:mm", "yyyy-MM-dd HH:mm", "yyyy-MM-ddTHH:mm:ss",
-    ];
-
     [ScriptFn("clean", "Читает выгрузку человеческой записи: «1 234,50 ₽», «12 %», «15.03.26», «н/д»",
         Example = "io.load(\"продажи.csv\") |> table.clean(locale: \"ru\")")]
     public static ScriptTable Clean(
@@ -250,9 +242,7 @@ public static partial class TableModule
         return false;
     }
 
-    private static bool TryParseDate(string text, out DateTime value) =>
-        DateTime.TryParseExact(text, s_dateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out value)
-        || DateTime.TryParse(text, CultureInfo.GetCultureInfo("ru-RU"), DateTimeStyles.None, out value);
+    private static bool TryParseDate(string text, out DateTime value) => DateText.TryParse(text, out value);
 
     /// <summary>Разобранная колонка: что получилось, чего ждали и что не прочиталось.</summary>
     private readonly record struct Analysis(
