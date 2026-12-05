@@ -152,6 +152,7 @@ namespace AI.Script.Binding
         public ScriptParamAttribute(string description) { }
         public string Description { get; }
         public string? Name { get; set; }
+        public string? Retired { get; set; }
         public bool Variadic { get; set; }
     }
     public sealed class ScriptParameter
@@ -162,6 +163,7 @@ namespace AI.Script.Binding
         public bool IsOptional { get; init; }
         public bool IsVariadic { get; init; }
         public string Name { get; init; }
+        public string? Retired { get; init; }
         public AI.Script.Runtime.ScriptType Type { get; init; }
         public override string ToString() { }
     }
@@ -1157,6 +1159,7 @@ namespace AI.Script.Semantics
         public const string PositionalAfterNamed = "AIS0215";
         public const string ProfileForbidden = "AIS1140";
         public const string ProfileTooLong = "AIS1141";
+        public const string RetiredArgument = "AIS2303";
         public const string ReturnOutsideFunction = "AIS1206";
         public const string SandboxDenied = "AIS3410";
         public const string Shadowing = "AIS2401";

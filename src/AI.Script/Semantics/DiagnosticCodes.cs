@@ -129,6 +129,9 @@ public static class DiagnosticCodes
     /// <summary>Сравнение значений разных типов: результат постоянен.</summary>
     public const string ComparingDifferentTypes = "AIS2302";
 
+    /// <summary>Передан параметр, выведенный из употребления: принимается, но ни на что не влияет.</summary>
+    public const string RetiredArgument = "AIS2303";
+
     /// <summary>Затенение имени во вложенной области.</summary>
     public const string Shadowing = "AIS2401";
 

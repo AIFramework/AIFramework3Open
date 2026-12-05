@@ -24,13 +24,17 @@ public sealed class ScriptParameter
     /// <summary>Собирает ли параметр остаток позиционных аргументов.</summary>
     public bool IsVariadic { get; init; }
 
+    /// <summary>Почему параметр больше не действует; <c>null</c> — действует (см. <see cref="ScriptParamAttribute.Retired"/>).</summary>
+    public string? Retired { get; init; }
+
     /// <inheritdoc/>
     public override string ToString()
     {
         string head = IsVariadic ? $"...{Name}" : Name;
         string typed = $"{head}: {Type.ToName()}";
+        string text = IsOptional ? $"{typed} = {ScriptFormatter.Format(Default, quoteStrings: true)}" : typed;
 
-        return IsOptional ? $"{typed} = {ScriptFormatter.Format(Default, quoteStrings: true)}" : typed;
+        return Retired == null ? text : $"{text} (не действует)";
     }
 }
 

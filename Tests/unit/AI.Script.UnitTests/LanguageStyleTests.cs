@@ -115,6 +115,44 @@ public sealed class LanguageStyleTests
         Assert.True(missing.Count == 0, "параметры без описания:\n  " + string.Join("\n  ", missing));
     }
 
+    /// <summary>
+    /// Выведенный параметр — только через общий механизм ScriptParam.Retired (этап 4 волны 7): необязательный, с причиной.
+    /// Описание «больше не действует» без Retired — самодельный вывод, который проверка до запуска не видит.
+    /// </summary>
+    [Fact]
+    public void RetiredParameters_UseTheCommonMechanism()
+    {
+        var wrong = new List<string>();
+
+        foreach (ScriptFunction function in Functions)
+        {
+            foreach (ScriptParameter parameter in function.Parameters)
+            {
+                string where = $"{function.FullName}({parameter.Name})";
+
+                if (parameter.Retired != null && (!parameter.IsOptional || string.IsNullOrWhiteSpace(parameter.Retired)))
+                    wrong.Add(where + ": выведен, но обязателен либо без причины");
+
+                if (parameter.Retired == null && parameter.Description.Contains("не действует", StringComparison.OrdinalIgnoreCase))
+                    wrong.Add(where + ": описан как недействующий, но без Retired");
+            }
+        }
+
+        Assert.True(wrong.Count == 0, "выведенные параметры:\n  " + string.Join("\n  ", wrong));
+    }
+
+    /// <summary>Проверка до запуска предупреждает о выведенном параметре (AIS2303) и не считает это ошибкой.</summary>
+    [Fact]
+    public void RetiredArgument_IsWarnedAtCheck()
+    {
+        Diagnostic[] diagnostics = [.. Host.Check("let x = mat.of([[0, 0], [1, 1]])\nlet m = ml.svm(x, [0, 1], lr: 0.1)").Diagnostics];
+
+        Diagnostic retired = Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.RetiredArgument);
+        Assert.Equal(DiagnosticSeverity.Warning, retired.Severity);
+        Assert.Contains("SMO", retired.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+    }
+
     // --- примеры ---
 
     [Fact]

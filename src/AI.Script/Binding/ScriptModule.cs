@@ -105,6 +105,10 @@ public sealed class ScriptModule : IScriptModule
 
             var parameterAttribute = parameter.GetCustomAttribute<ScriptParamAttribute>();
 
+            if (parameterAttribute?.Retired != null && !parameter.HasDefaultValue)
+                throw new InvalidOperationException(
+                    $"{method.DeclaringType?.Name}.{method.Name}: выведенный из употребления параметр '{parameter.Name}' обязан быть необязательным");
+
             scriptParameters.Add(new ScriptParameter
             {
                 Name = parameterAttribute?.Name ?? ToSnakeCase(parameter.Name ?? $"arg{i}"),
@@ -113,6 +117,7 @@ public sealed class ScriptModule : IScriptModule
                 IsOptional = parameter.HasDefaultValue,
                 Default = parameter.HasDefaultValue ? Marshaller.FromClr(DefaultOf(parameter)) : ScriptValue.None,
                 IsVariadic = parameterAttribute?.Variadic ?? false,
+                Retired = parameterAttribute?.Retired,
             });
 
             mapping.Add(i);

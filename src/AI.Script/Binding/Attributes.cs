@@ -114,6 +114,16 @@ public sealed class ScriptParamAttribute : Attribute
     /// <summary>Собирает ли параметр остаток позиционных аргументов.</summary>
     public bool Variadic { get; set; }
 
+    /// <summary>
+    /// Параметр выведен из употребления: почему он больше не действует (<c>null</c> — действует).
+    /// </summary>
+    /// <remarks>
+    /// Функции скрипта — открытый интерфейс, и параметр нельзя просто удалить: старые скрипты перестали бы
+    /// проверяться. Выведенный параметр обязан быть необязательным; значение принимается, а проверка до запуска
+    /// предупреждает (AIS2303) с этой причиной и советом убрать аргумент. В манифесте параметр помечен.
+    /// </remarks>
+    public string? Retired { get; set; }
+
     /// <summary>Описывает параметр функции языка.</summary>
     /// <param name="description">Описание параметра.</param>
     public ScriptParamAttribute(string description) => Description = description;

@@ -1176,6 +1176,15 @@ public sealed partial class Checker
             slots.Add((parameter, argumentTypes[i], argument.Span));
         }
 
+        foreach ((ScriptParameter parameter, _, TextSpan span) in slots)
+        {
+            if (parameter.Retired == null) continue;
+
+            _diagnostics.Warning(DiagnosticCodes.RetiredArgument, span,
+                $"аргумент '{parameter.Name}' функции '{function.FullName}' больше не действует: {parameter.Retired}",
+                "уберите его из вызова: значение принимается, но ни на что не влияет");
+        }
+
         bool elementwise = false;
 
         foreach ((ScriptParameter parameter, ScriptType? type, TextSpan span) in slots)
