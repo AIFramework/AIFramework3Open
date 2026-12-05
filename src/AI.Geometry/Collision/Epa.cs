@@ -37,7 +37,7 @@ public static class Epa
     {
         var vertices = new List<SupportPoint>(simplex);
         double scale = Math.Max(vertices.Max(point => point.W.Length), (a.Center - b.Center).Length);
-        scale = Math.Max(scale, 1e-300);
+        scale = Math.Max(scale, Eps.Tiny);
         double tolerance = Tolerance * scale;
         if (!BlowUp(a, b, vertices, tolerance))
         {
@@ -133,7 +133,7 @@ public static class Epa
         var (a, b, c) = (vertices[i].W, vertices[j].W, vertices[k].W);
         var normal = (b - a).Cross(c - a);
         double length = normal.Length;
-        if (length <= 1e-300)
+        if (length <= Eps.Tiny)
             return (i, j, k, Vector3.Zero, double.PositiveInfinity);
 
         normal /= length;

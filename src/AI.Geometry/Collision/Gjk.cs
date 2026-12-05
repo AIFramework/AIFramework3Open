@@ -52,7 +52,7 @@ public static class Gjk
         var simplex = new[] { SupportPoint.Of(a, b, offsetB, direction) };
         double[] weights = [1];
         var v = simplex[0].W;
-        double scale = Math.Max(v.Length, 1e-300);
+        double scale = Math.Max(v.Length, Eps.Tiny);
 
         for (int iteration = 0; iteration < MaxIterations; iteration++)
         {
@@ -132,7 +132,7 @@ public static class Gjk
             var (a, b, c, opposite) = (simplex[face[0]].W, simplex[face[1]].W, simplex[face[2]].W, simplex[face[3]].W);
             var normal = (b - a).Cross(c - a);
             double origin = -normal.Dot(a), vertex = normal.Dot(opposite - a);
-            bool degenerate = Math.Abs(vertex) <= 1e-12 * Math.Max(normal.Length * (opposite - a).Length, 1e-300);
+            bool degenerate = Math.Abs(vertex) <= Eps.Accumulated * Math.Max(normal.Length * (opposite - a).Length, Eps.Tiny);
             if (!degenerate && origin * vertex >= 0)
             {
                 interior[face[3]] = origin / vertex;

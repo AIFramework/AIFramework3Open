@@ -1,3 +1,4 @@
+using AI.Geometry.Numerics;
 #nullable enable
 
 using System;
@@ -71,7 +72,7 @@ public static class MeshMass
 
         double volume = i1 / 6;
 
-        if (Math.Abs(volume) <= 1e-12 * scale * scale * scale)
+        if (Math.Abs(volume) <= Eps.Accumulated * scale * scale * scale)
             throw new ArgumentException("Сетка не ограничивает объем: она не замкнута либо вырождена", nameof(triangles));
 
         // Обход по часовой стрелке меняет знак всех интегралов сразу

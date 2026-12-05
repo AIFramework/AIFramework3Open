@@ -591,8 +591,11 @@ namespace AI.Geometry.Numerics
 {
     public static class Eps
     {
+        public const double Accumulated = 1E-12D;
         public const double Default = 1E-10D;
+        public const double NearParallel = 1E-06D;
         public const double Roundoff = 1E-14D;
+        public const double Tiny = 1E-300D;
         public static bool ApproxEqual(double a, double b, double relTol = 1E-09, double absTol = 1E-12) { }
         public static bool IsDegenerate(double x, double scale) { }
         public static bool IsNegligible(double x, double scale) { }

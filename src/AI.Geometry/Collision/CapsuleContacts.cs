@@ -14,8 +14,8 @@ namespace AI.Geometry.Collision;
 /// </summary>
 public static class CapsuleContacts
 {
-    /// <summary>Допуск параллельности: квадрат синуса угла между осями</summary>
-    private const double ParallelTolerance = 1e-6;
+    /// <summary>Допуск перекрытия отрезков и антипараллельности грани (параметр этого алгоритма, в долях единицы).</summary>
+    private const double OverlapTolerance = 1e-9;
 
     /// <summary>Касание капсулы с шаром. Нормаль от капсулы к шару</summary>
     /// <param name="capsule">Капсула</param>
@@ -41,13 +41,13 @@ public static class CapsuleContacts
         var (s, t, _, _) = SegmentSegment.ClosestPoints(a.Start, a.End, b.Start, b.End);
         var single = SphereContacts.Pair(a.Start + (directionA * s), a.Radius, b.Start + (directionB * t), b.Radius, fallback, 0);
         double lengthA = directionA.LengthSquared, lengthB = directionB.LengthSquared;
-        if (!single.HasContact || lengthA == 0 || lengthB == 0 || cross.LengthSquared > ParallelTolerance * lengthA * lengthB)
+        if (!single.HasContact || lengthA == 0 || lengthB == 0 || cross.LengthSquared > Eps.NearParallel * lengthA * lengthB)
             return single;
 
         // Параллельные оси: концы общего участка
         double t0 = (b.Start - a.Start).Dot(directionA) / lengthA, t1 = (b.End - a.Start).Dot(directionA) / lengthA;
         double low = Math.Max(0, Math.Min(t0, t1)), high = Math.Min(1, Math.Max(t0, t1));
-        if (high - low <= 1e-9)
+        if (high - low <= OverlapTolerance)
             return single;
 
         var points = new List<ContactPoint>();
@@ -94,7 +94,7 @@ public static class CapsuleContacts
         }
 
         var faceOut = box.Pose.Axis(k) * (box.Pose.Axis(k).Dot(normal) > 0 ? -1 : 1);
-        if (faceOut.Dot(normal) > -1 + 1e-9)
+        if (faceOut.Dot(normal) > -1 + OverlapTolerance)
             return single;
 
         var direction = capsule.End - capsule.Start;
@@ -107,7 +107,7 @@ public static class CapsuleContacts
             ClipSegment(-capsule.Start.Dot(axis) + center - half, -direction.Dot(axis), ref low, ref high);
         }
 
-        if (high - low <= 1e-9)
+        if (high - low <= OverlapTolerance)
             return single;
 
         var faceCenter = box.Center + (faceOut * box.HalfExtents[k]);

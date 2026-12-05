@@ -57,30 +57,26 @@ public sealed partial class MathOneHomeRatchetTests
             new Dictionary<string, int>(StringComparer.Ordinal) { ["src/AI.Geometry/Numerics/RobustPredicates.cs"] = 1 });
 
     /// <summary>
-    /// Числовые допуски в коде AI.Geometry вне политики Eps (числа вида 1e-k). Было 54 в коде (без комментариев), стало 36.
-    /// Оставшиеся — параметры методов, а не допуски сравнения: переход на ряд Тейлора (Quaternion, RigidTransform,
-    /// выборка фон Мизеса), защита от деления на 0 (1e-300), допуски решателя эскизов и квадратуры, настроенные
-    /// пороги контактов (параллельные оси SAT, сужение отрезка капсулы). Список только сокращается.
+    /// Числовые допуски в коде AI.Geometry вне политики Eps (числа вида 1e-k). Было 54 в коде (без комментариев), 36 после
+    /// волны 6, стало 21 (решение В5): значения с одним смыслом в нескольких местах — Eps.Tiny (защита знаменателя,
+    /// 1e-300), Eps.Accumulated (вырожденность накопленной величины, 1e-12), Eps.NearParallel (sin² угла, 1e-6).
+    /// Оставшиеся — параметры одного алгоритма: переход на ряд Тейлора (Quaternion, RigidTransform, выборка фон Мизеса),
+    /// допуски решателя эскизов, квадратуры, GJK/EPA и времени столкновения. Список только сокращается.
     /// </summary>
     [Fact]
     public void GeometryToleranceLiterals_OnlyDecrease() =>
         AssertRatchet("допуск вне политики Eps", ToleranceLiteral(), new Dictionary<string, int>(StringComparer.Ordinal)
         {
-            ["src/AI.Geometry/Collision/BoxContacts.cs"] = 1,
-            ["src/AI.Geometry/Collision/CapsuleContacts.cs"] = 4,
+            ["src/AI.Geometry/Collision/CapsuleContacts.cs"] = 1,
             ["src/AI.Geometry/Collision/CollisionDispatcher.cs"] = 1,
-            ["src/AI.Geometry/Collision/Epa.cs"] = 3,
-            ["src/AI.Geometry/Collision/Gjk.cs"] = 4,
+            ["src/AI.Geometry/Collision/Epa.cs"] = 1,
+            ["src/AI.Geometry/Collision/Gjk.cs"] = 1,
             ["src/AI.Geometry/Collision/TimeOfImpact.cs"] = 1,
-            ["src/AI.Geometry/Constraints/GeometricSketch.Constraints.cs"] = 1,
             ["src/AI.Geometry/Constraints/GeometricSketch.Solve.cs"] = 4,
             ["src/AI.Geometry/Curves/PlaneCurveMeasures.cs"] = 2,
             ["src/AI.Geometry/Hull/ConvexHull3D.cs"] = 2,
-            ["src/AI.Geometry/MassProperties/MeshMass.cs"] = 1,
-            ["src/AI.Geometry/Polygons/PolygonBoolean.cs"] = 1,
             ["src/AI.Geometry/Sampling/PolygonSampler.cs"] = 1,
-            ["src/AI.Geometry/Sampling/SpaceSampling.cs"] = 4,
-            ["src/AI.Geometry/Transforms/Homography.cs"] = 2,
+            ["src/AI.Geometry/Sampling/SpaceSampling.cs"] = 3,
             ["src/AI.Geometry/Transforms/Quaternion.cs"] = 3,
             ["src/AI.Geometry/Transforms/RigidTransform.cs"] = 1,
         }, path => path.StartsWith("src/AI.Geometry/", StringComparison.Ordinal) && !path.StartsWith("src/AI.Geometry/Numerics/", StringComparison.Ordinal));

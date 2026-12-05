@@ -1,3 +1,4 @@
+using AI.Geometry.Numerics;
 using System;
 using AI.HighLevelFunctions;
 using Vector = AI.DataStructs.Algebraic.Vector;
@@ -76,7 +77,7 @@ public class Homography
 
         // Сингулярные числа отсортированы по убыванию: последний столбец V — решение
         (_, double[] sigma, Matrix v) = SingularValueDecomposition.Decompose(a);
-        if (sigma.Length < 9 || sigma[7] <= 1e-12 * sigma[0])
+        if (sigma.Length < 9 || sigma[7] <= Eps.Accumulated * sigma[0])
             throw new ArgumentException("Вырожденная конфигурация точек: гомография не определена.");
 
         var normalized = new Matrix(3, 3);
@@ -85,7 +86,7 @@ public class Homography
         // Снятие нормировки: M = T_dst⁻¹ · Ĥ · T_src
         Matrix m = Inverse(td) * normalized * ts;
         double scale = m[2, 2];
-        if (Math.Abs(scale) < 1e-300)
+        if (Math.Abs(scale) < Eps.Tiny)
             throw new ArgumentException("Гомография переводит начало координат в бесконечность: M[2, 2] = 0.");
 
         for (int i = 0; i < 3; i++)

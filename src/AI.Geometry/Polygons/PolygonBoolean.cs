@@ -70,7 +70,7 @@ public static class PolygonBoolean
 
         var ringA = Ring(a);
         var ringB = Ring(b);
-        double tolerance = 1e-12 * Math.Max(Scale(ringA), Scale(ringB));
+        double tolerance = Eps.Accumulated * Math.Max(Scale(ringA), Scale(ringB));
 
         var splitsA = Splits(ringA);
         var splitsB = Splits(ringB);

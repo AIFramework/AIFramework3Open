@@ -175,7 +175,7 @@ public static class BoxContacts
             for (int j = 0; j < 3; j++)
             {
                 var cross = axesA[i].Cross(axesB[j]);
-                if (cross.LengthSquared > 1e-6)
+                if (cross.LengthSquared > Eps.NearParallel)
                     candidates.Add((cross.Normalized, i, j));
             }
         }

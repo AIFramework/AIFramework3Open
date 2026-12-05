@@ -1,3 +1,4 @@
+using AI.Geometry.Numerics;
 #nullable enable
 using System;
 using AI.Geometry.Primitives;
@@ -64,7 +65,7 @@ public static class SpaceSampling
                 norm += direction[i] * direction[i];
             }
         }
-        while (norm < 1e-300);
+        while (norm < Eps.Tiny);
 
         norm = Math.Sqrt(norm);
 

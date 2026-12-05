@@ -1,3 +1,4 @@
+using AI.Geometry.Numerics;
 #nullable enable
 
 using System;
@@ -13,9 +14,6 @@ namespace AI.Geometry.Constraints;
 /// </summary>
 public sealed partial class GeometricSketch
 {
-    // Защита от деления на ноль, когда две точки прямой временно совпали
-    private const double TinyLength = 1e-300;
-
     /// <summary>
     /// Фиксирует одну неизвестную (координату, радиус, параметр): значение равно заданному.
     /// </summary>
@@ -371,7 +369,7 @@ public sealed partial class GeometricSketch
             {
                 double dx = v[6] - v[4];
                 double dy = v[7] - v[5];
-                double length = Math.Max(Hypot(dx, dy), TinyLength);
+                double length = Math.Max(Hypot(dx, dy), Eps.Tiny);
                 double along = ((dx * (v[2] - v[0])) + (dy * (v[3] - v[1]))) / length;
                 return [SignedDistance(0.5 * (v[0] + v[2]), 0.5 * (v[1] + v[3]), v, 4), along];
             });
@@ -439,7 +437,7 @@ public sealed partial class GeometricSketch
     {
         double dx = v[offset + 2] - v[offset];
         double dy = v[offset + 3] - v[offset + 1];
-        double length = Math.Max(Hypot(dx, dy), TinyLength);
+        double length = Math.Max(Hypot(dx, dy), Eps.Tiny);
         return ((dx * (py - v[offset + 1])) - (dy * (px - v[offset]))) / length;
     }
 
@@ -450,7 +448,7 @@ public sealed partial class GeometricSketch
         double ay = v[first + 3] - v[first + 1];
         double bx = v[second + 2] - v[second];
         double by = v[second + 3] - v[second + 1];
-        double norm = Math.Max(Hypot(ax, ay) * Hypot(bx, by), TinyLength);
+        double norm = Math.Max(Hypot(ax, ay) * Hypot(bx, by), Eps.Tiny);
         return (((ax * by) - (ay * bx)) / norm, ((ax * bx) + (ay * by)) / norm);
     }
 

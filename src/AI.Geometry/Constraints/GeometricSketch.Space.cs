@@ -1,3 +1,4 @@
+using AI.Geometry.Numerics;
 #nullable enable
 
 using System;
@@ -213,7 +214,7 @@ public sealed partial class GeometricSketch
         return corners == 3 ? first.Cross(At(v, offset + 6) - origin) : first;
     }
 
-    private static Vector3 Unit(Vector3 a) => a / Math.Max(a.Length, TinyLength);
+    private static Vector3 Unit(Vector3 a) => a / Math.Max(a.Length, Eps.Tiny);
 
     private static double[] Components(Vector3 a) => [a.X, a.Y, a.Z];
 
