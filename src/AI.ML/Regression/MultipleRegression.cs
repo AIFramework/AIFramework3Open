@@ -171,34 +171,41 @@ public class MultipleRegression : IRegression
     }
 
     /// <summary>
-    /// Обучение градиентным спуском (Эластик)
+    /// Обучение с штрафом L1/L2 (эластичная сеть) — канон ядра <see cref="ElasticNet"/>: координатный спуск, как
+    /// sklearn <c>ElasticNet</c>; свободный член не штрафуется. Предупреждение «не сошлось» — в <see cref="Warnings"/>.
     /// </summary>
-    public void TrainGrad(Vector[] data, Vector targets, double epoch, double lr, double l1, double l2)
+    /// <param name="data">Признаки.</param>
+    /// <param name="targets">Целевые выходы.</param>
+    /// <param name="alpha">Сила штрафа α.</param>
+    /// <param name="l1Ratio">Доля L1 ρ ∈ [0; 1]: 0 — гребень, 1 — лассо.</param>
+    public void TrainElasticNet(Vector[] data, Vector targets, double alpha, double l1Ratio = 0.5)
     {
         DataPrepaire(data, targets);
 
-        if (_param == null)
-            _param = new Vector(m);
+        // _x — признаки с единицей впереди (AddOne): единицу отбрасываем, свободный член считает канон
+        var features = new Vector[n];
+        for (int i = 0; i < n; i++) features[i] = _x[i].GetInterval(1, m);
 
-        if (_param.Count != m)
-            _param = new Vector(m);
+        ElasticNetFit fit = ElasticNet.Fit(Matrix.FromVectorsAsRows(features), new Vector(_y), alpha, l1Ratio, tolerance: 1e-8, maxIterations: 10000);
+        _param = new Vector(fit.Coefficients.Count + 1);
+        _param[0] = fit.Intercept;
+        for (int k = 0; k < fit.Coefficients.Count; k++) _param[k + 1] = fit.Coefficients[k];
 
-        Vector dif = new Vector(m);
+        Warnings = fit.Converged ? [] : [$"эластичная сеть не сошлась за {fit.Iterations} проходов"];
+    }
 
-        // Обучение град. спуском
-        for (int i = 0; i < epoch; i++)
-        {
-            for (int j = 0; j < n; j++)
-            {
-                double pred = Vector.Dot(_x[j], _param);
-                double delta = pred - _y[j];
-
-                for (int k = 0; k < m; k++)
-                    dif[k] += data[j][k] * delta + l1 + l2 * _param[k]; // Вычисление производной
-            }
-
-            _param -= lr * dif;
-        }
+    /// <summary>
+    /// Прежнее обучение «спуском» со штрафом. Было: к производной прибавлялась константа l1 вместо l1·sign(w) (веса
+    /// уползали на lr·l1·n за эпоху), накопленная производная не сбрасывалась между эпохами. Теперь — та же цель
+    /// Σ½(ŷ − y)² + l1·‖w‖₁ + ½·l2·‖w‖², решённая точно (<see cref="TrainElasticNet"/>, α = (l1 + l2)/n,
+    /// ρ = l1/(l1 + l2)); свободный член не штрафуется; <paramref name="epoch"/> и <paramref name="lr"/> не нужны.
+    /// </summary>
+    [Obsolete("Используйте TrainElasticNet(data, targets, alpha, l1Ratio) (реестр № 75); epoch и lr больше не действуют.")]
+    public void TrainGrad(Vector[] data, Vector targets, double epoch, double lr, double l1, double l2)
+    {
+        double total = l1 + l2;
+        if (total == 0) Train(data, targets);
+        else TrainElasticNet(data, targets, total / data.Length, l1 / total);
     }
 
     /// <summary>

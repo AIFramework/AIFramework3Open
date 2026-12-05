@@ -1,4 +1,5 @@
 using AI.DataStructs.Algebraic;
+using AI.Statistics;
 using System;
 
 namespace AI.ML.SequenceAnalysis.SeqAnalyze;
@@ -91,7 +92,8 @@ public class ValueDictRegressor
     public void Upd(double lr, double l1, double l2, double momentum = 0.8)
     {
         if (_oldUpd == null) _oldUpd = new Vector(TargetValue.Count);
-        Vector upd = lr * (TargetValueGrad + l1 + l2 * TargetValue); // Обновление веса
+        // Штраф — субградиент канона (реестр № 75): прежде к градиенту прибавлялась константа l1 вместо l1·sign(w)
+        Vector upd = lr * (TargetValueGrad + ElasticNet.PenaltySubgradient(TargetValue, l1, l2)); // Обновление веса
         TargetValue -= upd + momentum * _oldUpd;
         _oldUpd = upd;
 

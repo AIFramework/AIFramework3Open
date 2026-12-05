@@ -76,6 +76,19 @@ public sealed partial class MathOneHomeRatchetTests
             new Dictionary<string, int>(StringComparer.Ordinal) { ["src/AI.NeuralNetworks/V2/Ops/CpuBlas.cs"] = 1 });
     }
 
+    /// <summary>
+    /// Штраф L1/L2 (реестр № 75): было 3 копии субградиента, у двух ошибка знака (константа l1 вместо l1·sign(w)),
+    /// и ручной спуск эластичной сети; стало одно — ElasticNet.PenaltySubgradient (вектор и число) и координатный
+    /// спуск ElasticNet.Fit (как sklearn).
+    /// </summary>
+    [Fact]
+    public void L1Penalty_HasOneHome() =>
+        AssertRatchet("реестр № 75: штраф L1 — AI.Statistics.ElasticNet.PenaltySubgradient / ElasticNet.Fit", L1PenaltyTerm(),
+            new Dictionary<string, int>(StringComparer.Ordinal) { ["src/AI/Statistics/ElasticNet.cs"] = 2 });
+
+    [GeneratedRegex(@"\bl1\s*\*\s*Math\.Sign\b|\bl1\s*\*\s*\w+\.Transform\(\s*\w+\s*=>\s*Math\.Sign|\+\s*l1\s*\+")]
+    private static partial Regex L1PenaltyTerm();
+
     [GeneratedRegex(@"\bCpuBlas\.")]
     private static partial Regex DirectCpuBlasCall();
 

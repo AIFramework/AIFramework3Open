@@ -1,4 +1,5 @@
 using AI.DataStructs.Algebraic;
+using AI.Statistics;
 using AI.HighLevelFunctions;
 using AI.ML.DataHandling.DataSets;
 using System;
@@ -156,8 +157,8 @@ public class Margin
 
         gradB /= n;
         gradW /= n;
-        gradB += (l2 * bias) + (l1 * Math.Sign(bias));
-        gradW += (l2 * param) + (l1 * param.Transform(x => Math.Sign(x)));
+        gradB += ElasticNet.PenaltySubgradient(bias, l1, l2);
+        gradW += ElasticNet.PenaltySubgradient(param, l1, l2);
 
         return new GradientMargin<Vector, double>()
         { GradientW = gradW, Margin = margin, GradientBias = gradB };

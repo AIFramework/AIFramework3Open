@@ -714,6 +714,9 @@ namespace AI.ML.Regression
         public double Predict(AI.DataStructs.Algebraic.Vector vect) { }
         public void SaveModel(string path) { }
         public void Train(AI.DataStructs.Algebraic.Vector[] data, AI.DataStructs.Algebraic.Vector targets) { }
+        public void TrainElasticNet(AI.DataStructs.Algebraic.Vector[] data, AI.DataStructs.Algebraic.Vector targets, double alpha, double l1Ratio = 0.5) { }
+        [System.Obsolete("Используйте TrainElasticNet(data, targets, alpha, l1Ratio) (реестр № 75); epoch и" +
+            " lr больше не действуют.")]
         public void TrainGrad(AI.DataStructs.Algebraic.Vector[] data, AI.DataStructs.Algebraic.Vector targets, double epoch, double lr, double l1, double l2) { }
     }
     [System.Serializable]

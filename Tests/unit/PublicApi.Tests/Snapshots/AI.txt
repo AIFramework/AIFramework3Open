@@ -1463,6 +1463,20 @@ namespace AI.Statistics
                 "Test"})]
         public static System.ValueTuple<int[], int[]> TrainTest(int count, double testFraction, System.Random random) { }
     }
+    public static class ElasticNet
+    {
+        public static AI.Statistics.ElasticNetFit Fit(AI.DataStructs.Algebraic.Matrix design, AI.DataStructs.Algebraic.Vector response, double alpha, double l1Ratio = 0.5, double tolerance = 0.0001, int maxIterations = 1000) { }
+        public static AI.DataStructs.Algebraic.Vector PenaltySubgradient(AI.DataStructs.Algebraic.Vector weights, double l1, double l2) { }
+        public static double PenaltySubgradient(double weight, double l1, double l2) { }
+    }
+    public sealed record ElasticNetFit : System.IEquatable<AI.Statistics.ElasticNetFit>
+    {
+        public ElasticNetFit(double Intercept, AI.DataStructs.Algebraic.Vector Coefficients, int Iterations, bool Converged) { }
+        public AI.DataStructs.Algebraic.Vector Coefficients { get; init; }
+        public bool Converged { get; init; }
+        public double Intercept { get; init; }
+        public int Iterations { get; init; }
+    }
     [System.Obsolete("Используйте FormStatistics (без опечатки).", false)]
     [System.Serializable]
     public static class FormStatistcs

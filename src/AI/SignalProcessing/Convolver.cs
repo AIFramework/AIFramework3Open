@@ -376,7 +376,8 @@ public static class Convolver
         return Fourier.InverseRealHalf(fx, l)[..n];
     }
 
-    private static void Axpy(double a, ReadOnlySpan<double> x, Span<double> y)
+    /// <summary>y += a·x (SIMD) — общий шаг для ядра: свёртка, координатный спуск <see cref="AI.Statistics.ElasticNet"/>.</summary>
+    internal static void Axpy(double a, ReadOnlySpan<double> x, Span<double> y)
     {
         int i = 0;
 
