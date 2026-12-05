@@ -18,6 +18,7 @@ public static class ElementwiseDispatch
         where T : unmanaged
     {
         if (x == null) throw new ArgumentNullException(nameof(x));
+        NoKernelException.ThrowIfNotCpu(opName, x);
         var op = default(TOp);
         var y = Tensor.Empty(x.Shape, x.DType, x.Device);
 
@@ -46,6 +47,8 @@ public static class ElementwiseDispatch
     {
         if (a == null) throw new ArgumentNullException(nameof(a));
         if (b == null) throw new ArgumentNullException(nameof(b));
+        NoKernelException.ThrowIfNotCpu(opName, a);
+        NoKernelException.ThrowIfNotCpu(opName, b);
         if (a.DType != b.DType)
             throw new ArgumentException(
                 $"DType mismatch для {opName}: {a.DType} vs {b.DType}.");

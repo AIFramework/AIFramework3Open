@@ -1069,6 +1069,12 @@ namespace AI.ML.NeuralNetworks.V2.Ops
         public int B { get; }
         public int H { get; }
     }
+    public sealed class NoKernelException : System.NotSupportedException
+    {
+        public NoKernelException(string operation, AI.ML.NeuralNetworks.V2.Device device) { }
+        public AI.ML.NeuralNetworks.V2.Device Device { get; }
+        public string Operation { get; }
+    }
     public enum OpCode : ushort
     {
         Add = 0,

@@ -199,7 +199,7 @@ internal sealed partial class GpuOps
         OpRegistry.Register(OpCode.Sigmoid, ft, dev, (ins, _) => UnaryOp(ins, _sigmoid, OpCode.Sigmoid));
         OpRegistry.Register(OpCode.Tanh, ft, dev, (ins, _) => UnaryOp(ins, _tanh, OpCode.Tanh));
         OpRegistry.Register(OpCode.Silu, ft, dev, (ins, _) => UnaryOp(ins, _silu, OpCode.Silu));
-        // Ядро GPU — tanh-приближение; точная GELU (OpCode.Gelu) на GPU не зарегистрирована и честно падает
+        // Ядро GPU — tanh-приближение; точная GELU (OpCode.Gelu) на GPU не зарегистрирована: вызов даёт NoKernelException
         OpRegistry.Register(OpCode.GeluTanh, ft, dev, (ins, _) => UnaryOp(ins, _gelu, OpCode.GeluTanh));
 
         OpRegistry.Register(OpCode.Add, ft, dev, (ins, _) => BinaryOp(ins, _add, OpCode.Add));
