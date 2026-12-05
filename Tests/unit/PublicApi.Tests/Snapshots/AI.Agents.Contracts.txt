@@ -504,6 +504,7 @@ namespace AI.Agents.Contracts.Models
         public string? FailureText { get; init; }
         public string? Model { get; init; }
         public string? Reasoning { get; init; }
+        public System.TimeSpan? RetryAfter { get; init; }
         public required AI.Agents.Contracts.Models.LlmStatus Status { get; init; }
         public string? Text { get; init; }
         public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Tools.ToolCall>? ToolCalls { get; init; }
@@ -642,9 +643,12 @@ namespace AI.Agents.Contracts.Models
     public sealed record ModelUsage : System.IEquatable<AI.Agents.Contracts.Models.ModelUsage>
     {
         public ModelUsage() { }
+        public long? CachedInputTokens { get; init; }
         public decimal? Cost { get; init; }
         public required long InputTokens { get; init; }
         public required long OutputTokens { get; init; }
+        public long? ReasoningTokens { get; init; }
+        public static AI.Agents.Contracts.Models.ModelUsage? Sum(AI.Agents.Contracts.Models.ModelUsage? total, AI.Agents.Contracts.Models.ModelUsage? add) { }
     }
     [System.Text.Json.Serialization.JsonConverter(typeof(AI.Agents.Contracts.StrictEnumConverter<AI.Agents.Contracts.Models.ReasoningLevel>))]
     public enum ReasoningLevel

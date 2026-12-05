@@ -94,6 +94,12 @@ public static class ModelTranslationTable
         ["ModelUsage.InputTokens"] = "Usage.PromptTokens (больше int.MaxValue — int.MaxValue)",
         ["ModelUsage.OutputTokens"] = "Usage.CompletionTokens",
         ["ModelUsage.Cost"] = "Usage.Cost числом JSON",
+        ["Usage.CachedTokens"] = "ModelUsage.CachedInputTokens (0 — null: старая форма не отличает ноль от несообщенного)",
+        ["Usage.ReasoningTokens"] = "ModelUsage.ReasoningTokens (0 — null), рассуждение по-прежнему входит в OutputTokens",
+        ["ModelUsage.CachedInputTokens"] = "Usage.CachedTokens (null — 0)",
+        ["ModelUsage.ReasoningTokens"] = "Usage.ReasoningTokens (null — 0)",
+        ["LlmRequestException.RetryAfter"] = "LlmAnswer.RetryAfter (через RetryPolicy.RetryAfterOf: и пометка WithRetryAfter)",
+        ["LlmAnswer.RetryAfter"] = "обратно не переводится: ответ-сбой не становится исключением с заголовком",
 
         // LlmAnswer → ChatCompletionsResponse
         ["LlmAnswer.Status"] =
@@ -186,11 +192,7 @@ public static class ModelTranslationTable
         ["LLMMessage.Images"] = "картинки в ответе модели (генерация) в LlmAnswer не помещаются; потеря в списке lost",
         ["LLMMessage.Name"] = "в ModelMessage нет имени автора; потеря в списке lost",
 
-        ["Usage.ReasoningTokens"] = "в ModelUsage рассуждение входит в OutputTokens",
-        ["Usage.CachedTokens"] = "в ModelUsage нет токенов кэша",
-
         ["LlmRequestException.IsRetryable"] = "повторы — дело реализации порта; в LlmAnswer признака нет",
-        ["LlmRequestException.RetryAfter"] = "в LlmAnswer нет срока повтора",
 
         ["GenerateSettings.TopP"] = "в ModelAsk нет; вперед — из начальных настроек порта, обратно — потеря в списке lost",
         ["GenerateSettings.TopK"] = "то же, что TopP",

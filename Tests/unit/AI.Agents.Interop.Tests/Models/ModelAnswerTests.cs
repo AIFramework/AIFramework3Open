@@ -92,6 +92,49 @@ public sealed class ModelAnswerTests
         Assert.Equal(usage, old.ToUsage());
     }
 
+    /// <summary>Ф1в (№ 82): токены кэша и рассуждения доходят до контракта и обратно; ноль старой формы — «не сообщено».</summary>
+    [Fact]
+    public void Usage_CarriesCachedAndReasoningTokens()
+    {
+        ModelUsage usage = new Usage { PromptTokens = 1000, CompletionTokens = 300, CachedTokens = 800, ReasoningTokens = 200 }.ToUsage()!;
+
+        Assert.Equal(800, usage.CachedInputTokens);
+        Assert.Equal(200, usage.ReasoningTokens);
+        Assert.Equal(usage, usage.ToLlmUsage().ToUsage());
+        Assert.Null(new Usage { PromptTokens = 10, CompletionTokens = 5 }.ToUsage()!.CachedInputTokens);
+    }
+
+    /// <summary>Сложение расхода — одно правило: известная часть не теряется, неизвестная не выдумывается.</summary>
+    [Fact]
+    public void UsageSum_KeepsKnownParts()
+    {
+        var a = new ModelUsage { InputTokens = 10, OutputTokens = 2, CachedInputTokens = 4, Cost = 0.1m };
+        var b = new ModelUsage { InputTokens = 5, OutputTokens = 1 };
+
+        ModelUsage sum = ModelUsage.Sum(a, b)!;
+
+        Assert.Equal(15, sum.InputTokens);
+        Assert.Equal(3, sum.OutputTokens);
+        Assert.Equal(4, sum.CachedInputTokens);
+        Assert.Null(sum.ReasoningTokens);
+        Assert.Equal(0.1m, sum.Cost);
+        Assert.Null(ModelUsage.Sum(null, null));
+        Assert.Same(b, ModelUsage.Sum(null, b));
+    }
+
+    /// <summary>Срок Retry-After из исключения клиента виден в ответе-сбое: по нему выключается ячейка маршрута.</summary>
+    [Fact]
+    public void Failure_CarriesRetryAfter()
+    {
+        var error = AI.LLM.Infrastructure.Resilience.RetryPolicy.WithRetryAfter(new HttpRequestException("429"), TimeSpan.FromSeconds(7));
+
+        LlmAnswer answer = ModelTranslation.ToAnswer(error);
+
+        Assert.Equal(LlmStatus.Failed, answer.Status);
+        Assert.Equal(TimeSpan.FromSeconds(7), answer.RetryAfter);
+        Assert.Null(ModelTranslation.ToAnswer(new HttpRequestException("сеть")).RetryAfter);
+    }
+
     [Theory]
     [InlineData("length", null)]
     [InlineData("stop", "MAX_TOKENS")]

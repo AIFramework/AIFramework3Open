@@ -19,10 +19,7 @@ namespace AI.Agents.Interop.Engines;
 internal sealed class ReActOutcome
 {
     private readonly object _sync = new();
-    private long _input;
-    private long _output;
-    private decimal? _cost;
-    private bool _spent;
+    private ModelUsage? _usage;
 
     /// <summary>Итог старого движка; <see langword="null"/>: прогон остановлен бюджетом до итога.</summary>
     public ReActResult? Result { get; set; }
@@ -36,7 +33,7 @@ internal sealed class ReActOutcome
         get
         {
             lock (_sync)
-                return _spent ? new ModelUsage { InputTokens = _input, OutputTokens = _output, Cost = _cost } : null;
+                return _usage;
         }
     }
 
@@ -44,13 +41,7 @@ internal sealed class ReActOutcome
     public void Add(ModelUsage usage)
     {
         lock (_sync)
-        {
-            _spent = true;
-            _input += usage.InputTokens;
-            _output += usage.OutputTokens;
-            if (usage.Cost is decimal cost)
-                _cost = (_cost ?? 0m) + cost;
-        }
+            _usage = ModelUsage.Sum(_usage, usage);
     }
 }
 

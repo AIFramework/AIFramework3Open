@@ -3,6 +3,7 @@ using System.Text.Json;
 using AI.Agents.Contracts.Models;
 using AI.Agents.Contracts.Tools;
 using AI.LLM.Clients.Base;
+using AI.LLM.Infrastructure.Resilience;
 using AI.LLM.Core.Models.Common.Messages;
 using AI.LLM.Core.Models.Common.Messages.Content;
 using AI.LLM.Core.Models.Common.Requests;
@@ -310,6 +311,7 @@ public static partial class ModelTranslation
             Status = LlmStatus.Failed,
             Failure = FailureOf(error),
             FailureText = NullIfEmpty(error.Message),
+            RetryAfter = RetryPolicy.RetryAfterOf(error),
         };
     }
 
@@ -348,8 +350,8 @@ public static partial class ModelTranslation
     /// <returns>
     /// Расход; <see langword="null"/>, если его нет или в нем одни нули без стоимости: старая форма заполняет
     /// пустой расход нулями, когда провайдер ничего не сообщил. Стоимость из JSON провайдера разбирает
-    /// <c>CostExtractor</c>, как в <c>AgentUsage</c>; число CLR берется как есть. Токены рассуждения и кэша
-    /// контракт отдельно не несет.
+    /// <c>CostExtractor</c>, как в <c>AgentUsage</c>; число CLR берется как есть. Токены кэша и рассуждения
+    /// переносятся как есть; ноль старой формы — <see langword="null"/> (она не отличает ноль от несообщенного).
     /// </returns>
     public static ModelUsage? ToUsage(this Usage? usage)
     {
@@ -360,8 +362,19 @@ public static partial class ModelTranslation
         if (usage.PromptTokens == 0 && usage.CompletionTokens == 0 && cost == null)
             return null;
 
-        return new ModelUsage { InputTokens = usage.PromptTokens, OutputTokens = usage.CompletionTokens, Cost = cost };
+        return new ModelUsage
+        {
+            InputTokens = usage.PromptTokens,
+            OutputTokens = usage.CompletionTokens,
+            CachedInputTokens = Reported(usage.CachedTokens),
+            ReasoningTokens = Reported(usage.ReasoningTokens),
+            Cost = cost,
+        };
     }
+
+    /// <summary>Счетчик старой формы: ноль — «не сообщено» (старая форма заполняет несообщенное нулем).</summary>
+    /// <param name="tokens">Счетчик из ответа.</param>
+    internal static long? Reported(int tokens) => tokens > 0 ? tokens : null;
 
     /// <summary>Вызов инструмента старой формы в вызов контракта.</summary>
     /// <param name="call">Вызов старой формы.</param>

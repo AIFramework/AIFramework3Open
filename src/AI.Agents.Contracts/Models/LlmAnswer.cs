@@ -33,6 +33,12 @@ public sealed record LlmAnswer
     /// </summary>
     public string? FailureText { get; init; }
 
+    /// <summary>
+    /// Срок, раньше которого провайдер просил не повторять (заголовок Retry-After при 429 или 503);
+    /// <see langword="null"/>: сбоя нет или провайдер срок не назвал.
+    /// </summary>
+    public TimeSpan? RetryAfter { get; init; }
+
     /// <summary>Модель, которая фактически ответила (после запасных); <see langword="null"/>: неизвестно.</summary>
     public string? Model { get; init; }
 

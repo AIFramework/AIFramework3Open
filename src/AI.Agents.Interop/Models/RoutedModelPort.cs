@@ -52,7 +52,7 @@ internal sealed class RoutedModelPort : IModelPort
         for (int i = 0; ; i++)
         {
             LlmAnswer answer = await chain[i].Port.AskAsync(ask, cancellationToken).ConfigureAwait(false);
-            spent = Sum(spent, answer.Usage);
+            spent = ModelUsage.Sum(spent, answer.Usage);
             if (i == chain.Length - 1 || !ModelFallback.TryNext(answer))
                 return Final(answer, chain[i], spent);
 
@@ -77,7 +77,7 @@ internal sealed class RoutedModelPort : IModelPort
                     continue;
                 }
 
-                spent = Sum(spent, final.Answer.Usage);
+                spent = ModelUsage.Sum(spent, final.Answer.Usage);
                 if (shown || i == chain.Length - 1 || !ModelFallback.TryNext(final.Answer))
                 {
                     yield return new LlmChunk.Final { Answer = Final(final.Answer, chain[i], spent) };
@@ -110,14 +110,4 @@ internal sealed class RoutedModelPort : IModelPort
     private void LogFallback(ModelRole role, ModelSlot failed, ModelSlot next, LlmAnswer answer) =>
         Logger.Warning("Порт моделей: роль {Role}, модель {Model} — сбой {Failure}, переход на {Next}: {Text}",
             role.Name, failed.Model, answer.Failure, next.Model, answer.FailureText);
-
-    private static ModelUsage? Sum(ModelUsage? total, ModelUsage? add) =>
-        add == null ? total
-        : total == null ? add
-        : new ModelUsage
-        {
-            InputTokens = total.InputTokens + add.InputTokens,
-            OutputTokens = total.OutputTokens + add.OutputTokens,
-            Cost = total.Cost == null && add.Cost == null ? null : (total.Cost ?? 0) + (add.Cost ?? 0),
-        };
 }

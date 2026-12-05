@@ -235,7 +235,14 @@ public sealed class PlanningEngineAdapter : IEngine
             if (usage == null || (usage.PromptTokens == 0 && usage.CompletionTokens == 0 && usage.TotalCost == null))
                 return;
 
-            var spent = new ModelUsage { InputTokens = usage.PromptTokens, OutputTokens = usage.CompletionTokens, Cost = usage.TotalCost };
+            var spent = new ModelUsage
+            {
+                InputTokens = usage.PromptTokens,
+                OutputTokens = usage.CompletionTokens,
+                CachedInputTokens = ModelTranslation.Reported(usage.CachedTokens),
+                ReasoningTokens = ModelTranslation.Reported(usage.ReasoningTokens),
+                Cost = usage.TotalCost,
+            };
             input.Budget.Spend(spent);
             _usage.Add(spent);
             _events.Writer.TryWrite(new EngineEvent.Spent { Usage = spent });

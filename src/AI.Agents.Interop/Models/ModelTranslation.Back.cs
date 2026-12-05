@@ -268,6 +268,8 @@ public static partial class ModelTranslation
             PromptTokens = input,
             CompletionTokens = output,
             TotalTokens = Clamp((long)input + output),
+            CachedTokens = Clamp(usage.CachedInputTokens ?? 0),
+            ReasoningTokens = Clamp(usage.ReasoningTokens ?? 0),
             Cost = usage.Cost is decimal cost ? JsonSerializer.SerializeToElement(cost) : null,
         };
     }

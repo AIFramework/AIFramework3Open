@@ -538,7 +538,8 @@ internal static class ContractSamples
         Answer = FullAnswer(),
     };
 
-    private static ModelUsage FullUsage() => new() { InputTokens = 1200, OutputTokens = 300, Cost = 0.0042m };
+    private static ModelUsage FullUsage() =>
+        new() { InputTokens = 1200, OutputTokens = 300, CachedInputTokens = 900, ReasoningTokens = 120, Cost = 0.0042m };
 
     private static MessagePart.Text FullTextPart() => new()
     {
@@ -621,6 +622,7 @@ internal static class ContractSamples
         ToolCalls = [FullCall()],
         Failure = LlmFailure.RateLimit,
         FailureText = "429: слишком часто",
+        RetryAfter = TimeSpan.FromSeconds(20),
         Model = "provider/model-1",
         Usage = FullUsage(),
     };
