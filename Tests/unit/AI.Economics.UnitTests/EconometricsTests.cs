@@ -712,6 +712,48 @@ public class EconometricsTests
         Assert.Equal(1.0, synthetic.Weights.Sum(w => w.Weight), 6);
     }
 
+    /// <summary>
+    /// Веса синтетического контроля — решение задачи min ‖D·w − y‖² на симплексе (реестр № 75, канон QpSolver):
+    /// выполнены условия Каруша — Куна — Таккера. Градиент g = 2·Dᵀ(D·w − y) по периодам до вмешательства одинаков
+    /// (= λ) у доноров с ненулевым весом и не меньше λ у доноров с нулевым. Проверка и при донорах больше, чем периодов.
+    /// </summary>
+    [Theory]
+    [InlineData(40, 30, 8)]
+    [InlineData(12, 6, 10)]
+    public void SyntheticControl_Weights_SatisfyKkt(int periods, int treatmentPeriod, int donorCount)
+    {
+        Random rng = RandomEngine.Create(75);
+        var donors = new Matrix(periods, donorCount);
+        var treated = new Vector(periods);
+
+        for (int t = 0; t < periods; t++)
+        {
+            for (int j = 0; j < donorCount; j++) donors[t, j] = 10 + (0.2 * j * t) + RandomEngine.NextGaussian(rng, 0, 1);
+            treated[t] = 12 + (0.5 * t) + RandomEngine.NextGaussian(rng, 0, 1);
+        }
+
+        SyntheticControlResult result = SyntheticControl.Build(treated, donors, null, treatmentPeriod);
+        var w = new double[donorCount];
+        foreach (DonorWeight d in result.Weights) w[int.Parse(d.Donor.Split(' ')[1]) - 1] = d.Weight;
+
+        var g = new double[donorCount];
+        for (int t = 0; t < treatmentPeriod; t++)
+        {
+            double residual = -treated[t];
+            for (int j = 0; j < donorCount; j++) residual += w[j] * donors[t, j];
+            for (int j = 0; j < donorCount; j++) g[j] += 2 * residual * donors[t, j];
+        }
+
+        double[] active = [.. Enumerable.Range(0, donorCount).Where(j => w[j] > 1e-9).Select(j => g[j])];
+        double lambda = active.Average(), scale = g.Max(Math.Abs) + 1;
+
+        Assert.Equal(1.0, w.Sum(), 9);
+        Assert.All(w, v => Assert.True(v >= -1e-12));
+        Assert.All(active, v => Assert.True(Math.Abs(v - lambda) < 1e-6 * scale, $"g = {v}, λ = {lambda}"));
+        for (int j = 0; j < donorCount; j++)
+            if (w[j] <= 1e-9) Assert.True(g[j] >= lambda - (1e-6 * scale), $"донор {j + 1}: g = {g[j]} < λ = {lambda}");
+    }
+
     [Fact]
     public void CausalForest_Fit_FindsHeterogeneity()
     {

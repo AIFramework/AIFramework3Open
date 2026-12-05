@@ -86,6 +86,18 @@ public sealed partial class MathOneHomeRatchetTests
         AssertRatchet("реестр № 75: штраф L1 — AI.Statistics.ElasticNet.PenaltySubgradient / ElasticNet.Fit", L1PenaltyTerm(),
             new Dictionary<string, int>(StringComparer.Ordinal) { ["src/AI/Statistics/ElasticNet.cs"] = 2 });
 
+    /// <summary>
+    /// Ручной спуск с проекцией на симплекс (реестр № 75): последняя копия — SyntheticControl — переведена на
+    /// QpSolver (веса доноров — задача квадратичного программирования); до неё так же ушли MeanVariance, CVaR, PriceOptimizer.
+    /// </summary>
+    [Fact]
+    public void SimplexProjection_HasNoCopies() =>
+        AssertRatchet("реестр № 75: проекция на симплекс — задача для AI.Solvers.Optimization.QpSolver (Σw = 1, w ≥ 0)", SimplexProjection(),
+            new Dictionary<string, int>(StringComparer.Ordinal));
+
+    [GeneratedRegex(@"\bProject(To|Onto)Simplex\b|\(\s*cumulative\s*-\s*1\s*\)\s*/")]
+    private static partial Regex SimplexProjection();
+
     [GeneratedRegex(@"\bl1\s*\*\s*Math\.Sign\b|\bl1\s*\*\s*\w+\.Transform\(\s*\w+\s*=>\s*Math\.Sign|\+\s*l1\s*\+")]
     private static partial Regex L1PenaltyTerm();
 

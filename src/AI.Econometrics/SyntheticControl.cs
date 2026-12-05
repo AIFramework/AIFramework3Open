@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AI.DataStructs.Algebraic;
 using AI.Insights;
+using AI.Solvers.Optimization;
 
 namespace AI.Econometrics;
 
@@ -225,62 +226,52 @@ public static class SyntheticControl
         };
     }
 
-    /// <summary>Подбирает веса доноров проекционным градиентным спуском на симплексе.</summary>
+    /// <summary>
+    /// Веса доноров: минимум ‖D·w − y‖² по периодам до вмешательства при w ≥ 0 и Σw = 1 — задача квадратичного
+    /// программирования, канон <see cref="QpSolver"/> (реестр № 75; прежде — свой проекционный спуск с проекцией на симплекс).
+    /// </summary>
+    /// <remarks>
+    /// Гессиан 2·DᵀD вырожден, когда доноров больше, чем периодов, или ряды доноров коллинеарны: тогда оптимальных весов
+    /// много. Добавка 1e-10·след/m к диагонали делает задачу строго выпуклой и выбирает из равноценных решений веса с
+    /// наименьшей нормой; на невырожденной задаче она меняет веса на величину порядка 1e-10.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">Решатель не нашёл оптимума.</exception>
     private static double[] Optimize(Vector treated, Matrix donors, int treatmentPeriod)
     {
         int m = donors.Width;
-        var weights = new double[m];
-        for (int j = 0; j < m; j++) weights[j] = 1.0 / m;
+        var hessian = new Matrix(m, m);
+        var linear = new Vector(m);
 
-        double scale = 0;
         for (int t = 0; t < treatmentPeriod; t++)
-            for (int j = 0; j < m; j++) scale += donors[t, j] * donors[t, j];
-
-        double step = scale > 0 ? 1.0 / scale : 1e-3;
-
-        for (int iteration = 0; iteration < 5000; iteration++)
-        {
-            var gradient = new double[m];
-
-            for (int t = 0; t < treatmentPeriod; t++)
-            {
-                double prediction = 0;
-                for (int j = 0; j < m; j++) prediction += weights[j] * donors[t, j];
-
-                double residual = prediction - treated[t];
-                for (int j = 0; j < m; j++) gradient[j] += 2 * residual * donors[t, j];
-            }
-
-            double shift = 0;
             for (int j = 0; j < m; j++)
             {
-                double updated = weights[j] - (step * gradient[j]);
-                shift += Math.Abs(updated - weights[j]);
-                weights[j] = updated;
+                linear[j] -= 2 * donors[t, j] * treated[t];
+                for (int k = 0; k < m; k++) hessian[j, k] += 2 * donors[t, j] * donors[t, k];
             }
 
-            ProjectToSimplex(weights);
-            if (shift < 1e-12) break;
-        }
+        double trace = 0;
+        for (int j = 0; j < m; j++) trace += hessian[j, j];
 
-        return weights;
-    }
+        double ridge = 1e-10 * (trace > 0 ? trace / m : 1.0);
+        for (int j = 0; j < m; j++) hessian[j, j] += ridge;
 
-    /// <summary>Проекция вектора на симплекс: неотрицательность и сумма к единице.</summary>
-    private static void ProjectToSimplex(double[] weights)
-    {
-        int m = weights.Length;
-        double[] sorted = [.. weights.OrderByDescending(v => v)];
-
-        double cumulative = 0, theta = 0;
+        var program = new QuadraticProgram(hessian, linear, "Веса синтетического контроля");
+        var ones = new Vector(m);
+        var start = new Vector(m);
         for (int j = 0; j < m; j++)
         {
-            cumulative += sorted[j];
-            double candidate = (cumulative - 1) / (j + 1);
-            if (j + 1 == m || sorted[j + 1] <= candidate) { theta = candidate; break; }
+            ones[j] = 1;
+            start[j] = 1.0 / m;
+            program.AddBounds(j, 0, 1);
         }
 
-        for (int j = 0; j < m; j++) weights[j] = Math.Max(0, weights[j] - theta);
+        program.AddEquality(ones, 1, "сумма весов");
+
+        QpSolution solution = QpSolver.Solve(program, start: start);
+        if (!solution.IsOptimal)
+            throw new InvalidOperationException($"Веса синтетического контроля не найдены ({solution.Status}).");
+
+        return solution.Values.ToArray();
     }
 
     /// <summary>Плацебо-тест: та же процедура для каждого донора.</summary>

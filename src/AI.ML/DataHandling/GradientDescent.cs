@@ -7,6 +7,7 @@
  * Для изменения этого шаблона используйте меню "Инструменты | Параметры | Кодирование | Стандартные заголовки".
  */
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -201,29 +202,16 @@ public class GradientDescent
 
 
     /// <summary>
-    /// Частные производные
+    /// Частные производные центральными разностями — канон <see cref="NumericalDifferentiation.Gradient"/>
+    /// (реестр № 26, № 75); <see cref="Step"/> — относительный шаг (абсолютный при |xᵢ| ≤ 1).
     /// </summary>
     /// <param name="param">Начальный вектор параметров(точка)</param>
     /// <param name="function">Целевая функция(принимает вектор параметров, выдает результирующее значение)</param>
-    ///  <param name="inp"> Вектора входа</param>
-    ///   <param name="ideal"> Целевые выходы</param>
+    /// <param name="inp"> Вектора входа</param>
+    /// <param name="ideal"> Целевые выходы</param>
     /// <returns>Возвращает вектор частных производных</returns>
     public Vector PartialDerivatives(Vector param, List<Vector> inp, List<Vector> ideal, Func<Vector, List<Vector>, List<Vector>, double> function)
-    {
-        Vector partialDerivatives = new Vector(param.Count);
-        double out1 = function(param, inp, ideal);
-        Vector newParam = param.Clone();
-
-        for (int i = 0; i < param.Count; i++)
-        {
-            newParam[i] += Step;
-            double out2 = function(newParam, inp, ideal);
-            partialDerivatives[i] = (out2 - out1) / Step;
-            newParam[i] -= Step;
-        }
-
-        return partialDerivatives;
-    }
+        => new(NumericalDifferentiation.Gradient(p => function(new Vector(p), inp, ideal), param.ToArray(), Step));
 
 
 }
