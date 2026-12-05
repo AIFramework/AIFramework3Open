@@ -181,13 +181,8 @@ public sealed class CoverageSimulation : IInterpretable
 /// <summary>Общее для итогов покрытия: квантили и начало объяснения</summary>
 internal static class CoverageStatistics
 {
-    public static double Quantile(double[] values, double q)
-    {
-        var weights = new double[values.Length];
-        Array.Fill(weights, 1.0);
-
-        return WeightedStatistics.Quantile(new Vector(values), new Vector(weights), q);
-    }
+    /// <summary>Квантиль покрытия — обращение функции распределения (тип 1 канона <see cref="AI.Statistics.Quantile"/>): значение одной из ячеек</summary>
+    public static double Quantile(double[] values, double q) => AI.Statistics.Quantile.Of(values, q, QuantileMethod.InvertedCdf);
 
     public static InterpretationBuilder Describe(string title, CoverageScene scene, double signal, double sinr, double median, double edge, double throughput)
         => new InterpretationBuilder(title)

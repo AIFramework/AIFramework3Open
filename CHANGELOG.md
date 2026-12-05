@@ -6,6 +6,14 @@
 
 ## 2026-12-05
 
+### СВЧ и УЧП: общая математика в ядре (реестр № 187)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `Tr38901Channel` — ёмкость MIMO (ln det матрицы Грама) | свой комплексный Холецкий без проверки: не положительно определённая матрица давала NaN | `CholeskyDecomposition.LogDeterminantHermitian` (вещественное вложение, то же разложение ядра); не положительно определённая — `InvalidOperationException`. Матрица I + s·H·Hᴴ всегда положительно определена, ёмкость совпадает до округления (~1e-15) | `numpy.linalg.slogdet` |
+| `GridTerrain.GroundHeightAt`, `ClutterHeightAt`, `SrtmTile.HeightAt`, `LidDrivenCavity` (скорость в точке) | три своих формулы билинейной интерполяции | `GridInterpolation` в ядре; значения совпадают до округления (~1e-16) | `scipy.interpolate.RegularGridInterpolator` |
+| Квантили покрытия (`SinrPercentileDb` и др.) | взвешенный квантиль с единичными весами | `Quantile.Of(…, QuantileMethod.InvertedCdf)`; значения те же | `numpy.quantile(method="inverted_cdf")` |
+
 ### Ручные спуски: веса синтетического контроля и численный градиент (реестр № 75)
 
 | Место | Было | Стало | Эталон |

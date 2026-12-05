@@ -197,6 +197,44 @@ public static class CholeskyDecomposition
         return 2 * sum;
     }
 
+    /// <summary>
+    /// Натуральный логарифм определителя эрмитовой положительно определённой комплексной матрицы
+    /// (как <c>numpy.linalg.slogdet</c>; реестр № 187).
+    /// </summary>
+    /// <remarks>
+    /// Своего комплексного разложения нет: матрица A = X + iY вкладывается в вещественную симметричную
+    /// M = [[X, −Y], [Y, X]] порядка 2n, которая положительно определена вместе с A, и det M = (det A)².
+    /// Поэтому ln det A = ½·ln det M по тому же разложению <see cref="Decompose"/>. Матрица не положительно
+    /// определена — отказ, а не NaN.
+    /// </remarks>
+    /// <param name="hermitian">Эрмитова положительно определённая матрица; читается нижний треугольник.</param>
+    /// <exception cref="ArgumentException">Матрица не квадратная.</exception>
+    /// <exception cref="InvalidOperationException">Матрица не является положительно определённой.</exception>
+    public static double LogDeterminantHermitian(System.Numerics.Complex[,] hermitian)
+    {
+        ArgumentNullException.ThrowIfNull(hermitian);
+
+        int n = hermitian.GetLength(0);
+        if (hermitian.GetLength(1) != n)
+            throw new ArgumentException("Матрица должна быть квадратной", nameof(hermitian));
+
+        var embedded = new Matrix(2 * n, 2 * n);
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j <= i; j++)
+            {
+                double re = hermitian[i, j].Real, im = hermitian[i, j].Imaginary;
+
+                embedded[i, j] = re;
+                embedded[i + n, j + n] = re;
+                embedded[i + n, j] = im;
+                embedded[j + n, i] = -im;
+            }
+        }
+
+        return 0.5 * LogDeterminantFromFactor(Decompose(embedded));
+    }
+
     private static bool TryDecompose(Matrix matrix, double shift, out Matrix lower)
     {
         ArgumentNullException.ThrowIfNull(matrix);

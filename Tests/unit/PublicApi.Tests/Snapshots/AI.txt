@@ -1024,12 +1024,21 @@ namespace AI.HighLevelFunctions
         public static AI.DataStructs.Algebraic.Vector VectorFromAToB(AI.DataStructs.Algebraic.Vector pointA, AI.DataStructs.Algebraic.Vector pointB) { }
         public static AI.DataStructs.Algebraic.Vector VectorRotate(AI.DataStructs.Algebraic.Vector inp, double angl, int indAx1, int indAx2) { }
     }
+    public readonly struct BilinearWeights : System.IEquatable<AI.HighLevelFunctions.BilinearWeights>
+    {
+        public BilinearWeights(double W00, double W01, double W10, double W11) { }
+        public double W00 { get; init; }
+        public double W01 { get; init; }
+        public double W10 { get; init; }
+        public double W11 { get; init; }
+    }
     public static class CholeskyDecomposition
     {
         public static AI.DataStructs.Algebraic.Matrix Decompose(AI.DataStructs.Algebraic.Matrix matrix) { }
         public static AI.HighLevelFunctions.RegularizedCholesky DecomposeRegularized(AI.DataStructs.Algebraic.Matrix matrix, double initialRelativeShift = 1E-12, int maxAttempts = 12) { }
         public static AI.DataStructs.Algebraic.Matrix InverseFromFactor(AI.DataStructs.Algebraic.Matrix lower) { }
         public static double LogDeterminantFromFactor(AI.DataStructs.Algebraic.Matrix lower) { }
+        public static double LogDeterminantHermitian(System.Numerics.Complex[] hermitian) { }
         public static AI.DataStructs.Algebraic.Vector Solve(AI.DataStructs.Algebraic.Matrix matrix, AI.DataStructs.Algebraic.Vector rightHandSide) { }
         public static AI.DataStructs.Algebraic.Vector SolveFactored(AI.DataStructs.Algebraic.Matrix lower, AI.DataStructs.Algebraic.Vector rightHandSide) { }
         public static bool TryDecompose(AI.DataStructs.Algebraic.Matrix matrix, out AI.DataStructs.Algebraic.Matrix lower) { }
@@ -1096,6 +1105,19 @@ namespace AI.HighLevelFunctions
         public static AI.DataStructs.Algebraic.Vector Walsh(AI.DataStructs.Algebraic.Vector x, int num) { }
         public static double Walsh(double x, int num) { }
         public static AI.DataStructs.Algebraic.Vector ctg(AI.DataStructs.Algebraic.Vector Inp) { }
+    }
+    public readonly struct GridCell : System.IEquatable<AI.HighLevelFunctions.GridCell>
+    {
+        public GridCell(int Index, double Fraction) { }
+        public double Fraction { get; init; }
+        public int Index { get; init; }
+    }
+    public static class GridInterpolation
+    {
+        public static double Bilinear(double[] grid, double row, double column) { }
+        public static double Bilinear(int rows, int columns, System.Func<int, int, double> node, double row, double column) { }
+        public static AI.HighLevelFunctions.GridCell Cell(double position, int count) { }
+        public static AI.HighLevelFunctions.BilinearWeights Weights(double s, double t) { }
     }
     public static class IntegerMath
     {

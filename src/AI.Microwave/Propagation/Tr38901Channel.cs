@@ -1,5 +1,6 @@
 using System.Numerics;
 using AI.Extensions;
+using AI.HighLevelFunctions;
 using AI.Insights;
 using AI.Statistics;
 using Quaternion = AI.Geometry.Transforms.Quaternion;
@@ -555,7 +556,7 @@ public sealed class Tr38901Channel : IInterpretable
             }
         }
 
-        return LogDeterminant(gram) / Math.Log(2);
+        return CholeskyDecomposition.LogDeterminantHermitian(gram) / Math.Log(2);
     }
 
     /// <inheritdoc />
@@ -838,38 +839,6 @@ public sealed class Tr38901Channel : IInterpretable
     private static double RandomSign(Random rng) => rng.NextDouble() < 0.5 ? -1 : 1;
 
     private static Complex RandomPhase(Random rng) => Complex.FromPolarCoordinates(1, (2 * Math.PI * rng.NextDouble()) - Math.PI);
-
-    /// <summary>ln det эрмитовой положительно определённой матрицы через разложение Холецкого</summary>
-    private static double LogDeterminant(Complex[,] a)
-    {
-        int n = a.GetLength(0);
-        var l = new Complex[n, n];
-        double result = 0;
-
-        for (int j = 0; j < n; j++)
-        {
-            double diagonal = a[j, j].Real;
-
-            for (int k = 0; k < j; k++)
-                diagonal -= (l[j, k].Real * l[j, k].Real) + (l[j, k].Imaginary * l[j, k].Imaginary);
-
-            double pivot = Math.Sqrt(diagonal);
-            l[j, j] = pivot;
-            result += 2 * Math.Log(pivot);
-
-            for (int i = j + 1; i < n; i++)
-            {
-                Complex sum = a[i, j];
-
-                for (int k = 0; k < j; k++)
-                    sum -= l[i, k] * Complex.Conjugate(l[j, k]);
-
-                l[i, j] = sum / pivot;
-            }
-        }
-
-        return result;
-    }
 
     private sealed class Ray
     {

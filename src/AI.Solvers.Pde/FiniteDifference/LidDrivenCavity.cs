@@ -1,4 +1,5 @@
 using AI.DataStructs.Algebraic;
+using AI.HighLevelFunctions;
 using AI.Insights;
 using AI.Solvers.Pde.Numerics;
 
@@ -122,12 +123,10 @@ public sealed class CavityFlowSolution : IInterpretable
         if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1))
             throw new ArgumentOutOfRangeException(nameof(x), "Точка должна лежать в каверне");
 
-        double fi = x / Grid.StepX, fj = y / Grid.StepY;
-        int i = Math.Min((int)fi, Grid.CountX - 2), j = Math.Min((int)fj, Grid.CountY - 2);
-        double s = fi - i, t = fj - j;
+        // x / шаг на правой стенке может превысить число ячеек на ошибку округления
+        double column = Math.Min(x / Grid.StepX, Grid.CountX - 1), row = Math.Min(y / Grid.StepY, Grid.CountY - 1);
 
-        return ((1 - s) * (1 - t) * field[j, i]) + (s * (1 - t) * field[j, i + 1])
-            + ((1 - s) * t * field[j + 1, i]) + (s * t * field[j + 1, i + 1]);
+        return GridInterpolation.Bilinear(Grid.CountY, Grid.CountX, (j, i) => field[j, i], row, column);
     }
 }
 

@@ -829,6 +829,26 @@ public sealed partial class MathOneHomeRatchetTests
             + @"|\w*(?:[sS]quares?|Sq|Sq2|Sum2|sum2)\w*\s*/\s*\w+\s*-\s*(?<t>\w+)\s*\*\s*\k<t>\b"),
         s_inlineVariance);
 
+    /// <summary>
+    /// Билинейная интерполяция (реестр № 187): было 3 копии формулы весов (рельеф ×2, каверна), стало
+    /// GridInterpolation.Weights / Bilinear в ядре.
+    /// </summary>
+    [Fact]
+    public void Bilinear_HasOneHome() => AssertRatchet(
+        "реестр № 187: билинейная интерполяция — AI.HighLevelFunctions.GridInterpolation (Cell, Weights, Bilinear)",
+        new Regex(@"\(\s*1\s*-\s*(?<a>[a-z])\s*\)\s*\*\s*\(+\s*1\s*-\s*(?!\k<a>\b)[a-z]\s*\)"),
+        new Dictionary<string, int>(StringComparer.Ordinal) { ["src/AI/HighLevelFunctions/GridInterpolation.cs"] = 1 });
+
+    /// <summary>
+    /// Разложение Холецкого комплексной матрицы (реестр № 187): своё в Tr38901Channel удалено, ln det эрмитовой
+    /// матрицы — CholeskyDecomposition.LogDeterminantHermitian через вещественное вложение.
+    /// </summary>
+    [Fact]
+    public void ComplexCholesky_HasNoCopies() => AssertRatchet(
+        "реестр № 187: ln det эрмитовой матрицы — CholeskyDecomposition.LogDeterminantHermitian",
+        new Regex(@"-=\s*\w+\[\s*\w+\s*,\s*\w+\s*\]\s*\*\s*Complex\.Conjugate\(\s*\w+\[\s*\w+\s*,\s*\w+\s*\]\s*\)"),
+        new Dictionary<string, int>(StringComparer.Ordinal));
+
     // --- механика храповика ---
 
     private static void AssertRatchet(string concept, Regex pattern, IReadOnlyDictionary<string, int> allowed, Func<string, bool>? scope = null)

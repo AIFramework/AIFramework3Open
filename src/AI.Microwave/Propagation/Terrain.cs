@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using AI.Earth.Geodesy;
+using AI.HighLevelFunctions;
 using AI.Earth.Projections;
 
 namespace AI.Microwave.Propagation;
@@ -172,11 +173,8 @@ public sealed class GridTerrain : ITerrainModel
     {
         double u = Math.Clamp((x - MinX) / SpacingM, 0, Columns - 1);
         double v = Math.Clamp((y - MinY) / SpacingM, 0, Rows - 1);
-        int j = Math.Min((int)u, Columns - 2), i = Math.Min((int)v, Rows - 2);
-        double s = u - j, t = v - i;
 
-        return ((1 - t) * (((1 - s) * grid[i, j]) + (s * grid[i, j + 1])))
-            + (t * (((1 - s) * grid[i + 1, j]) + (s * grid[i + 1, j + 1])));
+        return GridInterpolation.Bilinear(grid, v, u);
     }
 }
 
@@ -297,10 +295,10 @@ public sealed class SrtmTile
         if (!Contains(latitude, longitude))
             throw new ArgumentOutOfRangeException(nameof(latitude), $"Точка ({latitude}; {longitude}) вне плитки {TileName(Latitude, Longitude)}");
 
-        double row = (Latitude + 1 - latitude) * (Samples - 1);
-        double column = (longitude - Longitude) * (Samples - 1);
-        int i = Math.Min((int)row, Samples - 2), j = Math.Min((int)column, Samples - 2);
-        double t = row - i, s = column - j;
+        GridCell r = GridInterpolation.Cell(Math.Clamp((Latitude + 1 - latitude) * (Samples - 1), 0, Samples - 1), Samples);
+        GridCell c = GridInterpolation.Cell(Math.Clamp((longitude - Longitude) * (Samples - 1), 0, Samples - 1), Samples);
+        BilinearWeights w = GridInterpolation.Weights(c.Fraction, r.Fraction);
+        int i = r.Index, j = c.Index;
 
         double sum = 0, weight = 0;
 
@@ -315,10 +313,10 @@ public sealed class SrtmTile
             }
         }
 
-        Add(i, j, (1 - t) * (1 - s));
-        Add(i, j + 1, (1 - t) * s);
-        Add(i + 1, j, t * (1 - s));
-        Add(i + 1, j + 1, t * s);
+        Add(i, j, w.W00);
+        Add(i, j + 1, w.W01);
+        Add(i + 1, j, w.W10);
+        Add(i + 1, j + 1, w.W11);
 
         return weight > 0 ? sum / weight : double.NaN;
     }
