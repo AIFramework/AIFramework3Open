@@ -1,0 +1,29 @@
+# Проекты вне AIFramework.Full.sln, которые CI не собирает (волна 7, 05.12.2026). Формат: путь | причина.
+# Решение (оживить или удалить) — за владельцем; удалять без его согласия нельзя.
+Tests/ComprehensiveTest/ComprehensiveTests.csproj | нацелен на net8.0, а библиотеки — net9.0 (NU1201)
+Tests/DataPrepaire/CheckerHRag/CheckerHRag.csproj | нацелен на net6.0, а библиотеки — net9.0 (NU1201)
+Tests/DataPrepaire/FAISS/FaissBase_1/FaissBase_1.csproj | старый формат проекта .NET Framework, не собирается SDK
+Tests/DataPrepaire/Loaders/DataFrameTestCSV/DataFrameTestCSV.csproj | старый формат проекта .NET Framework, не собирается SDK
+Tests/DataPrepaire/Normalizers/Normalizers.csproj | старый формат проекта .NET Framework, не собирается SDK
+Tests/DataPrepaire/PPLS/ClPPLDemo/ClPPLDemo.csproj | старый формат проекта .NET Framework, не собирается SDK
+Tests/DataPrepaire/TSFeatureExtractorTest/TSFeatureExtractorTest.csproj | старый формат проекта .NET Framework, не собирается SDK
+Tests/DataPrepaire/Tokens/BertTokenizer/BertTokenizer.csproj | нацелен на net6.0, а библиотеки — net9.0 (NU1201)
+Tests/DataPrepaire/Tokens/NerTest/NerTest.csproj | нацелен на net6.0, а библиотеки — net9.0 (NU1201)
+Tests/DataPrepaire/Tokens/WordTokenizerTest/WordTokenizerTest.csproj | старый формат проекта .NET Framework, не собирается SDK
+Tests/EdgeCaseTests/AdvancedTests.csproj | нацелен на net8.0, а библиотеки — net9.0 (NU1201)
+Tests/EdgeCaseTests/ComplexCommentTests.csproj | нацелен на net8.0, а библиотеки — net9.0 (NU1201)
+Tests/EdgeCaseTests/EdgeCaseTests.csproj | нацелен на net8.0, а библиотеки — net9.0 (NU1201)
+Tests/EdgeCaseTests/ExtremeCases.csproj | нацелен на net8.0, а библиотеки — net9.0 (NU1201)
+Tests/EdgeCaseTests/HonestCommentTests.csproj | нацелен на net8.0, а библиотеки — net9.0 (NU1201)
+Tests/EdgeCaseTests/StringArrayTests.csproj | нацелен на net8.0, а библиотеки — net9.0 (NU1201)
+Tests/EdgeCaseTests/TestComments.csproj | нацелен на net8.0, а библиотеки — net9.0 (NU1201)
+Tests/EdgeCaseTests/TokenizationTests.csproj | нацелен на net8.0, а библиотеки — net9.0 (NU1201)
+Tests/FaissTest/FaissTest.csproj | нацелен на net6.0, а библиотеки — net9.0 (NU1201)
+Tests/LimitationsTest/TestLimitations.csproj | нацелен на net8.0, а библиотеки — net9.0 (NU1201)
+Tests/Logic/Fuzzy/Fuzzy.csproj | старый формат проекта .NET Framework, не собирается SDK
+Tests/Logic/FuzzyOperation/FuzzyOperation.csproj | старый формат проекта .NET Framework, не собирается SDK
+Tests/Logic/TransportTask/TransportTask.csproj | старый формат проекта .NET Framework, не собирается SDK
+Tests/Math/ODETest/ODETest.csproj | старый формат проекта .NET Framework, не собирается SDK
+Tests/OriginalScriptTest/TestOriginalScript.csproj | нацелен на net8.0, а библиотеки — net9.0 (NU1201)
+Tests/ScientificNotationTest/TestNewFeatures.csproj | нацелен на net8.0, а библиотеки — net9.0 (NU1201)
+Tests/Statistics/RocsHeaps/RocsHeaps.csproj | нацелен на net6.0, а библиотеки — net9.0 (NU1201)

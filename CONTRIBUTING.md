@@ -115,13 +115,13 @@ dotnet run --project Tools/DocsLint -- --fix
 - **Что делает:** `dotnet build AIFramework.Full.sln -c Release`, отдельно собирает `Tests/AI.ML.Integration` (он не входит ни в одно решение) и запускает каждый xUnit-проект через `dotnet test -c Release --no-build`. Упавший тест роняет проверку; результаты в формате `.trx` прикладываются к прогону.
 - **Список тестовых проектов** ведётся в самом workflow. Новый проект с `Microsoft.NET.Test.Sdk`, не внесённый ни в список запуска, ни в список исключений, роняет проверку.
 
-Повторить прогон CI локально:
+- **Проекты вне решения.** Каждый `.csproj` репозитория входит в `AIFramework.Full.sln`, собирается отдельным шагом CI или записан с причиной в `Tools/Verify/outside-full-sln.txt` (проекты, которые не собираются: старые целевые платформы, старый формат). Новый проект вне решения роняет тест `SolutionCoverageTests`.
+
+Повторить прогон CI локально одной командой — `Tools/Verify/verify.ps1`: пересборка решения (`--no-incremental`) с подсчётом предупреждений, `AI.ML.Integration`, все тестовые проекты из списка в `build-and-test.yml` (список читается оттуда же), DocsLint и компиляция примеров документации. С `-Isolated` проверка идёт в отдельном git worktree: HEAD плюс изменённые файлы (или только `-Files`), — так незаконченные соседние правки не попадают в результат.
 
 ```powershell
-dotnet build AIFramework.Full.sln -c Release
-dotnet build Tests/AI.ML.Integration/AI.ML.Integration.csproj -c Release
-dotnet test Tests/unit/AIFramework.UnitTests/AIFramework.UnitTests.csproj -c Release --no-build
-# ...и так для каждого проекта из списка в build-and-test.yml
+powershell -File Tools/Verify/verify.ps1 -MaxWarnings 233
+powershell -File Tools/Verify/verify.ps1 -Isolated -Files "src/AI/Foo.cs,Tests/unit/AIFramework.UnitTests/FooTests.cs"
 ```
 
 **GPU-тесты в CI не запускаются.** `Tests/NNW.V2.Gpu.Tests` сверяет вычисления на CPU и CUDA, а на раннерах GitHub нет GPU: каждый тест пропустился бы и создал видимость проверки. Проект собирается вместе с решением, а запускается вручную на машине с видеокартой NVIDIA и CUDA перед изменениями в `AI.NeuralNetworks` и `AI.NeuralNetworks.Gpu`:

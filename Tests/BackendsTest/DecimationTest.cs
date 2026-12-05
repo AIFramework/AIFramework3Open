@@ -34,7 +34,7 @@ namespace BackendsTest
            
             chartVisual1.Clear();
             chartVisual1.AddPlot(t1, st.Downsampling(k), "Прореживание");
-            chartVisual1.AddPlot(t1, st.Decimation(k), "Децимация");
+            chartVisual1.AddPlot(t1, AI.DSP.Multirate.ResamplerDesign.Standard(k, 1, 0.4).ProcessBlock(st), "Децимация");
         }
     }
 }
