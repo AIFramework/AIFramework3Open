@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace AI.NLP;
 
@@ -11,8 +12,20 @@ namespace AI.NLP;
 public static class TextStandard
 {
     /// <summary>
+    /// Длинный кусок base64 (не короче 40 знаков алфавита base64, с цифрой, строчной и заглавной буквой, по желанию
+    /// с префиксом data:…;base64,) — данные, а не текст: нормализация его не трогает (решение Д16).
+    /// </summary>
+    private static readonly Regex Base64Chunk = new(
+        @"(?<![A-Za-z0-9+/])(?:data:[\w/+.-]+;base64,)?(?=[A-Za-z0-9+/]*\d)(?=[A-Za-z0-9+/]*[a-z])(?=[A-Za-z0-9+/]*[A-Z])[A-Za-z0-9+/]{40,}={0,2}(?![A-Za-z0-9+/=])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    /// <summary>
     ///  Стандартизация входного текста
     /// </summary>
+    /// <remarks>
+    /// Длинные куски base64 остаются как есть, остальной текст нормализуется (прежде любое вхождение слова «base64»
+    /// отключало нормализацию всего текста, и слова на стыке строк склеивались — ошибка Т1).
+    /// </remarks>
     /// <param name="input">Входной текст</param>
     /// <param name="isLower">Переводить ли текст в нижний регистр</param>
     public static string Normalize(string input, bool isLower = true)
@@ -20,112 +33,102 @@ public static class TextStandard
         if (input == null)
             return string.Empty;
 
-        if (input.Contains("base64"))
-            return input;
+        var sb = new StringBuilder(input.Length);
+        int start = 0;
 
+        foreach (Match chunk in Base64Chunk.Matches(input))
+        {
+            _ = sb.Append(NormalizePlain(input[start..chunk.Index], isLower)).Append(' ').Append(chunk.Value).Append(' ');
+            start = chunk.Index + chunk.Length;
+        }
+
+        _ = sb.Append(NormalizePlain(input[start..], isLower));
+
+        return CollapseSpaces(sb.ToString());
+    }
+
+    private static string NormalizePlain(string input, bool isLower)
+    {
         string output = isLower ? input.ToLower() : input;
         output = output.Replace("\r", "");
         output = output.Replace("\t", " ").Replace("\n", " ");
         output = output.Replace("!", ".").Replace("?", ".");
         output = output.Replace("—", "-").Replace("--", "-").Replace("ё", "е");
 
-
-        while (output.Contains("  "))
-            output = output.Replace("  ", " ");
         while (output.Contains(".."))
             output = output.Replace("..", ".");
 
-        return output.Trim(' ');
+        return output;
+    }
+
+    private static string CollapseSpaces(string text)
+    {
+        var sb = new StringBuilder(text.Length);
+        bool prevSpace = true;
+
+        foreach (char ch in text)
+        {
+            if (ch == ' ')
+            {
+                if (!prevSpace) _ = sb.Append(' ');
+                prevSpace = true;
+            }
+            else
+            {
+                _ = sb.Append(ch);
+                prevSpace = false;
+            }
+        }
+
+        return sb.ToString().TrimEnd(' ');
     }
 
     /// <summary>
-    /// В запросе остаются только буквы, цифры и знаки пробела
+    /// Оставляет знаки, которые принимает <paramref name="keep"/>; любой другой знак — граница слова (пробел), а не
+    /// склейка соседей: «ключ/значение» — два слова, «3.14» — два (ошибка Т2). Куски base64 — не слова, они выпадают.
+    /// </summary>
+    private static string Keep(string normalized, Func<char, bool> keep)
+    {
+        var sb = new StringBuilder(normalized.Length);
+        int start = 0;
+
+        foreach (Match chunk in Base64Chunk.Matches(normalized))
+        {
+            AppendKept(sb, normalized, start, chunk.Index, keep);
+            _ = sb.Append(' ');
+            start = chunk.Index + chunk.Length;
+        }
+
+        AppendKept(sb, normalized, start, normalized.Length, keep);
+
+        return CollapseSpaces(sb.ToString());
+    }
+
+    private static void AppendKept(StringBuilder sb, string text, int from, int to, Func<char, bool> keep)
+    {
+        for (int i = from; i < to; i++)
+            _ = sb.Append(keep(text[i]) ? text[i] : ' ');
+    }
+
+    /// <summary>
+    /// В запросе остаются только буквы, цифры и знаки пробела; прочие знаки становятся пробелом
     /// </summary>
     /// <param name="input">Входной текст</param>
     /// <param name="isLower">Переводить ли в нижний регистр</param>
-    public static string OnlyCharsAndDigit(string input, bool isLower = true)
-    {
-        string outp = Normalize(input, isLower);
-
-        // StringBuilder + один проход вместо List<char>+ToArray+while(Replace).
-        var sb = new StringBuilder(outp.Length);
-        bool prevSpace = false;
-        for (int i = 0; i < outp.Length; i++)
-        {
-            char ch = outp[i];
-            bool isLetterDigit = char.IsLetterOrDigit(ch);
-            if (isLetterDigit)
-            {
-                _ = sb.Append(ch);
-                prevSpace = false;
-            }
-            else if (ch == ' ')
-            {
-                if (prevSpace) continue;
-                _ = sb.Append(' ');
-                prevSpace = true;
-            }
-        }
-        return sb.ToString();
-    }
+    public static string OnlyCharsAndDigit(string input, bool isLower = true) => Keep(Normalize(input, isLower), char.IsLetterOrDigit);
 
     /// <summary>
-    /// В запросе остаются только буквы и знаки пробела
+    /// В запросе остаются только буквы и знаки пробела; прочие знаки становятся пробелом
     /// </summary>
     /// <param name="input">Входной текст</param>
     /// <param name="isLower">Переводить ли в нижний регистр</param>
-    public static string OnlyChars(string input, bool isLower = true)
-    {
-        string outp = Normalize(input, isLower);
-
-        var sb = new StringBuilder(outp.Length);
-        bool prevSpace = false;
-        for (int i = 0; i < outp.Length; i++)
-        {
-            char ch = outp[i];
-            if (char.IsLetter(ch))
-            {
-                _ = sb.Append(ch);
-                prevSpace = false;
-            }
-            else if (ch == ' ')
-            {
-                if (prevSpace) continue;
-                _ = sb.Append(' ');
-                prevSpace = true;
-            }
-        }
-        return sb.ToString();
-    }
-
+    public static string OnlyChars(string input, bool isLower = true) => Keep(Normalize(input, isLower), char.IsLetter);
 
     /// <summary>
-    /// В запросе остаются только буквы и знаки пробела
+    /// В запросе остаются только русские буквы и знаки пробела; прочие знаки становятся пробелом
     /// </summary>
     /// <param name="input">Входной текст</param>
-    public static string OnlyRusChars(string input)
-    {
-        string outp = Normalize(input);
-
-        var sb = new StringBuilder(outp.Length);
-        bool prevSpace = false;
-        for (int i = 0; i < outp.Length; i++)
-        {
-            char ch = outp[i];
-            if (IsRusLeter(ch))
-            {
-                _ = sb.Append(ch);
-                prevSpace = false;
-            }
-            else if (ch == ' ')
-            {
-                if (prevSpace) continue;
-                _ = sb.Append(' ');
-                prevSpace = true;
-            }
-        }
-        return sb.ToString();
-    }
+    public static string OnlyRusChars(string input) => Keep(Normalize(input), IsRusLeter);
 
     private static bool IsRusLeter(char ch)
     {

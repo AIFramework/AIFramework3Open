@@ -248,6 +248,8 @@ namespace AI.NLP
     {
         public TextSummarization() { }
         public string Summarization(string text, int num = 1) { }
+        [System.Obsolete("Используйте AI.DataPrepaire.NLPUtils.RegexpNLP.SentencesTokenizer.Tokenize (реест" +
+            "р № 84).")]
         public static string[] GetSeqs(string text) { }
     }
     [System.Serializable]

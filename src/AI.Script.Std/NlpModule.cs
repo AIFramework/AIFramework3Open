@@ -1,4 +1,5 @@
-﻿using AI.DataStructs.Algebraic;
+﻿using AI.DataPrepaire.NLPUtils.RegexpNLP;
+using AI.DataStructs.Algebraic;
 using AI.Insights;
 using AI.NLP;
 using AI.NLP.Evaluation;
@@ -76,8 +77,8 @@ public static class NlpModule
     [ScriptFn("sentences", "Разбивает текст на предложения", Example = "nlp.sentences(text)")]
     public static ScriptList Sentences([ScriptParam("текст")] string text)
     {
-        string[] parts = TextSummarization.GetSeqs(text);
-        var result = new List<ScriptValue>(parts.Length);
+        List<string> parts = new SentencesTokenizer().Tokenize(text ?? string.Empty);
+        var result = new List<ScriptValue>(parts.Count);
 
         foreach (string sentence in parts)
         {

@@ -1,7 +1,7 @@
 using AI.Extensions;
 using System;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
+using AI.DataPrepaire.NLPUtils.RegexpNLP;
 
 namespace AI.NLP;
 
@@ -17,10 +17,6 @@ public class TextSummarization
     private ProbabilityDictionaryData<string>[][] probabilityDictionaryDataSeqs;
     private string[] seqs;
     private Dictionary<string, double> globalProb;
-    private static readonly Regex nPat = new Regex(@"[А-Я]\.", RegexOptions.Compiled); // паттерн инициалов
-    private static readonly Regex uKPat = new Regex(@" [а-я]\.", RegexOptions.Compiled); // паттерн различных сокращений
-    private static readonly Regex uKPat2 = new Regex(@" [а-я]\.[а-я]\.", RegexOptions.Compiled); // паттерн сокращений типа т.п., т.н.
-    private static readonly Regex rectPat = new Regex(@"\[[\w\s]*\]", RegexOptions.Compiled); // паттерн квадратных скобочек с описанием
 
     /// <summary>
     /// Суммаризация
@@ -52,40 +48,19 @@ public class TextSummarization
     }
 
     /// <summary>
-    /// Выдает предложения
+    /// Выдает предложения — адаптер на канон <see cref="SentencesTokenizer"/> (реестр № 84, № 182; решение Д16).
     /// </summary>
+    /// <remarks>
+    /// Прежняя своя разбивка ошибалась на обычном тексте: «Работал в США. Потом вернулся.» давала одно
+    /// предложение «…в СШ Потом…» (удаляла заглавную букву с точкой как инициал), выбрасывала скобки и инициалы.
+    /// </remarks>
     /// <param name="text">Текст</param>
-    /// <returns></returns>
-    public static string[] GetSeqs(string text)
-    {
-        string t = text;
-        t = t.Replace("(", " ( ").Replace(")", " ) "); // скобки
+    [Obsolete("Используйте AI.DataPrepaire.NLPUtils.RegexpNLP.SentencesTokenizer.Tokenize (реестр № 84).")]
+    public static string[] GetSeqs(string text) => Sentences(text);
 
-        while (t.Contains("  "))
-            t = t.Replace("  ", " ");
+    private static string[] Sentences(string text) => [.. Splitter.Tokenize(text ?? string.Empty)];
 
-        //Сокращения
-        t = t.Replace(" р.", " р").Replace(" д.", "д").Replace(" кв.", " квартира").Replace(" ул.", " улица").Replace(" г.", " г")
-            .Replace("гг.", " гг").Replace(" др.", " др").Replace(" исл.", " исландский").Replace(" вел.", " вел").Replace(" кн.", " кн")
-            .Replace("км.", " км").Replace(" тд.", " тд").Replace(" англ.", " английский").Replace(" кр.", " кр").Replace(" тк.", " тк").Replace("Рис.", " рис")
-            .Replace(" рис.", " рис");
-
-        //Форматирование
-        t = t.Replace("\n", "").Replace("\r", "").Replace("\t", "");
-
-        // Удаление паттернов
-        t = nPat.Replace(t, string.Empty);
-        t = uKPat.Replace(t, string.Empty);
-        t = rectPat.Replace(t, string.Empty);
-        t = uKPat2.Replace(t, string.Empty);
-
-        // Замена знаков
-        t = t.Replace("!", ".").Replace("?", ".");
-
-        while (t.Contains(".."))
-            t = t.Replace("..", ".");
-        return t.Split('.').Transform(x => x.Trim() + ".");
-    }
+    private static readonly SentencesTokenizer Splitter = new();
 
     /// <summary>
     /// Первый шаг алгоритма (составление вероятностных словарей)
@@ -93,7 +68,7 @@ public class TextSummarization
     /// <param name="text">Текст</param>
     private void Step1(string text)
     {
-        seqs = GetSeqs(text);
+        seqs = Sentences(text);
 
         probabilityDictionaryDataSeqs = new ProbabilityDictionaryData<string>[seqs.Length][];
 

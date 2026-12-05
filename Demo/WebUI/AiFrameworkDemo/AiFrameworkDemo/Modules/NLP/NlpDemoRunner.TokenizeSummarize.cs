@@ -1,4 +1,5 @@
 ﻿using AI.NLP;
+using AI.DataPrepaire.NLPUtils.RegexpNLP;
 using AI.DataStructs.Algebraic;
 using AI.Charts;
 using AiFrameworkDemo.Core;
@@ -118,7 +119,7 @@ namespace AiFrameworkDemo.Modules.NLP
 
             var ts      = new TextSummarization();
             string summary   = ts.Summarization(text, num: numSents);
-            string[] allSents = TextSummarization.GetSeqs(text);
+            string[] allSents = [.. new SentencesTokenizer().Tokenize(text)];
             int n = allSents.Length;
 
             // -- График: длина предложений и какие из них попали в резюме --

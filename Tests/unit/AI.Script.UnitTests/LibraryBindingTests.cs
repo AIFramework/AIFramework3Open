@@ -139,6 +139,28 @@ public sealed class LibraryBindingTests
         Assert.Equal(true, result.Emitted["windows"]);
     }
 
+    /// <summary>
+    /// nlp.sentences — канон SentencesTokenizer (Д16, ошибка Т5): прежняя разбивка склеивала «…в США. Потом…»
+    /// в одно предложение «…в СШ Потом…» и рвала текст на «руб.», «См.», «ст.».
+    /// </summary>
+    [Fact]
+    public void Nlp_Sentences_UsesCanon()
+    {
+        RunResult result = Script.RunOk("""
+            let a = nlp.sentences("Работал в США. Потом вернулся.")
+            let b = nlp.sentences("Цена 4 500 руб. за единицу. См. ст. 12 закона. Ответ... Да.")
+            emit a0 = a[0]
+            emit a1 = a[1]
+            emit na = len(a)
+            emit nb = len(b)
+            """);
+
+        Assert.Equal("Работал в США.", result.Emitted["a0"]);
+        Assert.Equal("Потом вернулся.", result.Emitted["a1"]);
+        Assert.Equal(2.0, result.Emitted["na"]);
+        Assert.Equal(4.0, result.Emitted["nb"]);
+    }
+
     [Fact]
     public void Nlp_Window_ValidatesArguments()
     {
