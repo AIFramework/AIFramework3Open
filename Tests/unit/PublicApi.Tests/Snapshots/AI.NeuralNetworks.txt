@@ -691,6 +691,7 @@ namespace AI.ML.NeuralNetworks.V2.Nn
         public AI.ML.NeuralNetworks.V2.Nn.Module Eval() { }
         public abstract AI.ML.NeuralNetworks.V2.Tensor Forward(AI.ML.NeuralNetworks.V2.Tensor input);
         public void LoadStateDict(System.Collections.Generic.Dictionary<string, AI.ML.NeuralNetworks.V2.Tensor> state, bool strict = true) { }
+        public System.Collections.Generic.IReadOnlyDictionary<string, string> MapStateKeys(System.Collections.Generic.IEnumerable<string> fileKeys) { }
         public System.Collections.Generic.IEnumerable<AI.ML.NeuralNetworks.V2.Nn.Module> Modules() { }
         [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
                 "name",

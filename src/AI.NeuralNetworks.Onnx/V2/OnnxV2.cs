@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using AI.ML.NeuralNetworks.V2;
 using AI.ML.NeuralNetworks.V2.Nn;
 using Google.Protobuf;
@@ -97,42 +98,31 @@ public static class OnnxV2
             foreach (var init in proto.Graph.Initializer)
                 byName[init.Name] = init;
 
+        // Ключи файла → имена модели: одно сопоставление с Module.LoadStateDict (старые ключи переводятся там же).
+        IReadOnlyDictionary<string, string> keys = model.MapStateKeys(byName.Keys);
+        var fileKeyOf = keys.ToDictionary(kv => kv.Value, kv => kv.Key, StringComparer.Ordinal);
         var report = new LoadResult();
         var missing = new List<string>();
-        var loaded = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var (name, param) in model.NamedParameters())
+        var targets = model.NamedParameters().Select(p => (p.name, tensor: p.param.Tensor)).Concat(model.NamedBuffers().Select(b => (b.name, tensor: b.buffer)));
+        foreach (var (name, tensor) in targets)
         {
-            if (!byName.TryGetValue(name, out var init))
+            if (!fileKeyOf.TryGetValue(name, out var fileKey))
             {
                 missing.Add(name);
                 continue;
             }
-            CopyInitializerInto(init, param.Tensor);
-            loaded.Add(name);
-            report.Loaded++;
-        }
-        foreach (var (name, buf) in model.NamedBuffers())
-        {
-            if (!byName.TryGetValue(name, out var init))
-            {
-                missing.Add(name);
-                continue;
-            }
-            CopyInitializerInto(init, buf);
-            loaded.Add(name);
+            CopyInitializerInto(byName[fileKey], tensor);
             report.Loaded++;
         }
 
         report.Missing = missing.ToArray();
-        var unexpected = new List<string>();
-        foreach (var k in byName.Keys) if (!loaded.Contains(k)) unexpected.Add(k);
-        report.Unexpected = unexpected.ToArray();
+        report.Unexpected = byName.Keys.Where(k => !keys.ContainsKey(k)).ToArray();
 
-        if (strict && (missing.Count > 0 || unexpected.Count > 0))
+        if (strict && (missing.Count > 0 || report.Unexpected.Length > 0))
             throw new InvalidOperationException(
                 $"State-dict mismatch. Missing: [{string.Join(", ", missing)}]; " +
-                $"Unexpected: [{string.Join(", ", unexpected)}]");
+                $"Unexpected: [{string.Join(", ", report.Unexpected)}]");
         return report;
     }
 

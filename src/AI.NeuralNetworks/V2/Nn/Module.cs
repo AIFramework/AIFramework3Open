@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace AI.ML.NeuralNetworks.V2.Nn;
@@ -237,28 +238,90 @@ public abstract class Module
         var current = new Dictionary<string, (Tensor target, bool isParam)>();
         foreach (var (n, p) in NamedParameters()) current[n] = (p.Tensor, true);
         foreach (var (n, b) in NamedBuffers()) current[n] = (b, false);
+        IReadOnlyDictionary<string, string> keys = MapStateKeys(state.Keys);
 
         foreach (var (k, src) in state)
         {
-            if (!current.TryGetValue(k, out var entry))
+            if (!keys.TryGetValue(k, out string name))
             {
                 if (strict)
                     throw new ArgumentException($"Неизвестный ключ '{k}' при загрузке state_dict.");
                 continue;
             }
+            var entry = current[name];
             if (!entry.target.Shape.Equals(src.Shape))
                 throw new InvalidOperationException(
-                    $"Несовпадение формы для '{k}': ожидалось {entry.target.Shape}, получено {src.Shape}.");
+                    $"Несовпадение формы для '{name}': ожидалось {entry.target.Shape}, получено {src.Shape}.");
             // copy data
             CopyTensor(src, entry.target);
         }
 
         if (strict)
         {
+            var loaded = new HashSet<string>(keys.Values);
             foreach (var k in current.Keys)
-                if (!state.ContainsKey(k))
+                if (!loaded.Contains(k))
                     throw new ArgumentException($"Отсутствует ключ '{k}' в state_dict.");
         }
+    }
+
+    /// <summary>
+    /// Ключи сохраненного состояния → полные имена параметров и буферов модели — одно сопоставление для всех
+    /// загрузчиков (словарь, ONNX).
+    /// </summary>
+    /// <remarks>
+    /// До полных имен (CHANGELOG 2026-12-05, решение В1) ключ вложенного параметра терял все уровни, кроме имени
+    /// своего модуля: у декодера <c>self_attn.q_proj.weight</c> и <c>cross_attn.q_proj.weight</c> оба сохранялись как
+    /// <c>q_proj.weight</c>. Старый ключ, который однозначно указывает на один параметр, переводится в полное имя с
+    /// предупреждением (<see cref="System.Diagnostics.Trace.TraceWarning(string)"/>). Старый ключ, под которым
+    /// сохранились несколько параметров, — потеря данных: в файле лежит только последний, и загрузка отказывает.
+    /// </remarks>
+    /// <param name="fileKeys">Ключи сохраненного состояния.</param>
+    /// <returns>Ключ файла → полное имя в модели; ключей, которых в модели нет, в ответе нет.</returns>
+    /// <exception cref="InvalidDataException">Файл сохранен со столкновением старых ключей, либо два ключа файла указывают на один параметр.</exception>
+    public IReadOnlyDictionary<string, string> MapStateKeys(IEnumerable<string> fileKeys)
+    {
+        ArgumentNullException.ThrowIfNull(fileKeys);
+        var full = new HashSet<string>(NamedParameters().Select(p => p.name).Concat(NamedBuffers().Select(b => b.name)), StringComparer.Ordinal);
+        var legacy = LegacyStateKeys(Prefix).GroupBy(k => k.Legacy, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Select(k => k.Full).ToArray(), StringComparer.Ordinal);
+
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        var renamed = new List<string>();
+        var collisions = new List<string>();
+        foreach (string key in fileKeys)
+        {
+            if (full.Contains(key))
+                map[key] = key;
+            else if (legacy.TryGetValue(key, out string[] targets) && targets.Length > 1)
+                collisions.Add($"{key} → {string.Join(", ", targets)}");
+            else if (targets is [string target])
+            {
+                map[key] = target;
+                renamed.Add($"{key} → {target}");
+            }
+        }
+
+        if (collisions.Count > 0)
+            throw new InvalidDataException(
+                $"Модель сохранена с потерей данных (столкновение ключей: {string.Join("; ", collisions)}): под одним старым ключом лежит только " +
+                "последний из параметров. Пересохраните модель текущей версией из исходных весов.");
+        if (map.GroupBy(kv => kv.Value).FirstOrDefault(g => g.Count() > 1) is { } twice)
+            throw new InvalidDataException($"Ключи {string.Join(" и ", twice.Select(kv => kv.Key))} указывают на один параметр {twice.Key}.");
+        if (renamed.Count > 0)
+            System.Diagnostics.Trace.TraceWarning(
+                $"{GetType().Name}: состояние сохранено со старыми ключами, переведены в полные имена ({string.Join("; ", renamed)}). Пересохраните модель.");
+        return map;
+    }
+
+    /// <summary>Пары (старый ключ, полное имя): старый — имя модуля, заданное при регистрации, плюс локальное имя.</summary>
+    private IEnumerable<(string Legacy, string Full)> LegacyStateKeys(string prefix)
+    {
+        foreach (string key in _parameters.Keys.Concat(_buffers.Keys))
+            yield return (QualifiedName(key), prefix + key);
+        foreach (var (childName, child) in _modules)
+            foreach (var item in child.LegacyStateKeys(prefix + childName + "."))
+                yield return item;
     }
 
     private static void CopyTensor(Tensor src, Tensor dst)
