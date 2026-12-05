@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Матрица «модель × провайдер» (реестр № 191): примеры по правилу, весь конвейер, живая проверка на
+    синтетическом провайдере-заглушке и консольная команда редактора матрицы. Сети нет, ключей нет, данные выдуманы.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>ModelMatrixDemo</RootNamespace>
+    <AssemblyName>ModelMatrixDemo</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AI.Agents.Interop\AI.Agents.Interop.csproj" />
+    <ProjectReference Include="..\..\src\AI.Agents.Contracts\AI.Agents.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="matrix.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

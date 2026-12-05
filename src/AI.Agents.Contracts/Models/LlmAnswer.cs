@@ -44,4 +44,9 @@ public sealed record LlmAnswer
 
     /// <summary>Расход вызова по всем попыткам; <see langword="null"/>: провайдер расход не сообщил.</summary>
     public ModelUsage? Usage { get; init; }
+
+    /// <summary>
+    /// Как маршрутизатор матрицы дошел до ответа: ячейка и отметки; <see langword="null"/>: порт без матрицы.
+    /// </summary>
+    public Routing.RoutingOutcome? Routing { get; init; }
 }

@@ -1,9 +1,11 @@
 using System.Text.Json.Nodes;
 using AI.Agents.Contracts.Engines;
 using AI.Agents.Contracts.Models;
+using AI.Agents.Contracts.Models.Routing;
 using AI.Agents.Contracts.Tools;
 using AI.Agents.Interop.Engines;
 using AI.Agents.Interop.Models;
+using AI.Agents.Interop.Models.Routing;
 using AI.Agents.Interop.ReAct;
 using AI.Agents.Interop.Tests.Effects;
 using Xunit;
@@ -12,7 +14,7 @@ namespace AI.Agents.Interop.Tests.Engines;
 
 /// <summary>
 /// Роли вызовов движков: решение хода (шаг ReAct, план) спрашивает порт ролью decide, приемка шага — ролью judge.
-/// На <see cref="ModelPort.Routed"/> с разными моделями на ролях приемка уходит на модель judge.
+/// На порте по матрице (<see cref="ModelPort.Routed(ModelMatrix, Func{ModelCell, IModelPort}, RoutingOptions?, Serilog.ILogger?)"/>) с разными моделями на ролях приемка уходит на модель judge.
 /// </summary>
 public sealed class EngineRolesTests
 {
@@ -25,16 +27,37 @@ public sealed class EngineRolesTests
         .Then(ScriptedClient.Text("""{"steps":[{"id":"s1","description":"Узнать курс евро","done_when":"назван курс","depends_on":[]}]}"""))
         .Then(ScriptedClient.Text("Курс евро: 101,5"));
 
+    /// <summary>Порт по матрице: на каждой роли своя модель с одной ячейкой (синтетика).</summary>
+    private static IModelPort Roles(params (ModelRole Role, ScriptedClient Client)[] roles)
+    {
+        var models = new JsonObject();
+        var chains = new JsonObject();
+        foreach ((ModelRole role, ScriptedClient _) in roles)
+        {
+            models["model-" + role.Name] = new JsonObject
+            {
+                ["cells"] = new JsonArray(new JsonObject
+                {
+                    ["provider"] = role.Name, ["providerModel"] = "model-" + role.Name,
+                    ["contextWindow"] = 100000, ["maxOutputTokens"] = 4096, ["supportsTools"] = true,
+                    ["cooldown"] = new JsonObject { ["failures"] = 1, ["seconds"] = 60 },
+                }),
+            };
+            chains[role.Name] = new JsonArray("model-" + role.Name);
+        }
+
+        string json = new JsonObject { ["aif"] = new JsonObject { ["schemaVersion"] = 1, ["models"] = models, ["chains"] = chains } }.ToJsonString();
+        Dictionary<string, ScriptedClient> byProvider = roles.ToDictionary(r => r.Role.Name, r => r.Client);
+        return ModelPort.Routed(ModelMatrix.Load(json), cell => ModelPort.Fixed(byProvider[cell.Provider], Caps),
+            new RoutingOptions { CheckSubstitution = false });
+    }
+
     private static EngineInput Input(ScriptedClient decide, ScriptedClient judge, JsonObject? options) => new()
     {
         RunId = "run-roles",
         Task = new EngineTask { Text = "Какой курс евро?" },
         Tools = new FreshSource("lookup").AsToolSet([Kit.Spec("lookup", ToolAction.Read) with { Idempotency = ToolIdempotency.Idempotent }]),
-        Model = ModelPort.Routed(new Dictionary<ModelRole, IReadOnlyList<ModelSlot>>
-        {
-            [ModelRole.Decide] = [new ModelSlot("model-decide", ModelPort.Fixed(decide, Caps))],
-            [ModelRole.Judge] = [new ModelSlot("model-judge", ModelPort.Fixed(judge, Caps))],
-        }),
+        Model = Roles((ModelRole.Decide, decide), (ModelRole.Judge, judge)),
         Budget = new TestBudget(),
         Options = options,
     };
@@ -89,10 +112,7 @@ public sealed class EngineRolesTests
         ScriptedClient decide = Decider();
         EngineInput input = Input(decide, new ScriptedClient(), new JsonObject { ["acceptance"] = "model" }) with
         {
-            Model = ModelPort.Routed(new Dictionary<ModelRole, IReadOnlyList<ModelSlot>>
-            {
-                [ModelRole.Decide] = [new ModelSlot("model-decide", ModelPort.Fixed(decide, Caps))],
-            }),
+            Model = Roles((ModelRole.Decide, decide)),
         };
 
         List<EngineEvent> events = await Kit.ReadAll(new PlanningEngineAdapter().RunAsync(input));
@@ -110,10 +130,7 @@ public sealed class EngineRolesTests
         ScriptedClient judge = new ScriptedClient();
         EngineInput input = Input(Decider(), judge, options: null) with
         {
-            Model = ModelPort.Routed(new Dictionary<ModelRole, IReadOnlyList<ModelSlot>>
-            {
-                [ModelRole.Judge] = [new ModelSlot("model-judge", ModelPort.Fixed(judge, Caps))],
-            }),
+            Model = Roles((ModelRole.Judge, judge)),
         };
 
         List<EngineEvent> events = await Kit.ReadAll(new ReActEngineAdapter().RunAsync(input));
@@ -129,10 +146,7 @@ public sealed class EngineRolesTests
         ScriptedClient decide = Decider();
         EngineInput input = Input(decide, new ScriptedClient(), new JsonObject { ["acceptance"] = "model" }) with
         {
-            Model = ModelPort.Routed(new Dictionary<ModelRole, IReadOnlyList<ModelSlot>>
-            {
-                [ModelRole.Decide] = [new ModelSlot("model-decide", ModelPort.Fixed(decide, Caps))],
-            }),
+            Model = Roles((ModelRole.Decide, decide)),
         };
 
         List<EngineEvent> events = await Kit.ReadAll(new ReActEngineAdapter().RunAsync(input));

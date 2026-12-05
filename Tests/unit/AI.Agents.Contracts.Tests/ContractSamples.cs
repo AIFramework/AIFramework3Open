@@ -4,6 +4,7 @@ using AI.Agents.Contracts.Citations;
 using AI.Agents.Contracts.Engines;
 using AI.Agents.Contracts.Memory;
 using AI.Agents.Contracts.Models;
+using AI.Agents.Contracts.Models.Routing;
 using AI.Agents.Contracts.Runs;
 using AI.Agents.Contracts.Tools;
 
@@ -29,6 +30,21 @@ internal static class ContractSamples
     {
         [typeof(EngineInput)] =
             "порты IToolSet, IModelPort, IRunBudget, IStepRunner; данные входа — EngineTask, EngineContext, State, Options",
+    };
+
+    /// <summary>
+    /// Типы матрицы моделей, которые в JSON не читаются намеренно: ячейку и матрицу создает только
+    /// <see cref="ModelMatrix.Load"/> после проверки (иначе политика порядка придумала бы ячейку чтением JSON), а
+    /// остальные несут живую ячейку. Тест проверяет, что у ячейки и матрицы нет открытого конструктора, а прочие
+    /// типы здесь действительно несут ячейку.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<Type, string> LoaderOnly = new Dictionary<Type, string>
+    {
+        [typeof(ModelCell)] = "создает только ModelMatrix.Load",
+        [typeof(ModelMatrix)] = "создает только ModelMatrix.Load; данные — JSON раздела aif",
+        [typeof(OrderRequest)] = "несет ячейки (CellCandidate)",
+        [typeof(CellCandidate)] = "несет ячейку",
+        [typeof(CellMeasurement)] = "несет ячейку",
     };
 
     /// <summary>
@@ -180,6 +196,36 @@ internal static class ContractSamples
         [typeof(ModelMessage)] = [() => FullMessage()],
         [typeof(ModelAsk)] = [() => FullAsk()],
         [typeof(ModelUsage)] = [() => FullUsage()],
+
+        // Models.Routing
+        [typeof(CellPrice)] = [() => new CellPrice { InputPer1M = 0.10m, CachedInputPer1M = 0.025m, OutputPer1M = 0.40m, Currency = "USD" }],
+        [typeof(CellAdmission)] =
+        [
+            () => new CellAdmission { MaxCostPerCall = 0.05m, Roles = ["decide"], TaskKinds = ["extract"] },
+            () => new CellAdmission { Roles = [], TaskKinds = [] },
+        ],
+        [typeof(CellCooldown)] = [() => new CellCooldown { FailuresBeforeCooldown = 3, Cooldown = TimeSpan.FromMinutes(2) }],
+        [typeof(MatrixIssue)] = [() => FullIssue()],
+        [typeof(MatrixValidation)] = [() => new MatrixValidation { Errors = [FullIssue()], Warnings = [FullIssue() with { Kind = MatrixIssueKind.MixedCurrency }] }],
+        [typeof(CellStats)] =
+        [
+            () => new CellStats { Calls = 12, FailureRate = 0.25, TimeToFirstToken = TimeSpan.FromMilliseconds(420), TokensPerSecond = 61.5, MeanCost = 0.0021m },
+            () => new CellStats { Calls = 5, FailureRate = 0 },
+        ],
+        [typeof(CellState)] =
+        [
+            () => new CellState { Available = true, IsProbe = true, ConsecutiveFailures = 2, CoolingUntil = Moment },
+            () => new CellState { ConsecutiveFailures = 0 },
+        ],
+        [typeof(RoutingDecision)] =
+        [
+            () => new RoutingDecision
+            {
+                At = Moment, Role = ModelRole.Decide, ModelId = "m-small", Offered = ["m-small@alpha", "m-small@beta"],
+                Ordered = ["m-small@beta", "m-small@alpha"], Refusal = PolicyRefusal.Timeout, PolicyAsked = true,
+            },
+        ],
+        [typeof(RoutingOutcome)] = [() => FullRouting()],
         [typeof(LlmAnswer)] =
         [
             () => FullAnswerOfModel(),
@@ -610,6 +656,7 @@ internal static class ContractSamples
         ToolName = "get_rate",
         Schema = Json("""{"type":"object"}"""),
         MaxTokens = 512,
+        TaskKind = "extract",
         Temperature = 0.2,
         Reasoning = ReasoningLevel.Low,
     };
@@ -625,5 +672,13 @@ internal static class ContractSamples
         RetryAfter = TimeSpan.FromSeconds(20),
         Model = "provider/model-1",
         Usage = FullUsage(),
+        Routing = FullRouting(),
+    };
+
+    private static RoutingOutcome FullRouting() => new() { Cell = "m-small@alpha", Marks = [RoutingMark.SubstitutionUnchecked] };
+
+    private static MatrixIssue FullIssue() => new()
+    {
+        Kind = MatrixIssueKind.Contradiction, Path = "$.aif.models.m-small.cells[0].contextWindow", Message = "Окно контекста должно быть больше нуля.",
     };
 }

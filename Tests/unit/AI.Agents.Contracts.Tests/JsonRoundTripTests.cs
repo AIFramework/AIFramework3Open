@@ -37,11 +37,11 @@ public sealed class JsonRoundTripTests
 
         foreach (Type type in types)
         {
-            if (!ContractSamples.All.ContainsKey(type) && !ContractSamples.RuntimeOnly.ContainsKey(type))
+            if (!ContractSamples.All.ContainsKey(type) && !ContractSamples.RuntimeOnly.ContainsKey(type) && !ContractSamples.LoaderOnly.ContainsKey(type))
                 problems.Add($"{type.FullName}: нет образца в ContractSamples.All — новый тип приходит с образцом");
         }
 
-        foreach (Type type in ContractSamples.All.Keys.Concat(ContractSamples.RuntimeOnly.Keys))
+        foreach (Type type in ContractSamples.All.Keys.Concat(ContractSamples.RuntimeOnly.Keys).Concat(ContractSamples.LoaderOnly.Keys))
         {
             if (!types.Contains(type))
                 problems.Add($"{type.FullName}: образец лежит, а публичного неабстрактного типа нет — удалите образец");
@@ -54,6 +54,17 @@ public sealed class JsonRoundTripTests
 
             if (!hasPort)
                 problems.Add($"{type.FullName}: в RuntimeOnly, но портов-интерфейсов контрактов у него нет — дайте образец");
+        }
+
+        foreach (Type type in ContractSamples.LoaderOnly.Keys)
+        {
+            bool loaderMade = type.GetConstructors(BindingFlags.Public | BindingFlags.Instance).Length == 0;
+            bool carriesCell = type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Any(property =>
+                ContractSamples.LoaderOnly.ContainsKey(property.PropertyType)
+                || property.PropertyType.IsGenericType && property.PropertyType.GetGenericArguments().Any(ContractSamples.LoaderOnly.ContainsKey));
+
+            if (!loaderMade && !carriesCell)
+                problems.Add($"{type.FullName}: в LoaderOnly, но открытый конструктор есть и ячейку тип не несет — дайте образец");
         }
 
         Assert.True(problems.Count == 0, string.Join("\n", problems));

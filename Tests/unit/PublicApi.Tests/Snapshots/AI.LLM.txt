@@ -2099,8 +2099,14 @@ namespace AI.LLM.Core.Models.Common.Requests
         [System.Text.Json.Serialization.JsonPropertyName("strict")]
         public bool? Strict { get; set; }
     }
+    [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+        "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+        " № 191).")]
     public static class OpenRouterProviders
     {
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class ClaudeHaiku45
         {
             public const string AmazonBedrock = "amazon-bedrock";
@@ -2108,6 +2114,9 @@ namespace AI.LLM.Core.Models.Common.Requests
             public const string GoogleVertex = "google-vertex";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class ClaudeSonnet45
         {
             public const string AmazonBedrock = "amazon-bedrock";
@@ -2116,6 +2125,9 @@ namespace AI.LLM.Core.Models.Common.Requests
             public const string GoogleVertexGlobal = "google-vertex/global";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class ClaudeSonnet46
         {
             public const string AmazonBedrock = "amazon-bedrock";
@@ -2123,23 +2135,35 @@ namespace AI.LLM.Core.Models.Common.Requests
             public const string GoogleVertex = "google-vertex";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class DeepSeekV32
         {
             public const string GoogleVertex = "google-vertex";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class Gemini20Flash
         {
             public const string GoogleAIStudio = "google-ai-studio";
             public const string GoogleVertex = "google-vertex";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class Gemini20FlashLite
         {
             public const string GoogleAIStudio = "google-ai-studio";
             public const string GoogleVertex = "google-vertex";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class Gemini25Flash
         {
             public const string GoogleAIStudio = "google-ai-studio";
@@ -2147,12 +2171,18 @@ namespace AI.LLM.Core.Models.Common.Requests
             public const string GoogleVertexGlobal = "google-vertex/global";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class Gemini25FlashLite
         {
             public const string GoogleAIStudio = "google-ai-studio";
             public const string GoogleVertex = "google-vertex";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class Gemini25Pro
         {
             public const string GoogleAIStudio = "google-ai-studio";
@@ -2160,35 +2190,53 @@ namespace AI.LLM.Core.Models.Common.Requests
             public const string GoogleVertexUS = "google-vertex/us";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class Gemini31FlashLite
         {
             public const string GoogleAIStudio = "google-ai-studio";
             public const string GoogleVertex = "google-vertex";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class Gemini31Pro
         {
             public const string GoogleAIStudio = "google-ai-studio";
             public const string GoogleVertex = "google-vertex";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class Gemini3Flash
         {
             public const string GoogleAIStudio = "google-ai-studio";
             public const string GoogleVertex = "google-vertex";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class Gemini3Pro
         {
             public const string GoogleAIStudio = "google-ai-studio";
             public const string GoogleVertex = "google-vertex";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class KimiK2Thinking
         {
             public const string GoogleVertex = "google-vertex";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class OpenAIGptOss120b
         {
             public const string Cerebras = "cerebras";
@@ -2197,11 +2245,17 @@ namespace AI.LLM.Core.Models.Common.Requests
             public const string SambaNova = "sambanova";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class OpenAIGptOss20b
         {
             public const string ParasailFp4 = "parasail/fp4";
             public static System.Collections.Generic.List<string> RecommendedOrder { get; }
         }
+        [System.Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × " +
+            "провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр" +
+            " № 191).")]
         public static class Qwen3_32B
         {
             public const string Cerebras = "cerebras";
@@ -2958,11 +3012,12 @@ namespace AI.LLM.Infrastructure.Resilience
     }
     public sealed record PoolEntryHealth : System.IEquatable<AI.LLM.Infrastructure.Resilience.PoolEntryHealth>
     {
-        public PoolEntryHealth(int Index, int ConsecutiveFailures, System.DateTimeOffset? CoolingUntil, System.DateTimeOffset? LastSuccess, System.DateTimeOffset? LastFailure, string? LastReason) { }
+        public PoolEntryHealth(int Index, int ConsecutiveFailures, System.DateTimeOffset? CoolingUntil, System.DateTimeOffset? LastSuccess, System.DateTimeOffset? LastFailure, string? LastReason, bool IsProbe = false) { }
         public int ConsecutiveFailures { get; init; }
         public System.DateTimeOffset? CoolingUntil { get; init; }
         public int Index { get; init; }
         public bool IsCooling { get; }
+        public bool IsProbe { get; init; }
         public System.DateTimeOffset? LastFailure { get; init; }
         public string? LastReason { get; init; }
         public System.DateTimeOffset? LastSuccess { get; init; }

@@ -1,0 +1,54 @@
+{
+  "aif": {
+    "schemaVersion": 1,
+    "models": {
+      "m-small": {
+        "cells": [
+          {
+            "provider": "alpha",
+            "providerModel": "vendor/m-small-v2",
+            "price": { "input": 0.10, "cachedInput": 0.025, "output": 0.40, "currency": "USD" },
+            "contextWindow": 131072,
+            "maxOutputTokens": 8192,
+            "supportsTools": true,
+            "admission": { "maxCostPerCall": 0.05, "roles": [], "taskKinds": [] },
+            "cooldown": { "failures": 2, "seconds": 30 }
+          },
+          {
+            "provider": "beta",
+            "providerModel": "m-small",
+            "price": { "input": 0.12, "cachedInput": 0.12, "output": 0.45, "currency": "USD" },
+            "contextWindow": 65536,
+            "maxOutputTokens": 4096,
+            "supportsTools": false,
+            "admission": { "maxCostPerCall": null, "roles": [], "taskKinds": [] },
+            "cooldown": { "failures": 1, "seconds": 60 }
+          }
+        ]
+      },
+      "m-large": {
+        "cells": [
+          {
+            "provider": "alpha",
+            "providerModel": "vendor/m-large",
+            "price": { "input": 2.00, "cachedInput": 0.50, "output": 8.00, "currency": "USD" },
+            "contextWindow": 200000,
+            "maxOutputTokens": 16384,
+            "supportsTools": true,
+            "admission": { "maxCostPerCall": 1.00, "roles": ["decide", "write"], "taskKinds": [] },
+            "cooldown": { "failures": 3, "seconds": 60 }
+          }
+        ]
+      }
+    },
+    "chains": {
+      "decide": ["m-large", "m-small"],
+      "write": ["m-small"],
+      "judge": ["m-small"]
+    }
+  },
+  "fairouter": {
+    "schemaVersion": 1,
+    "models": { "m-small": { "canonicalName": "…", "quality": [0.7, 0.6] } }
+  }
+}

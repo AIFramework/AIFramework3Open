@@ -15,7 +15,8 @@ namespace AI.LLM.Infrastructure.Resilience;
 /// </para>
 /// <para>
 /// Карантин наступает после <c>failuresBeforeCooldown</c> отказов подряд; удача обнуляет счёт. Когда срок
-/// вышел, счёт тоже обнуляется: элемент получает чистый лист, как было у прежнего чёрного списка прокси.
+/// вышел, элемент возвращается на пробу: следующий отказ сразу снова отправляет его в карантин, удача обнуляет
+/// счёт. Проба — не отдельный режим выдачи: элемент доступен как обычно, но его счёт стоит на пороге минус один.
 /// </para>
 /// Потокобезопасно.
 /// </remarks>
@@ -111,6 +112,7 @@ public sealed class CooldownPool<T> where T : notnull
             entry.Failures++;
             entry.LastFailure = now;
             entry.LastReason = reason;
+            entry.Probing = false;
             if (entry.Failures >= _failuresBeforeCooldown)
                 entry.CoolingUntil = Later(entry.CoolingUntil, now + cooldown);
 
@@ -127,6 +129,7 @@ public sealed class CooldownPool<T> where T : notnull
             Entry entry = EntryOf(lease);
             entry.Failures = 0;
             entry.CoolingUntil = null;
+            entry.Probing = false;
             entry.LastReason = null;
             entry.LastSuccess = _time.GetUtcNow();
         }
@@ -137,9 +140,10 @@ public sealed class CooldownPool<T> where T : notnull
     {
         lock (_gate)
         {
-            DateTimeOffset now = _time.GetUtcNow();
+            foreach (Entry entry in _entries)
+                IsAvailable(entry);
             return [.. _entries.Select(e => new PoolEntryHealth(
-                e.Index, e.Failures, e.CoolingUntil is { } until && until > now ? until : null, e.LastSuccess, e.LastFailure, e.LastReason))];
+                e.Index, e.Failures, e.CoolingUntil, e.LastSuccess, e.LastFailure, e.LastReason, e.Probing))];
         }
     }
 
@@ -152,6 +156,7 @@ public sealed class CooldownPool<T> where T : notnull
             {
                 entry.Failures = 0;
                 entry.CoolingUntil = null;
+                entry.Probing = false;
                 entry.LastFailure = null;
                 entry.LastSuccess = null;
                 entry.LastReason = null;
@@ -170,7 +175,7 @@ public sealed class CooldownPool<T> where T : notnull
         return _entries[lease.Index];
     }
 
-    /// <summary>Доступен ли элемент; истёкший карантин снимается здесь же, со сбросом счёта.</summary>
+    /// <summary>Доступен ли элемент; истёкший карантин снимается здесь же, элемент выходит на пробу.</summary>
     private bool IsAvailable(Entry entry)
     {
         if (entry.CoolingUntil is not { } until)
@@ -179,7 +184,8 @@ public sealed class CooldownPool<T> where T : notnull
             return false;
 
         entry.CoolingUntil = null;
-        entry.Failures = 0;
+        entry.Failures = _failuresBeforeCooldown - 1;
+        entry.Probing = true;
         return true;
     }
 
@@ -192,6 +198,7 @@ public sealed class CooldownPool<T> where T : notnull
         public T Item { get; } = item;
         public int Failures { get; set; }
         public DateTimeOffset? CoolingUntil { get; set; }
+        public bool Probing { get; set; }
         public DateTimeOffset? LastSuccess { get; set; }
         public DateTimeOffset? LastFailure { get; set; }
         public string? LastReason { get; set; }
@@ -210,8 +217,10 @@ public readonly record struct PoolLease<T>(int Index, T Item);
 /// <param name="LastSuccess">Последняя удача.</param>
 /// <param name="LastFailure">Последний отказ.</param>
 /// <param name="LastReason">Причина последнего отказа.</param>
+/// <param name="IsProbe">Карантин кончился, элемент на пробе: следующий отказ снова отправит его в карантин.</param>
 public sealed record PoolEntryHealth(
-    int Index, int ConsecutiveFailures, DateTimeOffset? CoolingUntil, DateTimeOffset? LastSuccess, DateTimeOffset? LastFailure, string? LastReason)
+    int Index, int ConsecutiveFailures, DateTimeOffset? CoolingUntil, DateTimeOffset? LastSuccess, DateTimeOffset? LastFailure, string? LastReason,
+    bool IsProbe = false)
 {
     /// <summary>Элемент в карантине.</summary>
     public bool IsCooling => CoolingUntil != null;

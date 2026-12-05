@@ -241,7 +241,8 @@ IToolSet tools = AttributedTools.AsToolSet([new MailTools()], ToolTextResult.Ref
 |---|---|
 | `ModelPort.Fixed(client, capabilities, settings: null, log: null)` | `IModelPort` над `ILLMClient`: одна модель на все роли |
 | `client.AsModelPort(capabilities, settings: null, log: null)` | то же расширением |
-| `ModelPort.Routed(chains, log: null)` | порт по ролям: роль → основная модель и запасные (`ModelSlot(model, port)`). Переход по цепочке — одно правило `ModelFallback`; итог называет ответившую модель (`LlmAnswer.Model`), расход — по всем попыткам. Незнакомая роль — `ArgumentException`, а не модель по умолчанию. Это единственное место, где роль сопоставляется с именем модели |
+| `ModelPort.Routed(matrix, portOf, options: null, log: null)` | порт по матрице «модель × провайдер» (`ModelMatrix`, см. «Матрица моделей» ниже): роль → модели по цепочке → допустимые ячейки → порядок от политики → вызов → при сбое следующая ячейка, затем следующая модель. Это единственное место, где роль сопоставляется с моделью, а модель — с провайдером |
+| `ModelPort.Routed(chains, log: null)` | `[Obsolete]`: старые цепочки `ModelSlot(model, port)` — матрица с одной ячейкой на модель (провайдер `default`, без цены и выключения, имя модели не сверяется). Порядок вызовов прежний |
 | `port.AsLlmClient(role, log: null)` | `ILLMClient` над портом: старые пути (`Agent`, `PlanGenerator`, `ScriptWriter`, модуль `llm`) ходят через порт без изменений в себе |
 | `port.Watched(watch, time: null, log: null)` | сторож потока (`StreamWatch`): нет первого фрагмента за `FirstChunk` или тишина дольше `Idle` посреди ответа — итог `Failed`, `Stalled`, текст причины в `FailureText`, внутренний поток отменяется. Порт без настоящего потока идет без сторожа |
 | `new ModelClassifier(port, role, classes, prompt)` | классификатор поверх порта (замена `ClassifierWithLLM`, см. ниже) |
@@ -281,6 +282,30 @@ ILLMClient legacy = port.AsLlmClient(ModelRole.Decide);   // обратно, д�
 Отмена токеном вызывающего остается исключением, как требует контракт. Текст сбоя для человека едет рядом с кодом в `LlmAnswer.FailureText`: сообщение исключения клиента, текст отказа модели или причина `content_filter`. `RetryAfter` в `LlmAnswer` не помещается, адаптер пишет его в журнал. Расход берется из `Usage`: нули без стоимости означают, что провайдер ничего не сообщил, и дают `null`. Последний кадр потока — итог с расходом.
 
 Обратно итог без ответа становится тем исключением, по которому старые вызывающие его различают: `Empty` — `LlmRequestException.NoResponse(EmptyModelAnswerException)` (`IsEmptyAnswer`, как у `ChatLLMApi`), `Failed` — `LlmRequestException` с условным кодом HTTP (переполнение — 400 с признаком переполнения, частота — 429, доступ — 403, отказ — 400, сеть — без ответа, прочее — 500). Код подобран так, что перевод обратно дает тот же `LlmFailure`, а `FailureText` дописывается к сообщению исключения. Исключения четыре: `Cancelled` и `Stalled` возвращаются как `Network` (ответа нет), незаданный код и `InvalidOutput` — как `Other`, потому что в старой форме их не различить. `TokenizeAsync` клиент над портом не поддерживает: в `IModelPort` такой операции нет.
+
+### Матрица моделей
+
+Одна модель доступна у нескольких провайдеров: качество одно, цена и задержка разные. Механизм выбора — здесь и в `AI.Agents.Contracts.Models.Routing`; данные (провайдеры, ключи, цены) — в продукте. Матрицу читает `ModelMatrix.Load(json)` из раздела `aif` файла продукта и проверяет целиком при загрузке: все ошибки сразу, с путем в JSON (`MatrixIssue`). Ячейки одной модели в разных валютах — предупреждение (`ModelMatrix.Warnings`), не ошибка. Открытого конструктора у ячейки (`ModelCell`) нет: политика не может придумать ячейку или условие.
+
+| Шаг | Правило |
+|---|---|
+| допуск | ячейка включена (`enabled`); роль и вид задачи (`ModelAsk.TaskKind`) в `admission`; есть инструменты в запросе — только `supportsTools`; `MaxTokens` не больше предела ответа; оценка входа (`RoutingOptions.InputEstimate`, по умолчанию символы / 4) плюс ответ — в окне. Нет ни одной допустимой ячейки — `InvalidOperationException` |
+| выключение | `ICellStateStore`, по умолчанию `InMemoryCellStateStore` на `CooldownPool`: N сбоев подряд — срок T, после срока проба (сбой — снова срок, удача — счет в ноль). Все допустимые выключены — вызывается ближайшая к возвращению, отметка `AllCellsCooling` |
+| порядок | без политики — статический порядок матрицы. С политикой (`IModelOrderPolicy`): до набора замеров — статический, отметка `StaticOrderNoStats`; дальше ответ политики проверяется, любой ответ кроме перестановки — отказ (`PolicyRefusal`: подмножество, чужая ячейка, пусто, исключение, предел времени `PolicyTimeout`), статический порядок и отметка `PolicyRefused`. Отмена самого вызова — не отказ: вызов прекращается. Решение — в `IRoutingJournal` |
+| сбой ячейки | сеть и прочее — `Unavailable`, 401/403 — `KeyRefused`, 429 — `QuotaExhausted`, обрыв после первого кадра — `StreamBroken`, поле `model` ответа не равно имени модели у провайдера — `ModelSubstituted` (поля нет — отметка `SubstitutionUnchecked`, не сбой), стоимость выше `maxCostPerCall` — `OverPriceLimit`. Переходить ли дальше, решает `ModelFallback` |
+| замеры | `ICellMeasurements`, по умолчанию `InMemoryCellMeasurements`: корзины длины контекста по степеням двойки (до 4К … 1М), окно 50 вызовов, сводка от 5 замеров; токены, время до первого токена, скорость, сбой. Деньги не хранятся: стоимость = токены × цена ячейки |
+| итог | фактическая модель — `LlmAnswer.Model`; стоимость по всем попыткам — `ModelUsage.Cost` (токены × цена ячейки; без цены — что сообщил порт; разные валюты не складываются — `null` и отметка `MixedCurrency`); ячейка и отметки — `LlmAnswer.Routing` |
+
+`MatrixEditor` — операции для редактора и консольной команды на той же схеме: `Table`, `MeasurementsAsync`, `Report`, `SetEnabled`. Пример по каждому правилу, весь конвейер на провайдере-заглушке и команда `matrix check|show|enable|disable` — проект `Demo/ModelMatrix`.
+
+```csharp
+using AI.Agents.Contracts.Models.Routing;
+using AI.Agents.Interop.Models;
+
+ModelMatrix matrix = ModelMatrix.Load(File.ReadAllText("models.json"));
+IModelPort port = ModelPort.Routed(matrix, cell => portsByProvider[cell.Provider](cell.ProviderModel));
+LlmAnswer answer = await port.AskAsync(ask);   // answer.Routing.Cell, answer.Model, answer.Usage.Cost
+```
 
 ### Запасные модели и сбой хоста
 

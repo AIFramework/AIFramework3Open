@@ -142,7 +142,10 @@ namespace AI.Agents.Interop.Models
         public static AI.LLM.Core.Abstractions.ILLMClient AsLlmClient(this AI.Agents.Contracts.Models.IModelPort port, AI.Agents.Contracts.Models.ModelRole role, Serilog.ILogger? log = null) { }
         public static AI.Agents.Contracts.Models.IModelPort AsModelPort(this AI.LLM.Core.Abstractions.ILLMClient client, AI.Agents.Contracts.Models.ModelCapabilities capabilities, AI.LLM.Core.Models.Common.Requests.GenerateSettings? settings = null, Serilog.ILogger? log = null) { }
         public static AI.Agents.Contracts.Models.IModelPort Fixed(AI.LLM.Core.Abstractions.ILLMClient client, AI.Agents.Contracts.Models.ModelCapabilities capabilities, AI.LLM.Core.Models.Common.Requests.GenerateSettings? settings = null, Serilog.ILogger? log = null) { }
+        [System.Obsolete("Цепочки моделей — частный случай матрицы: ModelPort.Routed(ModelMatrix, portOf, o" +
+            "ptions). Этот вызов строит матрицу из цепочек (реестр № 191).")]
         public static AI.Agents.Contracts.Models.IModelPort Routed(System.Collections.Generic.IReadOnlyDictionary<AI.Agents.Contracts.Models.ModelRole, System.Collections.Generic.IReadOnlyList<AI.Agents.Interop.Models.ModelSlot>> chains, Serilog.ILogger? log = null) { }
+        public static AI.Agents.Contracts.Models.IModelPort Routed(AI.Agents.Contracts.Models.Routing.ModelMatrix matrix, System.Func<AI.Agents.Contracts.Models.Routing.ModelCell, AI.Agents.Contracts.Models.IModelPort> portOf, AI.Agents.Interop.Models.Routing.RoutingOptions? options = null, Serilog.ILogger? log = null) { }
         public static AI.Agents.Contracts.Models.IModelPort Watched(this AI.Agents.Contracts.Models.IModelPort port, AI.Agents.Contracts.Models.StreamWatch watch, System.TimeProvider? time = null, Serilog.ILogger? log = null) { }
     }
     public sealed record ModelSlot : System.IEquatable<AI.Agents.Interop.Models.ModelSlot>
@@ -176,6 +179,36 @@ namespace AI.Agents.Interop.Models
     {
         public static System.Collections.Generic.IReadOnlyDictionary<string, string> NotTranslated { get; }
         public static System.Collections.Generic.IReadOnlyDictionary<string, string> Translated { get; }
+    }
+}
+namespace AI.Agents.Interop.Models.Routing
+{
+    public sealed class InMemoryCellMeasurements : AI.Agents.Contracts.Models.Routing.ICellMeasurements
+    {
+        public InMemoryCellMeasurements(int window = 50, int minCalls = 5) { }
+        public System.Threading.Tasks.ValueTask RecordAsync(AI.Agents.Contracts.Models.Routing.CellMeasurement measurement, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.ValueTask<AI.Agents.Contracts.Models.Routing.CellStats?> StatsAsync(AI.Agents.Contracts.Models.Routing.ModelCell cell, long contextTokens, System.Threading.CancellationToken cancellationToken) { }
+        public static int BucketOf(long contextTokens) { }
+    }
+    public sealed class InMemoryCellStateStore : AI.Agents.Contracts.Models.Routing.ICellStateStore
+    {
+        public InMemoryCellStateStore(System.TimeProvider? time = null) { }
+        public System.Threading.Tasks.ValueTask<AI.Agents.Contracts.Models.Routing.CellState> GetAsync(AI.Agents.Contracts.Models.Routing.ModelCell cell, System.Threading.CancellationToken cancellationToken) { }
+        public System.Threading.Tasks.ValueTask ReportAsync(AI.Agents.Contracts.Models.Routing.ModelCell cell, AI.Agents.Contracts.Models.Routing.CellFailure? failure, System.Threading.CancellationToken cancellationToken) { }
+    }
+    public sealed record RoutingOptions : System.IEquatable<AI.Agents.Interop.Models.Routing.RoutingOptions>
+    {
+        public RoutingOptions() { }
+        public bool CheckSubstitution { get; init; }
+        public System.Func<AI.Agents.Contracts.Models.ModelAsk, long>? InputEstimate { get; init; }
+        public AI.Agents.Contracts.Models.Routing.IRoutingJournal? Journal { get; init; }
+        public AI.Agents.Contracts.Models.Routing.ICellMeasurements? Measurements { get; init; }
+        public AI.Agents.Contracts.Models.Routing.IModelOrderPolicy? Policy { get; init; }
+        public System.TimeSpan PolicyTimeout { get; init; }
+        public AI.Agents.Contracts.Models.Routing.ICellStateStore? State { get; init; }
+        public System.TimeProvider? Time { get; init; }
+        public static double CacheShare(AI.Agents.Contracts.Models.ModelAsk ask) { }
+        public static long EstimateInputTokens(AI.Agents.Contracts.Models.ModelAsk ask) { }
     }
 }
 namespace AI.Agents.Interop.ReAct

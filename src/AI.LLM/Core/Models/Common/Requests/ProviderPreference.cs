@@ -82,12 +82,14 @@ public class ProviderPreference
 /// <summary>
 /// Известные провайдеры для OpenRouter
 /// </summary>
+[Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
 public static class OpenRouterProviders
 {
     /// <summary>
     /// Провайдеры для DeepSeek V3.2 (отсортированы по throughput - пропускной способности)
     /// 15.12.2025
     /// </summary>
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class DeepSeekV32
     {
 
@@ -109,6 +111,7 @@ public static class OpenRouterProviders
     /// Провайдеры для Claude Sonnet 4.6 (отсортировано по throughput - пропускной способности)
     /// 18.02.2026
     /// </summary>
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class ClaudeSonnet46
     {
         /// <summary>
@@ -141,6 +144,7 @@ public static class OpenRouterProviders
     /// Провайдеры для Claude Sonnet 4.5 (отсортировано по throughput - пропускной способности)
     /// 12.12.2025
     /// </summary>
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class ClaudeSonnet45
     {
         /// <summary>
@@ -179,6 +183,7 @@ public static class OpenRouterProviders
     /// Провайдеры для Claude Haiku 4.5 (отсортировано по throughput - пропускной способности)
     /// 12.12.2025
     /// </summary>
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class ClaudeHaiku45
     {
         /// <summary>
@@ -211,6 +216,7 @@ public static class OpenRouterProviders
     /// Провайдеры для Gemini 3.1 Pro (отсортировано по throughput - пропускной способности)
     /// 12.12.2025
     /// </summary>
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class Gemini31Pro
     {
         /// <summary>
@@ -238,6 +244,7 @@ public static class OpenRouterProviders
     /// Провайдеры для Gemini 3 Pro (отсортировано по throughput - пропускной способности)
     /// 12.12.2025
     /// </summary>
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class Gemini3Pro
     {
         /// <summary>
@@ -260,6 +267,7 @@ public static class OpenRouterProviders
         ];
     }
 
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class Gemini3Flash
     {
         /// <summary>
@@ -285,6 +293,7 @@ public static class OpenRouterProviders
     /// <summary>
     /// Провайдеры для Gemini 3.1 Flash Lite (OpenRouter)
     /// </summary>
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class Gemini31FlashLite
     {
         public const string GoogleAIStudio = "google-ai-studio";
@@ -305,6 +314,7 @@ public static class OpenRouterProviders
     /// Провайдеры для Gemini 2.5 Pro (отсортировано по throughput - пропускной способности)
     /// 12.12.2025
     /// </summary>
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class Gemini25Pro
     {
         /// <summary>
@@ -337,6 +347,7 @@ public static class OpenRouterProviders
     /// Провайдеры для Gemini 2.5 Flash (отсортировано по throughput - скорости генерации)
     /// 12.12.2025
     /// </summary>
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class Gemini25Flash
     {
         /// <summary>
@@ -369,6 +380,7 @@ public static class OpenRouterProviders
     /// Провайдеры для Gemini 2.5 Flash Lite (отсортировано по throughput - скорости генерации)
     /// 12.12.2025
     /// </summary>
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class Gemini25FlashLite
     {
         /// <summary>
@@ -397,6 +409,7 @@ public static class OpenRouterProviders
     /// Провайдеры для Gemini 2.0 Flash (отсортировано по throughput - скорости генерации)
     /// 12.12.2025
     /// </summary>
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class Gemini20Flash
     {
         /// <summary>
@@ -423,6 +436,7 @@ public static class OpenRouterProviders
     /// Провайдеры для Gemini 2.0 Flash Lite (отсортировано по throughput - скорости генерации)
     /// 12.12.2025
     /// </summary>
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class Gemini20FlashLite
     {
         /// <summary>
@@ -449,6 +463,7 @@ public static class OpenRouterProviders
     /// Провайдеры для Qwen3 32B (отсортировано по throughput - пропускной способности)
     /// 13.12.2025
     /// </summary>
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class Qwen3_32B
     {
         /// <summary>
@@ -489,6 +504,7 @@ public static class OpenRouterProviders
         ];
     }
 
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class OpenAIGptOss120b
     {
         /// <summary>
@@ -523,6 +539,7 @@ public static class OpenRouterProviders
         ];
     }
 
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class KimiK2Thinking
     {
         /// <summary>
@@ -542,6 +559,7 @@ public static class OpenRouterProviders
     /// <summary>
     /// Провайдеры для openai/gpt-oss-20b
     /// </summary>
+    [Obsolete("Списки провайдеров — данные продукта, не открытого кода: порядок ячеек «модель × провайдер» задаёт матрица AI.Agents.Contracts.Models.Routing.ModelMatrix (реестр № 191).")]
     public static class OpenAIGptOss20b
     {
         /// <summary>

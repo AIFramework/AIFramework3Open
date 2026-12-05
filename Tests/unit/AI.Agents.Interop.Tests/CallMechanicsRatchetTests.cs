@@ -57,6 +57,15 @@ public sealed class CallMechanicsRatchetTests
         new("engine-roles", @"ModelRole\.|AsLlmClient\(", Threshold: 0, Home: "src/AI.Agents.Interop/Engines/EngineModels.cs",
             Scope: ["src/AI.Agents.Interop/Engines"]),
 
+        // Матрица «модель × провайдер» (реестр № 191): выключение на срок — только CooldownPool (ключи, прокси, ячейки).
+        new("cooldowns", @"CoolingUntil\s*=[^;\n]*\+", Threshold: 0, Home: "src/AI.LLM/Infrastructure/Resilience/CooldownPool.cs"),
+
+        // Матрица: переход к запасной модели или ячейке — только маршрутизатор матрицы. Было 1 (RoutedModelPort, сведен).
+        new("fallback-routing", @"ModelFallback\.TryNext\(", Threshold: 0, Home: "src/AI.Agents.Interop/Models/Routing/MatrixModelPort.cs"),
+
+        // Матрица: зашитые списки провайдеров. Остался 1 — [Obsolete] OpenRouterProviders (удалять — решение владельца).
+        new("provider-lists", @"\bRecommendedOrder\b", Threshold: 1),
+
         // 4. Выбор модели по имени в слое агентов: движки берут модель по роли через IModelPort.
         new("model-by-name", @"\bModelName\b|new ChatLLMApi\(|ModelApi\(", Threshold: 0,
             Scope: ["src/AI.Agents.Interop", "src/AI.Script.Llm", "src/AI.LLM/Agents"]),

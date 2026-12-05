@@ -44,6 +44,12 @@ public sealed record ModelAsk
     public int? MaxTokens { get; init; }
 
     /// <summary>
+    /// Вид задачи для условий допуска ячеек матрицы (<c>Routing.CellAdmission.TaskKinds</c>); <see langword="null"/>:
+    /// не задан, подходит любая ячейка.
+    /// </summary>
+    public string? TaskKind { get; init; }
+
+    /// <summary>
     /// Температура выборки, от 0 (самый вероятный ответ: классификация, ответ по схеме); <see langword="null"/>:
     /// выбирает реализация порта.
     /// </summary>

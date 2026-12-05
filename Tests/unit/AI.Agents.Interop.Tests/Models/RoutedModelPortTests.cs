@@ -2,6 +2,8 @@ using AI.Agents.Contracts.Models;
 using AI.Agents.Interop.Models;
 using Xunit;
 
+#pragma warning disable CS0618 // проверяется [Obsolete]-адаптер старых цепочек Routed(chains), реестр № 191
+
 namespace AI.Agents.Interop.Tests.Models;
 
 /// <summary>

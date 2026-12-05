@@ -146,7 +146,44 @@ public class KeyRotationTests
         time.Now += TimeSpan.FromMinutes(1);
         Assert.True(pool.TryLeaseAvailable(out PoolLease<string> back));
         Assert.Equal("route-a", back.Item);
+
+        // Срок вышел — проба: счёт на пороге минус один, одного отказа хватает, чтобы снова уйти в карантин.
+        Assert.True(pool.Snapshot()[0].IsProbe);
+        Assert.Equal(1, pool.Snapshot()[0].ConsecutiveFailures);
+        pool.ReportFailure(a, TimeSpan.FromMinutes(1));
+        Assert.True(pool.Snapshot()[0].IsCooling);
+        Assert.False(pool.Snapshot()[0].IsProbe);
+
+        // Удача на пробе — чистый лист: снова нужно два отказа подряд.
+        time.Now += TimeSpan.FromMinutes(1);
+        pool.ReportSuccess(a);
         Assert.Equal(0, pool.Snapshot()[0].ConsecutiveFailures);
+        Assert.False(pool.Snapshot()[0].IsProbe);
+        pool.ReportFailure(a, TimeSpan.FromMinutes(1));
+        Assert.False(pool.Snapshot()[0].IsCooling);
+    }
+
+    [Fact]
+    public void ApiKeyPool_AfterCooldown_KeyIsProbed()
+    {
+        var time = new ManualTime();
+        var keys = new ApiKeyPool(["key-a-1111"], KeyCooldowns.Default, time);
+        var a = new PoolLease<string>(0, "key-a-1111");
+
+        keys.ReportFailure(a, KeyFailure.RateLimit);
+        Assert.Equal(0, keys.AvailableCount);
+
+        time.Now += KeyCooldowns.Default.RateLimit;
+        Assert.Equal(1, keys.AvailableCount);
+        Assert.True(keys.Snapshot()[0].Health.IsProbe);
+
+        // Сбой пробы — снова срок; удача пробы — ключ в строю без отметки пробы.
+        keys.ReportFailure(a, KeyFailure.RateLimit);
+        Assert.Equal(0, keys.AvailableCount);
+        time.Now += KeyCooldowns.Default.RateLimit;
+        keys.ReportSuccess(keys.Lease());
+        Assert.False(keys.Snapshot()[0].Health.IsProbe);
+        Assert.Equal(1, keys.AvailableCount);
     }
 
     [Fact]

@@ -1,4 +1,6 @@
 using AI.Agents.Contracts.Models;
+using AI.Agents.Contracts.Models.Routing;
+using AI.Agents.Interop.Models.Routing;
 using AI.LLM.Core.Abstractions;
 using AI.LLM.Core.Models.Common.Requests;
 using Serilog;
@@ -60,8 +62,32 @@ public static class ModelPort
     /// Порт. Роль вне <paramref name="chains"/> — <see cref="ArgumentException"/> при вызове: незнакомая роль — отказ,
     /// а не модель по умолчанию. <see cref="IModelPort.Describe(ModelRole)"/> — возможности основной модели роли.
     /// </returns>
-    public static IModelPort Routed(IReadOnlyDictionary<ModelRole, IReadOnlyList<ModelSlot>> chains, ILogger? log = null) =>
-        new RoutedModelPort(chains, log);
+    [Obsolete("Цепочки моделей — частный случай матрицы: ModelPort.Routed(ModelMatrix, portOf, options). Этот вызов строит матрицу из цепочек (реестр № 191).")]
+    public static IModelPort Routed(IReadOnlyDictionary<ModelRole, IReadOnlyList<ModelSlot>> chains, ILogger? log = null)
+    {
+        (ModelMatrix matrix, Func<ModelCell, IModelPort> portOf) = ChainMatrix.From(chains);
+        return new MatrixModelPort(matrix, portOf, new RoutingOptions { CheckSubstitution = false }, log);
+    }
+
+    /// <summary>
+    /// Порт по матрице «модель × провайдер»: роль → модели по цепочке → допустимые ячейки → порядок от политики →
+    /// вызов → при сбое следующая ячейка, затем следующая модель. Переход после сбоя — правило
+    /// <see cref="ModelFallback"/>; выключение ячейки — N сбоев подряд, срок T, проба.
+    /// </summary>
+    /// <param name="matrix">Матрица (<see cref="ModelMatrix.Load"/>).</param>
+    /// <param name="portOf">
+    /// Порт одной ячейки: продукт выбирает клиент провайдера, пул ключей и имя модели у провайдера. Вызывается один
+    /// раз на каждую включенную ячейку при создании.
+    /// </param>
+    /// <param name="options">Политика, порты состояния, замеров и журнала, часы; <see langword="null"/>: по умолчанию.</param>
+    /// <param name="log">Журнал переходов; <see langword="null"/>: <see cref="Log.Logger"/>.</param>
+    /// <returns>
+    /// Порт. В итоге: фактическая модель — <see cref="LlmAnswer.Model"/>, стоимость по всем попыткам —
+    /// <see cref="ModelUsage.Cost"/>, ячейка и отметки — <see cref="LlmAnswer.Routing"/>. Нет допустимой ячейки для
+    /// вызова — <see cref="InvalidOperationException"/>; роль без цепочки — <see cref="ArgumentException"/>.
+    /// </returns>
+    public static IModelPort Routed(ModelMatrix matrix, Func<ModelCell, IModelPort> portOf, RoutingOptions? options = null, ILogger? log = null) =>
+        new MatrixModelPort(matrix, portOf, options, log);
 
     /// <summary>Сторож потока над портом: молчание модели дольше <paramref name="watch"/> — итог сбоя, а не ожидание.</summary>
     /// <param name="port">Порт.</param>

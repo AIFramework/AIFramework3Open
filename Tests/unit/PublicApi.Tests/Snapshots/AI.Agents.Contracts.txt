@@ -505,6 +505,7 @@ namespace AI.Agents.Contracts.Models
         public string? Model { get; init; }
         public string? Reasoning { get; init; }
         public System.TimeSpan? RetryAfter { get; init; }
+        public AI.Agents.Contracts.Models.Routing.RoutingOutcome? Routing { get; init; }
         public required AI.Agents.Contracts.Models.LlmStatus Status { get; init; }
         public string? Text { get; init; }
         public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Tools.ToolCall>? ToolCalls { get; init; }
@@ -605,6 +606,7 @@ namespace AI.Agents.Contracts.Models
         public AI.Agents.Contracts.Models.ReasoningLevel? Reasoning { get; init; }
         public required AI.Agents.Contracts.Models.ModelRole Role { get; init; }
         public System.Text.Json.JsonElement? Schema { get; init; }
+        public string? TaskKind { get; init; }
         public double? Temperature { get; init; }
         public required AI.Agents.Contracts.Models.ToolMode ToolMode { get; init; }
         public string? ToolName { get; init; }
@@ -674,6 +676,208 @@ namespace AI.Agents.Contracts.Models
         None = 2,
         Required = 3,
         Named = 4,
+    }
+}
+namespace AI.Agents.Contracts.Models.Routing
+{
+    public sealed record CellAdmission : System.IEquatable<AI.Agents.Contracts.Models.Routing.CellAdmission>
+    {
+        public CellAdmission() { }
+        public decimal? MaxCostPerCall { get; init; }
+        public required System.Collections.Generic.IReadOnlyList<string> Roles { get; init; }
+        public required System.Collections.Generic.IReadOnlyList<string> TaskKinds { get; init; }
+        public bool Admits(string role, string? taskKind) { }
+    }
+    public sealed record CellCandidate : System.IEquatable<AI.Agents.Contracts.Models.Routing.CellCandidate>
+    {
+        public CellCandidate() { }
+        public required AI.Agents.Contracts.Models.Routing.ModelCell Cell { get; init; }
+        public AI.Agents.Contracts.Models.Routing.CellStats? Stats { get; init; }
+    }
+    public sealed record CellCooldown : System.IEquatable<AI.Agents.Contracts.Models.Routing.CellCooldown>
+    {
+        public CellCooldown() { }
+        public required System.TimeSpan Cooldown { get; init; }
+        public required int FailuresBeforeCooldown { get; init; }
+    }
+    [System.Text.Json.Serialization.JsonConverter(typeof(AI.Agents.Contracts.StrictEnumConverter<AI.Agents.Contracts.Models.Routing.CellFailure>))]
+    public enum CellFailure
+    {
+        Unknown = 0,
+        Unavailable = 1,
+        KeyRefused = 2,
+        QuotaExhausted = 3,
+        StreamBroken = 4,
+        ModelSubstituted = 5,
+        OverPriceLimit = 6,
+    }
+    public sealed record CellMeasurement : System.IEquatable<AI.Agents.Contracts.Models.Routing.CellMeasurement>
+    {
+        public CellMeasurement() { }
+        public required System.DateTimeOffset At { get; init; }
+        public required long CachedInputTokens { get; init; }
+        public required AI.Agents.Contracts.Models.Routing.ModelCell Cell { get; init; }
+        public required long ContextTokens { get; init; }
+        public AI.Agents.Contracts.Models.Routing.CellFailure? Failure { get; init; }
+        public required long OutputTokens { get; init; }
+        public System.TimeSpan? TimeToFirstToken { get; init; }
+        public double? TokensPerSecond { get; init; }
+        public required long UncachedInputTokens { get; init; }
+    }
+    public sealed record CellPrice : System.IEquatable<AI.Agents.Contracts.Models.Routing.CellPrice>
+    {
+        public CellPrice() { }
+        public required decimal CachedInputPer1M { get; init; }
+        public required string Currency { get; init; }
+        public required decimal InputPer1M { get; init; }
+        public required decimal OutputPer1M { get; init; }
+        public decimal Cost(long uncachedInputTokens, long cachedInputTokens, long outputTokens) { }
+    }
+    public sealed record CellState : System.IEquatable<AI.Agents.Contracts.Models.Routing.CellState>
+    {
+        public CellState() { }
+        public bool Available { get; init; }
+        public required int ConsecutiveFailures { get; init; }
+        public System.DateTimeOffset? CoolingUntil { get; init; }
+        public bool IsProbe { get; init; }
+    }
+    public sealed record CellStats : System.IEquatable<AI.Agents.Contracts.Models.Routing.CellStats>
+    {
+        public CellStats() { }
+        public required int Calls { get; init; }
+        public required double FailureRate { get; init; }
+        public decimal? MeanCost { get; init; }
+        public System.TimeSpan? TimeToFirstToken { get; init; }
+        public double? TokensPerSecond { get; init; }
+    }
+    public interface ICellMeasurements
+    {
+        System.Threading.Tasks.ValueTask RecordAsync(AI.Agents.Contracts.Models.Routing.CellMeasurement measurement, System.Threading.CancellationToken cancellationToken);
+        System.Threading.Tasks.ValueTask<AI.Agents.Contracts.Models.Routing.CellStats?> StatsAsync(AI.Agents.Contracts.Models.Routing.ModelCell cell, long contextTokens, System.Threading.CancellationToken cancellationToken);
+    }
+    public interface ICellStateStore
+    {
+        System.Threading.Tasks.ValueTask<AI.Agents.Contracts.Models.Routing.CellState> GetAsync(AI.Agents.Contracts.Models.Routing.ModelCell cell, System.Threading.CancellationToken cancellationToken);
+        System.Threading.Tasks.ValueTask ReportAsync(AI.Agents.Contracts.Models.Routing.ModelCell cell, AI.Agents.Contracts.Models.Routing.CellFailure? failure, System.Threading.CancellationToken cancellationToken);
+    }
+    public interface IModelOrderPolicy
+    {
+        System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.ModelCell>> OrderAsync(AI.Agents.Contracts.Models.Routing.OrderRequest request, System.Threading.CancellationToken cancellationToken);
+    }
+    public interface IRoutingJournal
+    {
+        System.Threading.Tasks.ValueTask WriteAsync(AI.Agents.Contracts.Models.Routing.RoutingDecision decision, System.Threading.CancellationToken cancellationToken);
+    }
+    public static class MatrixEditor
+    {
+        public static System.Threading.Tasks.ValueTask<string> MeasurementsAsync(AI.Agents.Contracts.Models.Routing.ModelMatrix matrix, AI.Agents.Contracts.Models.Routing.ICellMeasurements measurements, long contextTokens, System.Threading.CancellationToken cancellationToken = default) { }
+        public static string Report(AI.Agents.Contracts.Models.Routing.MatrixValidation validation) { }
+        public static string SetEnabled(string json, string cellName, bool enabled) { }
+        public static string Table(AI.Agents.Contracts.Models.Routing.ModelMatrix matrix) { }
+    }
+    public sealed record MatrixIssue : System.IEquatable<AI.Agents.Contracts.Models.Routing.MatrixIssue>
+    {
+        public MatrixIssue() { }
+        public required AI.Agents.Contracts.Models.Routing.MatrixIssueKind Kind { get; init; }
+        public required string Message { get; init; }
+        public required string Path { get; init; }
+        public override string ToString() { }
+    }
+    [System.Text.Json.Serialization.JsonConverter(typeof(AI.Agents.Contracts.StrictEnumConverter<AI.Agents.Contracts.Models.Routing.MatrixIssueKind>))]
+    public enum MatrixIssueKind
+    {
+        Unknown = 0,
+        SchemaVersion = 1,
+        Missing = 2,
+        UnknownField = 3,
+        Contradiction = 4,
+        EmptyChain = 5,
+        UnknownModel = 6,
+        NoAdmissibleCells = 7,
+        MixedCurrency = 8,
+    }
+    public sealed record MatrixValidation : System.IEquatable<AI.Agents.Contracts.Models.Routing.MatrixValidation>
+    {
+        public MatrixValidation() { }
+        public required System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.MatrixIssue> Errors { get; init; }
+        public bool IsValid { get; }
+        public required System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.MatrixIssue> Warnings { get; init; }
+    }
+    public sealed class ModelCell
+    {
+        public AI.Agents.Contracts.Models.Routing.CellAdmission Admission { get; }
+        public int ContextWindow { get; }
+        public AI.Agents.Contracts.Models.Routing.CellCooldown Cooldown { get; }
+        public bool Enabled { get; }
+        public int MaxOutputTokens { get; }
+        public string ModelId { get; }
+        public string Name { get; }
+        public AI.Agents.Contracts.Models.Routing.CellPrice? Price { get; }
+        public string Provider { get; }
+        public string ProviderModel { get; }
+        public bool SupportsTools { get; }
+        public decimal? CostOf(AI.Agents.Contracts.Models.ModelUsage? usage) { }
+        public override string ToString() { }
+    }
+    public sealed class ModelMatrix
+    {
+        public const int CurrentSchemaVersion = 1;
+        public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.ModelCell> Cells { get; }
+        public System.Collections.Generic.IReadOnlyCollection<string> Roles { get; }
+        public int SchemaVersion { get; }
+        public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.MatrixIssue> Warnings { get; }
+        public AI.Agents.Contracts.Models.Routing.ModelCell Cell(string name) { }
+        public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.ModelCell> CellsOf(string modelId) { }
+        public System.Collections.Generic.IReadOnlyList<string> ChainOf(AI.Agents.Contracts.Models.ModelRole role) { }
+        public static AI.Agents.Contracts.Models.Routing.ModelMatrix Load(string json) { }
+        public static AI.Agents.Contracts.Models.Routing.MatrixValidation Validate(string json) { }
+    }
+    public sealed record OrderRequest : System.IEquatable<AI.Agents.Contracts.Models.Routing.OrderRequest>
+    {
+        public OrderRequest() { }
+        public required System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.CellCandidate> Cells { get; init; }
+        public required double ExpectedCacheShare { get; init; }
+        public long? ExpectedOutputTokens { get; init; }
+        public required long InputTokens { get; init; }
+        public required AI.Agents.Contracts.Models.ModelRole Role { get; init; }
+        public string? TaskKind { get; init; }
+    }
+    [System.Text.Json.Serialization.JsonConverter(typeof(AI.Agents.Contracts.StrictEnumConverter<AI.Agents.Contracts.Models.Routing.PolicyRefusal>))]
+    public enum PolicyRefusal
+    {
+        Unknown = 0,
+        Subset = 1,
+        ForeignCell = 2,
+        Empty = 3,
+        Exception = 4,
+        Timeout = 5,
+    }
+    public sealed record RoutingDecision : System.IEquatable<AI.Agents.Contracts.Models.Routing.RoutingDecision>
+    {
+        public RoutingDecision() { }
+        public required System.DateTimeOffset At { get; init; }
+        public required string ModelId { get; init; }
+        public required System.Collections.Generic.IReadOnlyList<string> Offered { get; init; }
+        public required System.Collections.Generic.IReadOnlyList<string> Ordered { get; init; }
+        public bool PolicyAsked { get; init; }
+        public AI.Agents.Contracts.Models.Routing.PolicyRefusal? Refusal { get; init; }
+        public required AI.Agents.Contracts.Models.ModelRole Role { get; init; }
+    }
+    [System.Text.Json.Serialization.JsonConverter(typeof(AI.Agents.Contracts.StrictEnumConverter<AI.Agents.Contracts.Models.Routing.RoutingMark>))]
+    public enum RoutingMark
+    {
+        Unknown = 0,
+        PolicyRefused = 1,
+        SubstitutionUnchecked = 2,
+        StaticOrderNoStats = 3,
+        MixedCurrency = 4,
+        AllCellsCooling = 5,
+    }
+    public sealed record RoutingOutcome : System.IEquatable<AI.Agents.Contracts.Models.Routing.RoutingOutcome>
+    {
+        public RoutingOutcome() { }
+        public required string Cell { get; init; }
+        public required System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.RoutingMark> Marks { get; init; }
     }
 }
 namespace AI.Agents.Contracts.Runs
