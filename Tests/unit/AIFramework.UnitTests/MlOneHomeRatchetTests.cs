@@ -95,8 +95,20 @@ public sealed partial class MathOneHomeRatchetTests
         AssertRatchet("реестр № 75: проекция на симплекс — задача для AI.Solvers.Optimization.QpSolver (Σw = 1, w ≥ 0)", SimplexProjection(),
             new Dictionary<string, int>(StringComparer.Ordinal));
 
+    /// <summary>
+    /// Граница смещения слоя 1/√fan_in (реестр № 76): было 3 ручных подсчёта fan_in (Linear, Conv2d, ConvTranspose2d),
+    /// стало правило Init.BiasUniform_ с fan_in из Init.CalcFanInOut.
+    /// </summary>
+    [Fact]
+    public void BiasFanIn_HasOneHome() =>
+        AssertRatchet("реестр № 76: смещение U(−1/√fan_in, 1/√fan_in) — Init.BiasUniform_ (fan_in — Init.CalcFanInOut)", BiasBoundFromFanIn(),
+            new Dictionary<string, int>(StringComparer.Ordinal) { ["src/AI.NeuralNetworks/V2/Nn/Init.cs"] = 1 });
+
     [GeneratedRegex(@"\bProject(To|Onto)Simplex\b|\(\s*cumulative\s*-\s*1\s*\)\s*/")]
     private static partial Regex SimplexProjection();
+
+    [GeneratedRegex(@"1f\s*/\s*MathF\.Sqrt\(\s*(fanIn|inFeatures|fan_in)\s*\)")]
+    private static partial Regex BiasBoundFromFanIn();
 
     [GeneratedRegex(@"\bl1\s*\*\s*Math\.Sign\b|\bl1\s*\*\s*\w+\.Transform\(\s*\w+\s*=>\s*Math\.Sign|\+\s*l1\s*\+")]
     private static partial Regex L1PenaltyTerm();

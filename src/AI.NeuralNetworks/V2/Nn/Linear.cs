@@ -55,9 +55,7 @@ public sealed class Linear : Module
 
         if (bias)
         {
-            var b = Tensor.Empty(new Shape(outFeatures));
-            float bound = 1f / MathF.Sqrt(inFeatures);
-            Init.Uniform_(b, -bound, bound, rng);
+            var b = Init.BiasUniform_(Tensor.Empty(new Shape(outFeatures)), w, rng);
             Bias = RegisterParameter("bias", b);
         }
     }

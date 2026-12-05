@@ -120,6 +120,21 @@ public static class Init
         return (fanIn, fanOut);
     }
 
+    /// <summary>
+    /// Смещение слоя по правилу PyTorch (<c>reset_parameters</c> у Linear и ConvNd): U(−1/√fan_in, 1/√fan_in),
+    /// fan_in берётся из веса слоя через <see cref="CalcFanInOut"/> — единственный дом правила (реестр № 76).
+    /// </summary>
+    /// <param name="bias">Тензор смещения; заполняется на месте.</param>
+    /// <param name="weight">Вес того же слоя: Linear <c>(out, in)</c>, Conv <c>(out_ch, in_ch/groups, kH, kW)</c>,
+    /// ConvTranspose <c>(in_ch, out_ch/groups, kH, kW)</c>.</param>
+    /// <param name="rng">Генератор.</param>
+    public static Tensor BiasUniform_(Tensor bias, Tensor weight, Random rng = null)
+    {
+        int fanIn = CalcFanInOut(weight).fanIn;
+        float bound = fanIn > 0 ? 1f / MathF.Sqrt(fanIn) : 0f;
+        return Uniform_(bias, -bound, bound, rng);
+    }
+
     /// <summary>Multipliers для Kaiming: gain зависит от nonlinearity.</summary>
     public static float CalculateGain(string nonlinearity, float param = 0f) => nonlinearity switch
     {

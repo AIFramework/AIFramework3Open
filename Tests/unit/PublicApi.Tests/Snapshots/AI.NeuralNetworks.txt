@@ -559,6 +559,7 @@ namespace AI.ML.NeuralNetworks.V2.Nn
     }
     public static class Init
     {
+        public static AI.ML.NeuralNetworks.V2.Tensor BiasUniform_(AI.ML.NeuralNetworks.V2.Tensor bias, AI.ML.NeuralNetworks.V2.Tensor weight, System.Random rng = null) { }
         [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
                 "fanIn",
                 "fanOut"})]

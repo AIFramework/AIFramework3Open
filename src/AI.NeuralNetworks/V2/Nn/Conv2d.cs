@@ -72,10 +72,7 @@ public sealed class Conv2d : Module
 
         if (bias)
         {
-            int fanIn = (inChannels / groups) * kernelSize.H * kernelSize.W;
-            float bound = 1f / MathF.Sqrt(fanIn);
-            var b = Tensor.Empty(new Shape(outChannels));
-            Init.Uniform_(b, -bound, bound, rng);
+            var b = Init.BiasUniform_(Tensor.Empty(new Shape(outChannels)), w, rng);
             Bias = RegisterParameter("bias", b);
         }
     }
