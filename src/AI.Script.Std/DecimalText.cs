@@ -140,6 +140,13 @@ public static class DecimalText
             : dot >= 0 ? (russian ? Grouping(cleaned, '.') : '.')
             : '\0';
 
+        // Дробная часть у числа одна: «01.02.2024» — дата, а не 102,2024
+        if (fraction != '\0' && cleaned.IndexOf(fraction) != cleaned.LastIndexOf(fraction))
+        {
+            value = 0;
+            return false;
+        }
+
         string normalized = fraction == '\0'
             ? cleaned.Replace(",", string.Empty, StringComparison.Ordinal).Replace(".", string.Empty, StringComparison.Ordinal)
             : Normalize(cleaned, fraction);

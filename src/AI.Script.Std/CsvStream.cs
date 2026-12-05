@@ -8,7 +8,7 @@ namespace AI.Script.Std;
 /// CSV потоком: запись за записью, без чтения файла целиком.
 /// </summary>
 /// <remarks>
-/// Разбор тот же, что у <see cref="Csv"/> (RFC 4180: кавычки, удвоенные кавычки, переводы строк в
+/// Единственный автомат разбора CSV — им же читает и <see cref="Csv.Parse"/> (RFC 4180: кавычки, удвоенные кавычки, переводы строк в
 /// поле), но по символам из потока. Тип колонки решается по первым <see cref="Sample"/> строкам:
 /// всего файла заранее не видно. Колонка числовая, если числом было каждое непустое поле
 /// образца; нечисло, встреченное в такой колонке позже, остается строкой, а не пропадает.
@@ -63,7 +63,7 @@ internal sealed class CsvStream(TextReader reader, string source)
     /// Посимвольно и синхронно: читатель потока буферизует сам, а асинхронный вызов на каждый
     /// символ файла в гигабайты стоил бы дороже самого разбора.
     /// </remarks>
-    private List<string>? Next(char delimiter, CancellationToken ct)
+    internal List<string>? Next(char delimiter, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
 

@@ -558,34 +558,52 @@ public sealed class EconometricsTests
         return new RunOptions { Sandbox = new MemorySandbox().Put("econ_ru.csv", csv.ToString()) };
     }
 
+    /// <summary>
+    /// io.read_csv разбирает числа одной точкой с локалью ru (решение Р13): колонка с десятичной запятой — числа и
+    /// входит в модель; дата пропускается с причиной, без совета про запятую.
+    /// </summary>
     [Fact]
     public void Var_ReportsSkippedColumns_WithReason()
     {
         RunResult result = Script.RunOk("""
             let v = ts.var(io.read_csv("econ_ru.csv"), order: 1)
-            let lost = v.skipped |> table.filter(c => c.column == "выручка")
 
             emit variables = v.variables
             emit skipped = v.skipped["column"]
-            emit reason = lost[0].reason
             emit date_reason = (v.skipped |> table.filter(c => c.column == "дата"))[0].reason
-            emit warnings = v.warnings
             """, RussianExport());
 
-        Assert.Equal(["затраты", "штат"], ((IEnumerable<object?>)result.Emitted["variables"]!).Cast<string>());
-        Assert.Contains("выручка", ((IEnumerable<object?>)result.Emitted["skipped"]!).Cast<string>());
-        Assert.Contains("дата", ((IEnumerable<object?>)result.Emitted["skipped"]!).Cast<string>());
-
-        string reason = (string)result.Emitted["reason"]!;
-
-        Assert.Contains("десятичной запятой", reason, StringComparison.Ordinal);
-        Assert.Contains("table.clean", reason, StringComparison.Ordinal);
+        Assert.Equal(["выручка", "затраты", "штат"], ((IEnumerable<object?>)result.Emitted["variables"]!).Cast<string>());
+        Assert.Equal(["дата"], ((IEnumerable<object?>)result.Emitted["skipped"]!).Cast<string>());
 
         // Дата записью «01.01.2020» состоит из цифр и точек, но причина у неё своя, без совета про запятую
         string dateReason = (string)result.Emitted["date_reason"]!;
 
         Assert.Contains("даты", dateReason, StringComparison.Ordinal);
         Assert.DoesNotContain("запятой", dateReason, StringComparison.Ordinal);
+    }
+
+    /// <summary>Колонка, где числа записаны с запятой, но остались текстом (собрана не из CSV), — совет table.clean.</summary>
+    [Fact]
+    public void Var_DecimalCommaText_SuggestsClean()
+    {
+        RunResult result = Script.RunOk("""
+            options { seed: 3 }
+
+            let n = 60
+            let a = vec.cumsum(signal.noise(n, sigma: 1))
+            let b = vec.cumsum(signal.noise(n, sigma: 1))
+            let text = range(n) |> core.map(i => "1" + core.to_str(i) + ",5")
+            let v = ts.var(table.of({ a: a, b: b, выручка: text }), order: 1)
+
+            emit reason = v.skipped[0].reason
+            emit warnings = v.warnings
+            """);
+
+        string reason = (string)result.Emitted["reason"]!;
+
+        Assert.Contains("десятичной запятой", reason, StringComparison.Ordinal);
+        Assert.Contains("table.clean", reason, StringComparison.Ordinal);
         Assert.Contains(((IEnumerable<object?>)result.Emitted["warnings"]!).Cast<string>(),
             warning => warning.Contains("'выручка' не вошла в модель", StringComparison.Ordinal));
     }
@@ -609,11 +627,10 @@ public sealed class EconometricsTests
     public void Var_TooFewSeries_NamesWhatWasSkipped()
     {
         Diagnostic error = Script.FailsWith(
-            "emit v = ts.var(io.read_csv(\"econ_ru.csv\") |> table.select([\"дата\", \"выручка\", \"штат\"]))", RussianExport());
+            "emit v = ts.var(io.read_csv(\"econ_ru.csv\") |> table.select([\"дата\", \"штат\"]))", RussianExport());
 
         Assert.Equal(DiagnosticCodes.BadOperand, error.Code);
-        Assert.Contains("'выручка'", error.Message, StringComparison.Ordinal);
-        Assert.Contains("table.clean", error.Message, StringComparison.Ordinal);
+        Assert.Contains("'дата'", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

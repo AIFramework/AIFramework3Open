@@ -111,84 +111,14 @@ public static class Csv
         return ',';
     }
 
+    /// <summary>Все записи текста — тем же автоматом, что и чтение потоком (<see cref="CsvStream"/>): разбор один.</summary>
     private static List<List<string>> ReadRows(string text, char delimiter, string source)
     {
         var rows = new List<List<string>>();
-        var row = new List<string>();
-        var field = new StringBuilder();
-        bool quoted = false;
-        bool any = false;
+        using var reader = new StringReader(text);
+        var stream = new CsvStream(reader, source);
 
-        for (int i = 0; i < text.Length; i++)
-        {
-            char c = text[i];
-
-            if (quoted)
-            {
-                if (c != '"')
-                {
-                    _ = field.Append(c);
-                    continue;
-                }
-
-                if (i + 1 < text.Length && text[i + 1] == '"')
-                {
-                    _ = field.Append('"');
-                    i++;
-                    continue;
-                }
-
-                quoted = false;
-                continue;
-            }
-
-            if (c == '"' && field.Length == 0)
-            {
-                quoted = true;
-                any = true;
-                continue;
-            }
-
-            if (c == delimiter)
-            {
-                row.Add(field.ToString());
-                _ = field.Clear();
-                any = true;
-                continue;
-            }
-
-            if (c is '\n' or '\r')
-            {
-                if (c == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
-
-                if (any || field.Length > 0 || row.Count > 0)
-                {
-                    row.Add(field.ToString());
-                    rows.Add(row);
-                    row = [];
-                    _ = field.Clear();
-                    any = false;
-                }
-
-                continue;
-            }
-
-            _ = field.Append(c);
-            any = true;
-        }
-
-        if (quoted)
-        {
-            throw new ScriptError(
-                DiagnosticCodes.BadFileFormat,
-                $"{source}: незакрытая кавычка в конце файла");
-        }
-
-        if (any || field.Length > 0 || row.Count > 0)
-        {
-            row.Add(field.ToString());
-            rows.Add(row);
-        }
+        while (stream.Next(delimiter, CancellationToken.None) is { } row) rows.Add(row);
 
         return rows;
     }
@@ -236,8 +166,31 @@ public static class Csv
         return ScriptColumn.Own(name, values);
     }
 
-    internal static bool TryParseNumber(string text, out double value) =>
-        double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+    /// <summary>
+    /// Число в ячейке — одна точка разбора (решение Р13): сначала машинная запись («1.5», «-2e-3»), иначе
+    /// <see cref="DecimalText"/> с локалью ru — «1,5», «1 234,50», «12 %», «(500)».
+    /// </summary>
+    /// <remarks>
+    /// Машинная запись первой: «1.234» в выгрузке — одна целая и 234 тысячных, а не тысяча двести тридцать четыре,
+    /// и экспоненту DecimalText не принимает.
+    /// </remarks>
+    internal static bool TryParseNumber(string text, out double value)
+    {
+        string trimmed = text.Trim();
+
+        if (trimmed.IndexOf(',') < 0 && trimmed.IndexOf(' ') < 0
+            && double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+            return true;
+
+        if (DecimalText.TryParse(trimmed, "ru", out decimal number, out _))
+        {
+            value = (double)number;
+            return true;
+        }
+
+        value = 0;
+        return false;
+    }
 
     internal static List<string> MakeUnique(List<string> names)
     {
