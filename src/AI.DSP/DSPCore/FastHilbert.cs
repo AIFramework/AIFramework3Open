@@ -1,4 +1,5 @@
 using AI.DataStructs.WithComplexElements;
+using AI.DSP.IIR;
 using AI.HighLevelFunctions;
 using System;
 using System.Numerics;
@@ -54,14 +55,15 @@ public static class FastHilbert
     }
 
     /// <summary>
-    /// Вычисление I/Q компонент сигнала через квадратурную демодуляцию с ФНЧ Баттерворта
+    /// I/Q компоненты квадратурной демодуляцией: перенос на нуль частоты f0 и ФНЧ Баттерворта 5-го порядка со срезом f0
+    /// с нулевой фазой — канон <see cref="IirDesign"/> и <see cref="SecondOrderSections.FilterZeroPhase"/>
+    /// (как scipy.signal.butter + sosfiltfilt).
     /// </summary>
+    /// <exception cref="ArgumentException">Несущая не ниже частоты Найквиста.</exception>
     private static Tuple<Vector, Vector> ComputeIQ(Vector st, double fd, double f0)
     {
         double _2pi = Math.PI * 2;
-#pragma warning disable CS0618 // КЧХ Баттерворта через БПФ — часть прежнего алгоритма преобразования Гильберта
-        ComplexVector complexVector = Filters.ButterworthLowCFH(st.Count, f0, (int)fd, 5);
-#pragma warning restore CS0618
+        SecondOrderSections lowPass = IirDesign.Design(IirFamily.Butterworth, IirBandType.LowPass, 5, fd, new Vector(f0)).Sections;
 
         Vector cos = new Vector(st.Count);
         Vector sin = new Vector(st.Count);
@@ -73,8 +75,8 @@ public static class FastHilbert
             sin[i] = st[i] * Math.Sin(arg);
         }
 
-        cos = Filters.Filter(cos, complexVector, true);
-        sin = Filters.Filter(sin, complexVector, true);
+        cos = lowPass.FilterZeroPhase(cos);
+        sin = lowPass.FilterZeroPhase(sin);
 
         return new Tuple<Vector, Vector>(cos, sin);
     }

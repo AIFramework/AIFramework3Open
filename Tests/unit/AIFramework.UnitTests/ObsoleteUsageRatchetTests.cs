@@ -24,10 +24,10 @@ public sealed partial class ObsoleteUsageRatchetTests
 {
     /// <summary>
     /// Обращений к устаревшим членам вне адаптеров (пары «вызывающий метод — устаревший член»). Было 27 (30.11.2026),
-    /// механические переведены на канон. Остаток: AI.DSP FastHilbert.ComputeIQ берёт Filters.ButterworthLowCFH — замена
-    /// на IirDesign меняет результат, это не механика.
+    /// механические переведены на канон; последнее — FastHilbert.ComputeIQ на Filters.ButterworthLowCFH — переведено
+    /// на IirDesign + FilterZeroPhase в волне 7 (сверено со scipy, результат изменился — CHANGELOG).
     /// </summary>
-    private const int Ratchet = 1;
+    private const int Ratchet = 0;
 
     [Fact]
     public void ObsoleteMembers_AreNotUsedOutsideAdapters()
