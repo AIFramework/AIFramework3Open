@@ -6,6 +6,22 @@
 
 ## 2026-12-05
 
+### КИХ-фильтр методом окна: один канон `AI.DSP.FIR.FirWin`
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `FirWin.Design` (новый) | — | оконный sinc как `scipy.signal.firwin`: ФНЧ, ФВЧ, полосовой, режекторный, многополосный, нормировка в центре первой полосы пропускания | `FirWinGoldenTests` (scipy firwin, 6 случаев) |
+| `KaiserFir.LowPass` | свой оконный sinc | `gain · FirWin.Design` с окном Кайзера; результат прежний | `KaiserLowPass_IsFirWinTimesGain` |
+| NWaves `DesignFilter.FirWinLp/Hp/Bp/Bs`, `FiltersDecomp.FIRSincImpulseResponse` | четыре копии sinc-формулы | адаптеры над `FirWin` (без нормировки, окно NWaves); результат прежний. Частота среза вне (0, fd/2) теперь — `ArgumentException` | `FiltersDecompSinc_IsFirWinWithoutScale` |
+
+Хэмминг канона окон — «оптимальный» (α = 0,53836); для совпадения со scipy `hamming` передайте `WindowFunctions.GeneralHamming(n, 0.54)`.
+
+### Квадратурная демодуляция: причинный режим канона (SignalLabs)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `QudratureDemodulation(f0, sr, cutoff)` и `siglab.quadrature` | свой смеситель и свой фильтр по отсчетам; состояние фильтра переходило из вызова в вызов, а фаза несущей начиналась с нуля заново | причинный режим канона `FastHilbert.IQ(…, IqFiltering.Causal)` (IirDesign + sosfilt); каждый вызов — блок с нулевого состояния. Первый вызов дает прежний результат; второй и далее — как первый | тесты `IqDemodGoldenTests.CausalIq_MatchesScipySosfilt` (scipy sosfilt), `QuadratureCanonTests` |
+
 ### Состояние V2, сохраненное до полных имен (решение В1)
 
 | Место | Было | Стало | Эталон |

@@ -11,7 +11,7 @@ namespace AIFramework.UnitTests;
 /// <summary>
 /// Квадратурная демодуляция <see cref="FastHilbert"/> (волна 7): ФНЧ — канон IirDesign + FilterZeroPhase вместо
 /// устаревшей АЧХ Баттерворта через БПФ (последнее обращение к [Obsolete] вне адаптеров). Эталон —
-/// Golden/iq_demod.json из Tools/MathGolden/export_iq_demod_golden.py (scipy butter + sosfiltfilt).
+/// Golden/iq_demod.json из Tools/MathGolden/export_iq_demod_golden.py (scipy butter + sosfiltfilt; причинный режим — sosfilt).
 /// </summary>
 public sealed class IqDemodGoldenTests
 {
@@ -35,6 +35,25 @@ public sealed class IqDemodGoldenTests
             Assert.Equal(i[k], iq.Item1[k], 9);
             Assert.Equal(q[k], iq.Item2[k], 9);
             Assert.Equal(expected[k], envelope[k], 9);
+        }
+    }
+
+    /// <summary>Причинный режим (приемник SignalLabs): Баттерворт 7-го порядка, срез f0/4 — scipy sosfilt.</summary>
+    [Fact]
+    public void CausalIq_MatchesScipySosfilt()
+    {
+        Vector x = Row("x");
+        double fd = Golden.GetProperty("fd").GetDouble(), f0 = Golden.GetProperty("f0").GetDouble();
+        JsonElement causal = Golden.GetProperty("causal");
+        Vector Col(string name) => new([.. causal.GetProperty(name).EnumerateArray().Select(v => v.GetDouble())]);
+
+        Tuple<Vector, Vector> iq = FastHilbert.IQ(x, fd, f0, causal.GetProperty("order").GetInt32(), causal.GetProperty("cutoff").GetDouble(), IqFiltering.Causal);
+        Vector i = Col("i"), q = Col("q");
+
+        for (int k = 0; k < x.Count; k++)
+        {
+            Assert.Equal(i[k], iq.Item1[k], 9);
+            Assert.Equal(q[k], iq.Item2[k], 9);
         }
     }
 

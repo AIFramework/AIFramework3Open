@@ -18,13 +18,18 @@ namespace AI.SignalLab.Modulation.Demodulation;
 ///   вход -> ×sin(2πf₀t) -> [SRRC или ФНЧ Баттерворта] -> Q
 ///
 /// При использовании SRRC фильтр является согласованным с передатчиком,
-/// обеспечивая нулевую МСИ в моменты выборки символов.
+/// обеспечивая нулевую МСИ в моменты выборки символов. Режим Баттерворта — причинный режим канона
+/// <see cref="FastHilbert.IQ(Vector, double, double, int, double, IqFiltering)"/> (<see cref="IqFiltering.Causal"/>).
 /// </summary>
 public class QudratureDemodulation
 {
+    /// <summary>Порядок ФНЧ Баттерворта причинного режима.</summary>
+    private const int ButterworthOrder = 7;
+
     IFilter _filterI, _filterQ;
     double _sr, _f0;
     double _dt;
+    readonly double _cutoff;
 
     readonly bool _useSrrc;
     readonly int _samplesPerSymbol;
@@ -46,11 +51,7 @@ public class QudratureDemodulation
         _dt = 1.0 / sr;
         _useSrrc = false;
 
-        double fCut = cutoffFrequency > 0 ? cutoffFrequency : f0 / 4.0;
-        // Цифровой Баттерворт 7-го порядка: тот же, что NWaves LowPassFilter (сверено со scipy), без удвоенных буферов
-        SecondOrderSections sections = IirDesign.Design(IirFamily.Butterworth, IirBandType.LowPass, 7, sr, new Vector(fCut)).Sections;
-        _filterI = sections.ToIirFilter();
-        _filterQ = sections.ToIirFilter();
+        _cutoff = cutoffFrequency > 0 ? cutoffFrequency : f0 / 4.0;
     }
 
     /// <summary>
@@ -80,8 +81,18 @@ public class QudratureDemodulation
     /// <summary>
     /// Получение синфазной и квадратурной компонент (полный вектор, по отсчёту на сэмпл).
     /// </summary>
+    /// <remarks>В режиме Баттерворта каждый вызов — блок с нулевого состояния фильтра и нулевой фазы несущей.</remarks>
     public ComplexVector GetIQComponents(Vector signal)
     {
+        if (!_useSrrc)
+        {
+            Tuple<Vector, Vector> iq = FastHilbert.IQ(signal, _sr, _f0, ButterworthOrder, _cutoff, IqFiltering.Causal);
+            var components = new ComplexVector(signal.Count);
+            for (int k = 0; k < signal.Count; k++)
+                components[k] = new Complex(iq.Item1[k], iq.Item2[k]);
+            return components;
+        }
+
         int len = signal.Count;
         ComplexVector result = new ComplexVector(len);
 

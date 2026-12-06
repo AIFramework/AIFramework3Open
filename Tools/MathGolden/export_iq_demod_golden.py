@@ -1,5 +1,7 @@
 """Эталон квадратурной демодуляции FastHilbert.EnvelopeIQ / PhaseIQ (волна 7): перенос на нуль частоты f0,
-ФНЧ Баттерворта 5-го порядка со срезом f0, нулевая фаза (scipy.signal.butter + sosfiltfilt).
+ФНЧ Баттерворта 5-го порядка со срезом f0, нулевая фаза (scipy.signal.butter + sosfiltfilt). Причинный режим
+FastHilbert.IQ(..., IqFiltering.Causal) — Баттерворт 7-го порядка со срезом f0/4, scipy.signal.sosfilt (как приемник
+SignalLabs QudratureDemodulation).
 
 Запуск: py -3 Tools/MathGolden/export_iq_demod_golden.py -> Tests/unit/AIFramework.UnitTests/Golden/iq_demod.json
 """
@@ -16,7 +18,12 @@ sos = signal.butter(5, f0, fs=fd, output="sos")
 i = signal.sosfiltfilt(sos, x * np.cos(2 * np.pi * f0 * t))
 q = signal.sosfiltfilt(sos, x * np.sin(2 * np.pi * f0 * t))
 
-out = {"fd": fd, "f0": f0, "x": x.tolist(), "i": i.tolist(), "q": q.tolist(), "envelope": np.hypot(i, q).tolist()}
+causal = signal.butter(7, f0 / 4, fs=fd, output="sos")
+ci = signal.sosfilt(causal, x * np.cos(2 * np.pi * f0 * t))
+cq = signal.sosfilt(causal, x * np.sin(2 * np.pi * f0 * t))
+
+out = {"fd": fd, "f0": f0, "x": x.tolist(), "i": i.tolist(), "q": q.tolist(), "envelope": np.hypot(i, q).tolist(),
+       "causal": {"order": 7, "cutoff": f0 / 4, "i": ci.tolist(), "q": cq.tolist()}}
 path = os.path.join(os.path.dirname(__file__), "..", "..", "Tests", "unit", "AIFramework.UnitTests", "Golden", "iq_demod.json")
 with open(path, "w", encoding="utf-8") as f:
     json.dump(out, f)

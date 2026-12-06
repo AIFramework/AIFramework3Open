@@ -1,6 +1,7 @@
 using System;
 using AI.DataStructs.Algebraic;
 using AI.HighLevelFunctions;
+using AI.DSP.FIR;
 using AI.SignalProcessing;
 
 namespace AI.DSP.Multirate;
@@ -59,32 +60,14 @@ public static class KaiserFir
     public static Vector Window(int length, double beta) => WindowFunctions.Kaiser(length, beta);
 
     /// <summary>
-    /// ФНЧ методом окна: sinc с окном Кайзера, нормированный на сумму коэффициентов.
+    /// ФНЧ методом окна: sinc с окном Кайзера, нормированный на сумму коэффициентов — канон <see cref="FirWin"/>.
     /// </summary>
     /// <param name="length">Число коэффициентов.</param>
     /// <param name="cutoff">Частота среза в долях частоты Найквиста (0…1).</param>
     /// <param name="beta">Параметр окна.</param>
     /// <param name="gain">Коэффициент передачи на нулевой частоте (P для интерполятора).</param>
-    public static Vector LowPass(int length, double cutoff, double beta, double gain = 1.0)
-    {
-        Vector w = WindowFunctions.Kaiser(length, beta);
-        var h = new double[length];
-        double sum = 0;
-
-        for (int i = 0; i < length; i++)
-        {
-            double n = i - ((length - 1) / 2.0);
-            h[i] = cutoff * SpecialFunctions.Sinc(cutoff * n) * w[i];
-            sum += h[i];
-        }
-
-        for (int i = 0; i < length; i++)
-        {
-            h[i] = gain * h[i] / sum;
-        }
-
-        return new Vector(h);
-    }
+    public static Vector LowPass(int length, double cutoff, double beta, double gain = 1.0) =>
+        gain * FirWin.Design(length, [cutoff], WindowFunctions.Kaiser(length, beta));
 
     /// <summary>
     /// ФНЧ по ТЗ: граница полосы пропускания, граница полосы задерживания, затухание.

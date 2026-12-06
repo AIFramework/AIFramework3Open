@@ -415,6 +415,7 @@ namespace AI.DSP.DSPCore
         [System.Obsolete("Используйте AI.SignalProcessing.Spectral.Analytic.")]
         public static AI.DataStructs.WithComplexElements.ComplexVector GetAnalSig(AI.DataStructs.Algebraic.Vector st) { }
         public static System.Tuple<AI.DataStructs.Algebraic.Vector, AI.DataStructs.Algebraic.Vector> IQ(AI.DataStructs.Algebraic.Vector st, double fd, double f0) { }
+        public static System.Tuple<AI.DataStructs.Algebraic.Vector, AI.DataStructs.Algebraic.Vector> IQ(AI.DataStructs.Algebraic.Vector st, double fd, double f0, int order, double cutoff, AI.DSP.DSPCore.IqFiltering filtering) { }
         public static AI.DataStructs.Algebraic.Vector Phase(AI.DataStructs.Algebraic.Vector st) { }
         public static AI.DataStructs.Algebraic.Vector PhaseIQ(AI.DataStructs.Algebraic.Vector st, double fd, double f0) { }
     }
@@ -471,6 +472,11 @@ namespace AI.DSP.DSPCore
         string Name { get; set; }
         string XLabel { get; set; }
         string YLabel { get; set; }
+    }
+    public enum IqFiltering
+    {
+        ZeroPhase = 0,
+        Causal = 1,
     }
     [System.Serializable]
     public class OptimalFilter
@@ -635,6 +641,11 @@ namespace AI.DSP.FIR
         public string Name { get; set; }
         public AI.DataStructs.Algebraic.Vector FilterOutp(AI.DataStructs.Algebraic.Vector input) { }
         public double FilterOutp(double signal) { }
+    }
+    public static class FirWin
+    {
+        public static AI.DataStructs.Algebraic.Vector Design(int numtaps, System.Collections.Generic.IReadOnlyList<double> cutoff, double[] window, bool passZero = true, bool scale = true, double fs = 2) { }
+        public static AI.DataStructs.Algebraic.Vector Design(int numtaps, System.Collections.Generic.IReadOnlyList<double> cutoff, string window = "hamming", bool passZero = true, bool scale = true, double fs = 2) { }
     }
     [System.Serializable]
     public class Remez

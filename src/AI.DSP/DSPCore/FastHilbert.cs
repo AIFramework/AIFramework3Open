@@ -55,15 +55,15 @@ public static class FastHilbert
     }
 
     /// <summary>
-    /// I/Q компоненты квадратурной демодуляцией: перенос на нуль частоты f0 и ФНЧ Баттерворта 5-го порядка со срезом f0
-    /// с нулевой фазой — канон <see cref="IirDesign"/> и <see cref="SecondOrderSections.FilterZeroPhase"/>
-    /// (как scipy.signal.butter + sosfiltfilt).
+    /// I/Q компоненты квадратурной демодуляцией: перенос на нуль частоты f0 и ФНЧ Баттерворта — канон
+    /// <see cref="IirDesign"/>; нулевая фаза — <see cref="SecondOrderSections.FilterZeroPhase"/> (scipy sosfiltfilt),
+    /// причинный — <see cref="SecondOrderSections.Filter"/> (scipy sosfilt).
     /// </summary>
-    /// <exception cref="ArgumentException">Несущая не ниже частоты Найквиста.</exception>
-    private static Tuple<Vector, Vector> ComputeIQ(Vector st, double fd, double f0)
+    /// <exception cref="ArgumentException">Срез не ниже частоты Найквиста.</exception>
+    private static Tuple<Vector, Vector> ComputeIQ(Vector st, double fd, double f0, int order, double cutoff, IqFiltering filtering)
     {
         double _2pi = Math.PI * 2;
-        SecondOrderSections lowPass = IirDesign.Design(IirFamily.Butterworth, IirBandType.LowPass, 5, fd, new Vector(f0)).Sections;
+        SecondOrderSections lowPass = IirDesign.Design(IirFamily.Butterworth, IirBandType.LowPass, order, fd, new Vector(cutoff)).Sections;
 
         Vector cos = new Vector(st.Count);
         Vector sin = new Vector(st.Count);
@@ -75,11 +75,16 @@ public static class FastHilbert
             sin[i] = st[i] * Math.Sin(arg);
         }
 
-        cos = lowPass.FilterZeroPhase(cos);
-        sin = lowPass.FilterZeroPhase(sin);
-
-        return new Tuple<Vector, Vector>(cos, sin);
+        return filtering switch
+        {
+            IqFiltering.ZeroPhase => new Tuple<Vector, Vector>(lowPass.FilterZeroPhase(cos), lowPass.FilterZeroPhase(sin)),
+            IqFiltering.Causal => new Tuple<Vector, Vector>(lowPass.Filter(cos), lowPass.Filter(sin)),
+            _ => throw new ArgumentOutOfRangeException(nameof(filtering), filtering, "Неизвестный режим фильтра."),
+        };
     }
+
+    /// <summary>I/Q с ФНЧ Баттерворта 5-го порядка со срезом f0, нулевая фаза.</summary>
+    private static Tuple<Vector, Vector> ComputeIQ(Vector st, double fd, double f0) => ComputeIQ(st, fd, f0, 5, f0, IqFiltering.ZeroPhase);
 
     /// <summary>
     /// Выделение огибающей на базе квадратурных составляющих: sqrt(I² + Q²)
@@ -124,5 +129,20 @@ public static class FastHilbert
     public static Tuple<Vector, Vector> IQ(Vector st, double fd, double f0)
     {
         return ComputeIQ(st, fd, f0);
+    }
+
+    /// <summary>
+    /// Квадратурные I/Q компоненты с заданным ФНЧ Баттерворта и режимом фильтра.
+    /// </summary>
+    /// <param name="st">Входной сигнал</param>
+    /// <param name="fd">Частота дискретизации</param>
+    /// <param name="f0">Несущая частота</param>
+    /// <param name="order">Порядок ФНЧ Баттерворта</param>
+    /// <param name="cutoff">Частота среза ФНЧ, Гц</param>
+    /// <param name="filtering">Нулевая фаза (блок целиком) или причинный фильтр (как потоковый приёмник)</param>
+    /// <exception cref="ArgumentException">Срез не ниже частоты Найквиста.</exception>
+    public static Tuple<Vector, Vector> IQ(Vector st, double fd, double f0, int order, double cutoff, IqFiltering filtering)
+    {
+        return ComputeIQ(st, fd, f0, order, cutoff, filtering);
     }
 }

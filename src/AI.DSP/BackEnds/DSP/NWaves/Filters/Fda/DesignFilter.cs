@@ -1,5 +1,6 @@
 ﻿using AI.BackEnds.DSP.NWaves.Utils;
 using AI.BackEnds.DSP.NWaves.Windows;
+using AI.DSP.FIR;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,6 +10,7 @@ namespace AI.BackEnds.DSP.NWaves.Filters.Fda
 {
     /// <summary>
     /// Статический класс, предоставляющий основные методы для анализа и проектирования фильтров.
+    /// Оконные КИХ — адаптеры над <see cref="FirWin"/> (частоты в долях частоты дискретизации, без нормировки), равноволновые — над <see cref="AI.DSP.FIR.Remez"/>.
     /// </summary>
     [Serializable]
 
@@ -24,22 +26,7 @@ namespace AI.BackEnds.DSP.NWaves.Filters.Fda
         public static double[] FirWinLp(int order, double freq, WindowTypes window = WindowTypes.Blackman)
         {
             Guard.AgainstEvenNumber(order, "Порядок фильтра");
-
-            double[] kernel = new double[order];
-
-            int middle = order / 2;
-            double freq2Pi = 2 * Math.PI * freq;
-
-            kernel[middle] = 2 * freq;
-            for (int i = 1; i <= middle; i++)
-            {
-                kernel[middle - i] =
-                kernel[middle + i] = Math.Sin(freq2Pi * i) / (Math.PI * i);
-            }
-
-            kernel.ApplyWindow(window);
-
-            return kernel;
+            return FirWin.Design(order, [freq], Window.OfType(window, order).ToDoubles(), passZero: true, scale: false, fs: 1).ToArray();
         }
 
         /// <summary>
@@ -52,22 +39,7 @@ namespace AI.BackEnds.DSP.NWaves.Filters.Fda
         public static double[] FirWinHp(int order, double freq, WindowTypes window = WindowTypes.Blackman)
         {
             Guard.AgainstEvenNumber(order, "Порядок фильтра");
-
-            double[] kernel = new double[order];
-
-            int middle = order / 2;
-            double freq2Pi = 2 * Math.PI * freq;
-
-            kernel[middle] = 2 * (0.5 - freq);
-            for (int i = 1; i <= middle; i++)
-            {
-                kernel[middle - i] =
-                kernel[middle + i] = -Math.Sin(freq2Pi * i) / (Math.PI * i);
-            }
-
-            kernel.ApplyWindow(window);
-
-            return kernel;
+            return FirWin.Design(order, [freq], Window.OfType(window, order).ToDoubles(), passZero: false, scale: false, fs: 1).ToArray();
         }
 
         /// <summary>
@@ -82,23 +54,7 @@ namespace AI.BackEnds.DSP.NWaves.Filters.Fda
         {
             Guard.AgainstEvenNumber(order, "Порядок фильтра");
             Guard.AgainstInvalidRange(freq1, freq2, "нижняя частота", "верхняя частота");
-
-            double[] kernel = new double[order];
-
-            int middle = order / 2;
-            double freq12Pi = 2 * Math.PI * freq1;
-            double freq22Pi = 2 * Math.PI * freq2;
-
-            kernel[middle] = 2 * (freq2 - freq1);
-            for (int i = 1; i <= middle; i++)
-            {
-                kernel[middle - i] =
-                kernel[middle + i] = (Math.Sin(freq22Pi * i) - Math.Sin(freq12Pi * i)) / (Math.PI * i);
-            }
-
-            kernel.ApplyWindow(window);
-
-            return kernel;
+            return FirWin.Design(order, [freq1, freq2], Window.OfType(window, order).ToDoubles(), passZero: false, scale: false, fs: 1).ToArray();
         }
 
         /// <summary>
@@ -113,23 +69,7 @@ namespace AI.BackEnds.DSP.NWaves.Filters.Fda
         {
             Guard.AgainstEvenNumber(order, "Порядок фильтра");
             Guard.AgainstInvalidRange(freq1, freq2, "нижняя частота", "верхняя частота");
-
-            double[] kernel = new double[order];
-
-            int middle = order / 2;
-            double freq12Pi = 2 * Math.PI * freq1;
-            double freq22Pi = 2 * Math.PI * freq2;
-
-            kernel[middle] = 2 * (0.5 - freq2 + freq1);
-            for (int i = 1; i <= middle; i++)
-            {
-                kernel[middle - i] =
-                kernel[middle + i] = (Math.Sin(freq12Pi * i) - Math.Sin(freq22Pi * i)) / (Math.PI * i);
-            }
-
-            kernel.ApplyWindow(window);
-
-            return kernel;
+            return FirWin.Design(order, [freq1, freq2], Window.OfType(window, order).ToDoubles(), passZero: true, scale: false, fs: 1).ToArray();
         }
 
         /// <summary>
