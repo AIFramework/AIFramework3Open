@@ -499,7 +499,8 @@ internal static class ContractSamples
         Version = 1,
         Name = "Эхо",
         Role = "Повторяет задачу своими словами",
-        Instructions = AgentInstructions.FromText("Перескажи задачу"),
+        About = new About { Does = "Пересказывает задачу своими словами", DoesNot = "Не решает задачу и не ищет сведений" },
+        Tools = [],
     };
 
     private static InputField FullField() => new()

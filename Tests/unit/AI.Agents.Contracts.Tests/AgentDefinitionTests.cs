@@ -1,12 +1,14 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AI.Agents.Contracts.Engines;
+using AI.Agents.Contracts.Tools;
 using Xunit;
 
 namespace AI.Agents.Contracts.Tests;
 
 /// <summary>
-/// Запись агента: круг через JSON, правило «ключ промпта или текст», движок по умолчанию, ссылка на версию.
+/// Запись агента: круг через JSON, обязательные About (с DoesNot) и Tools, необязательные инструкции с правилом
+/// «ключ промпта или текст», движок по умолчанию, ссылка на версию.
 /// </summary>
 public sealed class AgentDefinitionTests
 {
@@ -67,9 +69,110 @@ public sealed class AgentDefinitionTests
         foreach (Exception exception in new Exception[] { inCode, json, nested })
             Assert.Contains("не задано ни одного", exception.Message);
 
-        Assert.Throws<ArgumentNullException>(() => ContractSamples.MinimalAgent() with { Instructions = null! });
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<AgentDefinition>(
-            """{"Id":"a","Version":1,"Name":"n","Role":"r"}"""));
+    }
+
+    /// <summary>Инструкции необязательны: null в коде и отсутствие в JSON дают запись без своих инструкций.</summary>
+    [Fact]
+    public void Instructions_Null_IsAccepted()
+    {
+        Assert.Null(ContractSamples.MinimalAgent().Instructions);
+        Assert.Null((ContractSamples.FullAgent() with { Instructions = null }).Instructions);
+        Assert.Null(JsonSerializer.Deserialize<AgentDefinition>(Minimal("", null))!.Instructions);
+        Assert.Null(JsonSerializer.Deserialize<AgentDefinition>(Minimal("", "null"))!.Instructions);
+    }
+
+    /// <summary>About обязательно: null отвергается в коде, через with и при чтении JSON, сообщение называет поле.</summary>
+    [Fact]
+    public void About_Null_IsRejected()
+    {
+        var inCode = Assert.Throws<ArgumentNullException>(() => ContractSamples.MinimalAgent() with { About = null! });
+        var json = Assert.ThrowsAny<Exception>(() => JsonSerializer.Deserialize<AgentDefinition>(
+            Minimal("", about: "null")));
+
+        foreach (Exception exception in new[] { inCode, json })
+            Assert.Contains("About обязательно", exception.Message);
+
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<AgentDefinition>(Minimal("", about: null)));
+    }
+
+    /// <summary>Пустое назначение (About.Does) у агента отвергается с понятным сообщением.</summary>
+    [Fact]
+    public void About_BlankDoes_IsRejected()
+    {
+        foreach (string blank in new[] { "", " " })
+        {
+            var inCode = Assert.Throws<ArgumentException>(() => ContractSamples.MinimalAgent() with
+            {
+                About = new About { Does = blank, DoesNot = "x" },
+            });
+            Assert.Contains("About.Does не может быть пустым", inCode.Message);
+        }
+
+        var json = Assert.ThrowsAny<Exception>(() => JsonSerializer.Deserialize<AgentDefinition>(
+            Minimal("", about: """{"Does":"","DoesNot":"x"}""")));
+        Assert.Contains("About.Does не может быть пустым", json.Message);
+    }
+
+    /// <summary>DoesNot обязательно при создании записи агента: null и пустая строка отвергаются.</summary>
+    [Fact]
+    public void About_MissingOrBlankDoesNot_IsRejected()
+    {
+        foreach (string? doesNot in new[] { null, "", "  " })
+        {
+            var inCode = Assert.Throws<ArgumentException>(() => ContractSamples.MinimalAgent() with
+            {
+                About = new About { Does = "d", DoesNot = doesNot },
+            });
+            Assert.Contains("About.DoesNot обязательно", inCode.Message);
+        }
+
+        var fromText = Assert.Throws<ArgumentException>(() => ContractSamples.MinimalAgent() with
+        {
+            About = About.FromText("Одна строка описания"),
+        });
+        var json = Assert.ThrowsAny<Exception>(() => JsonSerializer.Deserialize<AgentDefinition>(
+            Minimal("", about: """{"Does":"d"}""")));
+
+        foreach (Exception exception in new Exception[] { fromText, json })
+            Assert.Contains("About.DoesNot обязательно", exception.Message);
+    }
+
+    /// <summary>Описание инструмента DoesNot по-прежнему не требует: правило только для записи агента.</summary>
+    [Fact]
+    public void ToolAbout_WithoutDoesNot_StillValid()
+    {
+        Assert.Null(About.FromText("Одна строка описания").DoesNot);
+    }
+
+    /// <summary>Tools обязательно: null — ошибка, пустой список — агент без инструментов.</summary>
+    [Fact]
+    public void Tools_Null_IsRejected_Empty_IsAccepted()
+    {
+        var inCode = Assert.Throws<ArgumentNullException>(() => ContractSamples.MinimalAgent() with { Tools = null! });
+        var json = Assert.ThrowsAny<Exception>(() => JsonSerializer.Deserialize<AgentDefinition>(
+            Minimal("", tools: "null")));
+
+        foreach (Exception exception in new[] { inCode, json })
+        {
+            Assert.Contains("Tools обязательно", exception.Message);
+            Assert.Contains("пустой список", exception.Message);
+        }
+
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<AgentDefinition>(Minimal("", tools: null)));
+        Assert.Empty(ContractSamples.MinimalAgent().Tools);
+        Assert.Empty(JsonSerializer.Deserialize<AgentDefinition>(Minimal(""))!.Tools);
+    }
+
+    /// <summary>Пустое имя в списке инструментов отвергается с номером позиции.</summary>
+    [Fact]
+    public void Tools_BlankName_IsRejected()
+    {
+        var inCode = Assert.Throws<ArgumentException>(() => ContractSamples.MinimalAgent() with { Tools = ["get_rate", " "] });
+        var json = Assert.ThrowsAny<Exception>(() => JsonSerializer.Deserialize<AgentDefinition>(
+            Minimal("", tools: """["get_rate",""]""")));
+
+        foreach (Exception exception in new[] { inCode, json })
+            Assert.Contains("Tools[1] пустое", exception.Message);
     }
 
     /// <summary>Пустой ключ или текст не считается значением.</summary>
@@ -119,6 +222,20 @@ public sealed class AgentDefinitionTests
             && property.PropertyType.Assembly == Repository.Contracts);
     }
 
-    private static string Minimal(string extra, string instructions = """{"Text":"t"}""") =>
-        $$"""{"Id":"a","Version":1,"Name":"n","Role":"r","Instructions":{{instructions}}{{extra}}}""";
+    private static string Minimal(
+        string extra,
+        string? instructions = """{"Text":"t"}""",
+        string? about = """{"Does":"d","DoesNot":"x"}""",
+        string? tools = "[]")
+    {
+        string fields = "";
+        if (about is not null)
+            fields += $$""","About":{{about}}""";
+        if (tools is not null)
+            fields += $$""","Tools":{{tools}}""";
+        if (instructions is not null)
+            fields += $$""","Instructions":{{instructions}}""";
+
+        return $$"""{"Id":"a","Version":1,"Name":"n","Role":"r"{{fields}}{{extra}}}""";
+    }
 }

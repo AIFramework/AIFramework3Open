@@ -17,11 +17,18 @@ namespace AI.Agents.Contracts.Engines;
 /// Правка записи дает новую <see cref="Version"/>, а запуск фиксирует ту версию, на которой начат
 /// (<see cref="ToRef"/>).
 /// </para>
+/// <para>
+/// Обязательность проверяется при создании, а не только ключевым словом <see langword="required"/>: без
+/// <see cref="About"/> с непустыми <see cref="AI.Agents.Contracts.Tools.About.Does"/> и <see cref="AI.Agents.Contracts.Tools.About.DoesNot"/> и без
+/// списка <see cref="Tools"/> запись отвергается сразу — в коде, через <see langword="with"/> и при чтении JSON.
+/// </para>
 /// </remarks>
 public sealed record AgentDefinition
 {
     private readonly int _version;
-    private readonly AgentInstructions _instructions = null!;
+    private readonly About _about = null!;
+    private readonly IReadOnlyList<string> _tools = null!;
+    private readonly AgentInstructions? _instructions;
 
     /// <summary>Постоянный идентификатор агента (непрозрачная строка хоста); не меняется между версиями.</summary>
     public required string Id { get; init; }
@@ -44,15 +51,28 @@ public sealed record AgentDefinition
 
     /// <summary>
     /// Подробное описание по блокам, тот же тип, что у <see cref="ToolSpec.About"/>: по нему агента выбирают
-    /// исполнителем задачи; <see langword="null"/>: есть только <see cref="Role"/>.
+    /// исполнителем задачи. У агента, в отличие от инструмента, обязателен и <see cref="AI.Agents.Contracts.Tools.About.DoesNot"/>:
+    /// чего агент не делает и куда с этим идти — без этого выбор исполнителя путает соседних агентов.
     /// </summary>
-    public About? About { get; init; }
+    /// <exception cref="ArgumentNullException">Описание не задано.</exception>
+    /// <exception cref="ArgumentException"><see cref="AI.Agents.Contracts.Tools.About.Does"/> или <see cref="AI.Agents.Contracts.Tools.About.DoesNot"/> пустые.</exception>
+    public required About About
+    {
+        get => _about;
+        init => _about = CheckedAbout(value);
+    }
 
     /// <summary>
     /// Имена инструментов (<see cref="ToolSpec.Name"/>) и групп (<see cref="ToolSpec.Group"/>), доступных агенту;
-    /// <see langword="null"/>: агент работает без инструментов.
+    /// пустой список: агент работает без инструментов.
     /// </summary>
-    public IReadOnlyList<string>? Tools { get; init; }
+    /// <exception cref="ArgumentNullException">Список не задан: агент без инструментов — пустой список.</exception>
+    /// <exception cref="ArgumentException">В списке пустое имя.</exception>
+    public required IReadOnlyList<string> Tools
+    {
+        get => _tools;
+        init => _tools = CheckedTools(value);
+    }
 
     /// <summary>
     /// Выбор движка: ключ (<see cref="IEngine.Key"/>) и его настройки; <see langword="null"/>: движок по
@@ -76,15 +96,18 @@ public sealed record AgentDefinition
     /// </summary>
     public AgentLimits? Limits { get; init; }
 
-    /// <summary>Инструкции агента: ключ промпта или текст, ровно одно из двух.</summary>
-    /// <exception cref="ArgumentException">Не задано ни ключа, ни текста.</exception>
-    public required AgentInstructions Instructions
+    /// <summary>
+    /// Инструкции агента: ключ промпта или текст, ровно одно из двух; <see langword="null"/>: своих инструкций
+    /// нет, движок ведет агента по <see cref="Role"/> и <see cref="About"/>.
+    /// </summary>
+    /// <exception cref="ArgumentException">Инструкции заданы, но в них нет ни ключа, ни текста.</exception>
+    public AgentInstructions? Instructions
     {
         get => _instructions;
         init
         {
-            ArgumentNullException.ThrowIfNull(value, nameof(Instructions));
-            AgentInstructions.EnsureOne(value, nameof(Instructions));
+            if (value is not null)
+                AgentInstructions.EnsureOne(value, nameof(Instructions));
             _instructions = value;
         }
     }
@@ -109,4 +132,50 @@ public sealed record AgentDefinition
     /// </summary>
     /// <returns><see cref="AgentRef"/> с <see cref="Id"/> и <see cref="Version"/>.</returns>
     public AgentRef ToRef() => new() { Id = Id, Version = Version };
+
+    private static About CheckedAbout(About? value)
+    {
+        if (value is null)
+        {
+            throw new ArgumentNullException(nameof(About),
+                "Запись агента: About обязательно — что агент делает (Does) и чего не делает (DoesNot).");
+        }
+
+        if (string.IsNullOrWhiteSpace(value.Does))
+        {
+            throw new ArgumentException(
+                "Запись агента: About.Does не может быть пустым — нужно назначение агента: какие задачи решает.",
+                nameof(About));
+        }
+
+        if (string.IsNullOrWhiteSpace(value.DoesNot))
+        {
+            throw new ArgumentException(
+                "Запись агента: About.DoesNot обязательно и не может быть пустым — нужно, чего агент не делает и куда с этим идти.",
+                nameof(About));
+        }
+
+        return value;
+    }
+
+    private static IReadOnlyList<string> CheckedTools(IReadOnlyList<string>? value)
+    {
+        if (value is null)
+        {
+            throw new ArgumentNullException(nameof(Tools),
+                "Запись агента: Tools обязательно — список имен инструментов и групп; агент без инструментов — пустой список [], а не null.");
+        }
+
+        for (int i = 0; i < value.Count; i++)
+        {
+            if (string.IsNullOrWhiteSpace(value[i]))
+            {
+                throw new ArgumentException(
+                    $"Запись агента: Tools[{i}] пустое — ожидается имя инструмента (ToolSpec.Name) или группы (ToolSpec.Group).",
+                    nameof(Tools));
+            }
+        }
+
+        return value;
+    }
 }

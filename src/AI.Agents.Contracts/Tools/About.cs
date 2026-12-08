@@ -7,7 +7,8 @@ namespace AI.Agents.Contracts.Tools;
 /// <remarks>
 /// Одна строка описания плохо отвечает на вопрос «мой ли это случай», поэтому описание разбито на блоки с
 /// разными ролями. Обязателен только <see cref="Does"/>: у инструментов MCP и OpenAI описание — одна строка,
-/// и <see cref="FromText(string)"/> переводит ее в этот тип.
+/// и <see cref="FromText(string)"/> переводит ее в этот тип. У записи агента обязателен и <see cref="DoesNot"/>:
+/// это проверяет <see cref="Engines.AgentDefinition.About"/> при создании записи.
 /// </remarks>
 public sealed record About
 {

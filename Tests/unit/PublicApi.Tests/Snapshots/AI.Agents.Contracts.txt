@@ -84,19 +84,19 @@ namespace AI.Agents.Contracts.Engines
     public sealed record AgentDefinition : System.IEquatable<AI.Agents.Contracts.Engines.AgentDefinition>
     {
         public AgentDefinition() { }
-        public AI.Agents.Contracts.Tools.About? About { get; init; }
+        public required AI.Agents.Contracts.Tools.About About { get; init; }
         public string? Acceptance { get; init; }
         public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Engines.AgentRef>? Agents { get; init; }
         public AI.Agents.Contracts.Engines.EngineChoice? Engine { get; init; }
         public required string Id { get; init; }
         public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Engines.InputField>? Inputs { get; init; }
-        public required AI.Agents.Contracts.Engines.AgentInstructions Instructions { get; init; }
+        public AI.Agents.Contracts.Engines.AgentInstructions? Instructions { get; init; }
         public AI.Agents.Contracts.Engines.AgentLimits? Limits { get; init; }
         public AI.Agents.Contracts.Models.ModelRole? Model { get; init; }
         public required string Name { get; init; }
         public System.Collections.Generic.IReadOnlyList<string>? Output { get; init; }
         public required string Role { get; init; }
-        public System.Collections.Generic.IReadOnlyList<string>? Tools { get; init; }
+        public required System.Collections.Generic.IReadOnlyList<string> Tools { get; init; }
         public required int Version { get; init; }
         public AI.Agents.Contracts.Engines.AgentRef ToRef() { }
     }

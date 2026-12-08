@@ -4,6 +4,18 @@
 формула, другое значение по умолчанию, отказ там, где раньше был ответ. Новые функции без
 изменения старых сюда не попадают. Свежие записи сверху.
 
+## 2026-12-08
+
+### Запись агента `AgentDefinition`: обязательные About (с DoesNot) и Tools
+
+Сборка `AI.Agents.Contracts` не публикуется (IsPackable=false), ссылок из продуктов нет. MAS сверяет по этой записи при сдвиге пина.
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `AgentDefinition.About` | `About?`, необязательно; `null` — есть только `Role` | `required About`; `null` — `ArgumentNullException`, пустой `Does` — `ArgumentException`, отсутствующий или пустой `DoesNot` — `ArgumentException` (в коде, через `with` и при чтении JSON). `About.FromText(…)` для агента больше не годится: в нем нет `DoesNot` | `AgentDefinitionTests.About_*` |
+| `AgentDefinition.Tools` | `IReadOnlyList<string>?`; `null` — без инструментов | `required IReadOnlyList<string>`; без инструментов — пустой список `[]`; `null` — `ArgumentNullException`, пустое имя — `ArgumentException` с номером позиции. В JSON поле обязательно | `AgentDefinitionTests.Tools_*` |
+| `AgentDefinition.Instructions` | `required AgentInstructions`; без поля JSON не читался | `AgentInstructions?`; `null` — своих инструкций нет, движок ведет агента по `Role` и `About`. Заданные инструкции — по-прежнему ровно одно из `Key`/`Text` | `AgentDefinitionTests.Instructions_*` |
+
 ## 2026-12-05
 
 ### КИХ-фильтр методом окна: один канон `AI.DSP.FIR.FirWin`
