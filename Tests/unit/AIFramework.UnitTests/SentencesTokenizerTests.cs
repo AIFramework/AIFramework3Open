@@ -126,6 +126,10 @@ public class SentencesTokenizerTests
     [InlineData("Председатель — А. С. Петров. Совещание открыто.", 2)]
     [InlineData("Перечень: столы, стулья и т. д. Далее цены.", 2)]
     [InlineData("Платят в срок, т. е. Заказчик не ждёт.", 1)]
+    // Знаменатель составной единицы — не сокращение таблицы, а конец слова: точка после него завершает предложение.
+    [InlineData("Поток 0,05 м/с. Замер окончен.", 2)]
+    [InlineData("Шли 60 км/ч. Дорога свободна.", 2)]
+    [InlineData("Подача 3 л/мин. Насос исправен.", 2)]
     public void AbbreviationsInContext(string text, int count) =>
         Assert.Equal(count, Tokenizer.TokenizeWithNer(text).Count);
 

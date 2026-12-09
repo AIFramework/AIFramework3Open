@@ -84,8 +84,9 @@ public static class SentenceAbbreviations
         Entries.ToDictionary(e => e.Abbreviation, e => e.Class);
 
     // Длинные сокращения раньше коротких: «т. е.» не должно распасться на «т.» и «е.»
+    // После «/» не сокращение, а знаменатель составной единицы («м/с.», «км/ч.»): точка после него — точка после слова.
     private static readonly Regex s_pattern = new(
-        @"(?<!\p{L})(?:" + string.Join("|", Entries
+        @"(?<![\p{L}/])(?:" + string.Join("|", Entries
             .Select(e => e.Abbreviation)
             .OrderByDescending(a => a.Length)
             .Select(a => string.Join(@"\s?", a.TrimEnd('.').Split('.').Select(p => Regex.Escape(p) + @"\.")))) + ")",
