@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Globalization;
 using System.Net;
 
 namespace AI.LLM.Infrastructure.Resilience;
@@ -61,6 +62,40 @@ public static class HttpStatusTable
         [451] = new(StatusMeaning.Refusal, false, null, Rejected),
     };
 
+    /// <summary>
+    /// Слова, которыми поставщики называют ошибку вместо кода (регистр не важен): код, с которым поставщик отдает
+    /// это слово в ответе HTTP. OpenAI пишет слово в <c>error.code</c> или <c>error.type</c>, Anthropic — в
+    /// <c>error.type</c>, Google — в <c>error.status</c>. Новое слово — новая строка.
+    /// </summary>
+    private static readonly Dictionary<string, int> Names = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["invalid_request_error"] = 400,
+        ["context_length_exceeded"] = 400,
+        ["invalid_api_key"] = 401,
+        // OpenAI отдает это слово с кодом 429, но это кончившийся счет, а не частота: повтор не поможет.
+        ["insufficient_quota"] = 402,
+        ["model_not_found"] = 404,
+        ["rate_limit_exceeded"] = 429,
+        ["server_error"] = 500,
+
+        ["authentication_error"] = 401,
+        ["permission_error"] = 403,
+        ["not_found_error"] = 404,
+        ["request_too_large"] = 413,
+        ["rate_limit_error"] = 429,
+        ["api_error"] = 500,
+        ["overloaded_error"] = 529,
+
+        ["INVALID_ARGUMENT"] = 400,
+        ["UNAUTHENTICATED"] = 401,
+        ["PERMISSION_DENIED"] = 403,
+        ["NOT_FOUND"] = 404,
+        ["RESOURCE_EXHAUSTED"] = 429,
+        ["INTERNAL"] = 500,
+        ["UNAVAILABLE"] = 503,
+        ["DEADLINE_EXCEEDED"] = 504,
+    };
+
     /// <summary>Любой код 5xx: сбой сервера, временный.</summary>
     private static readonly StatusRule ServerFailure = new(StatusMeaning.Other, true, null, "Сервер модели не справился с запросом");
 
@@ -76,5 +111,19 @@ public static class HttpStatusTable
         if (Rows.TryGetValue(code, out StatusRule? rule))
             return rule;
         return code >= 500 ? ServerFailure : OtherRefusal;
+    }
+
+    /// <summary>Код ошибки по ее имени у поставщика: слово из таблицы или число строкой.</summary>
+    /// <param name="name">Слово (<c>rate_limit_exceeded</c>, <c>overloaded_error</c>, <c>RESOURCE_EXHAUSTED</c>) или число.</param>
+    /// <returns>Код 4xx–5xx; <see langword="null"/>: слово незнакомо или число не код ошибки.</returns>
+    public static HttpStatusCode? StatusOf(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return null;
+
+        string trimmed = name.Trim();
+        if (int.TryParse(trimmed, NumberStyles.None, CultureInfo.InvariantCulture, out int number))
+            return number is >= 400 and <= 599 ? (HttpStatusCode)number : null;
+        return Names.TryGetValue(trimmed, out int code) ? (HttpStatusCode)code : null;
     }
 }

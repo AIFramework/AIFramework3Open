@@ -213,6 +213,10 @@ public sealed class ModelFailureTests
     [InlineData("""{"error":{"message":"No credits","code":402}}""", LlmFailure.Access)]
     [InlineData("""{"error":{"code":502,"message":"Upstream provider failed"},"choices":[{"delta":{"content":""},"finish_reason":"error"}]}""", LlmFailure.Other)]
     [InlineData("""{"error":{"message":"This model's maximum context length is 8192 tokens"}}""", LlmFailure.ContextOverflow)]
+    [InlineData("""{"error":{"message":"slow down","code":"rate_limit_exceeded"}}""", LlmFailure.RateLimit)]
+    [InlineData("""{"type":"error","error":{"type":"authentication_error","message":"bad key"}}""", LlmFailure.Access)]
+    [InlineData("""{"error":{"message":"bad tool schema","code":"invalid_request_error"}}""", LlmFailure.ProviderRefusal)]
+    [InlineData("""{"type":"error","error":{"type":"overloaded_error","message":"busy"}}""", LlmFailure.Other)]
     public void ErrorInsideStream_HasFailureOfItsCode(string frame, LlmFailure expected)
     {
         Assert.Equal(expected, ModelTranslation.FailureOf(LlmRequestException.FromStreamFrame(frame)!));

@@ -113,13 +113,7 @@ public sealed class LlmRequestException : Exception
                 || error.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
                 return null;
 
-            code = error.ValueKind == JsonValueKind.Object
-                && error.TryGetProperty("code", out JsonElement number)
-                && number.ValueKind == JsonValueKind.Number
-                && number.TryGetInt32(out int value)
-                && value is >= 400 and <= 599
-                    ? value
-                    : null;
+            code = error.ValueKind == JsonValueKind.Object ? StreamCodeOf(error) : null;
         }
         catch (JsonException)
         {
@@ -138,6 +132,28 @@ public sealed class LlmRequestException : Exception
             failure.Data[UpstreamKey] = upstream;
         return failure;
     }
+
+    /// <summary>
+    /// Код ошибки в кадре потока: число в <c>code</c>; иначе слово или число строкой в <c>code</c>, <c>type</c>,
+    /// <c>status</c> по <see cref="HttpStatusTable.StatusOf"/>.
+    /// </summary>
+    private static int? StreamCodeOf(JsonElement error)
+    {
+        if (error.TryGetProperty("code", out JsonElement number)
+            && number.ValueKind == JsonValueKind.Number
+            && number.TryGetInt32(out int value)
+            && value is >= 400 and <= 599)
+            return value;
+
+        foreach (string field in StreamCodeFields)
+            if (error.TryGetProperty(field, out JsonElement word)
+                && word.ValueKind == JsonValueKind.String
+                && HttpStatusTable.StatusOf(word.GetString()) is { } status)
+                return (int)status;
+        return null;
+    }
+
+    private static readonly string[] StreamCodeFields = ["code", "type", "status"];
 
     /// <summary>Ключ <see cref="Exception.Data"/> с отказом поставщика за посредником.</summary>
     public const string UpstreamKey = "Upstream";

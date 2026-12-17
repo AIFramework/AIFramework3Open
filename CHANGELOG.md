@@ -6,6 +6,14 @@
 
 ## 2026-12-17 — после версии 4.1.0
 
+### Поток SSE: ошибка, названная словом, получает свой код (хвост № 195)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `LlmRequestException.FromStreamFrame` | код брался только из числа в `error.code`; `"code":"rate_limit_exceeded"`, `"type":"overloaded_error"`, `"status":"RESOURCE_EXHAUSTED"`, `"code":"429"` — отказ без кода | слово или число строкой в `code`, `type`, `status` переводится по новой таблице `HttpStatusTable.StatusOf` (22 слова OpenAI, Anthropic, Google); число в `code` главнее слова; незнакомое слово — отказ без кода, как прежде | `SseStreamTests.ErrorNameInsideStream_HasStatusOfItsName` (29 случаев), `ModelFailureTests.ErrorInsideStream_HasFailureOfItsCode` |
+
+Что изменится в MAS: ошибка в потоке со словом вместо числа доходит до порта своим видом сбоя, а не `Network`: `rate_limit_exceeded`, `rate_limit_error`, `RESOURCE_EXHAUSTED` — `RateLimit` и повтор; `invalid_request_error`, `not_found_error` — `ProviderRefusal` без повтора; `authentication_error`, `insufficient_quota` — `Access` без повтора; `overloaded_error`, `api_error`, `UNAVAILABLE` — `Other` с повтором. `insufficient_quota` OpenAI отдает с кодом 429, но здесь он 402: повтор кончившегося счета не лечит.
+
 ### Сроки запроса: один срок на попытку (L9, реестр № 196)
 
 | Место | Было | Стало | Эталон |

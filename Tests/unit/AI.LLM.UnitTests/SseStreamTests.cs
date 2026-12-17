@@ -136,7 +136,8 @@ public sealed class SseStreamTests
     [InlineData("""{"error":{"code":502,"message":"Upstream provider failed"},"choices":[{"delta":{"content":""},"finish_reason":"error"}]}""", 502, "Upstream provider failed", true)]
     [InlineData("""{"error":{"message":"Rate limited","code":429}}""", 429, "Rate limited", true)]
     [InlineData("""{"error":{"message":"No credits","code":402}}""", 402, "No credits", false)]
-    [InlineData("""{"error":{"message":"bad tool schema","code":"invalid_request_error"}}""", null, "bad tool schema", false)]
+    [InlineData("""{"error":{"message":"bad tool schema","code":"invalid_request_error"}}""", 400, "bad tool schema", false)]
+    [InlineData("""{"error":{"message":"strange","code":"something_new"}}""", null, "strange", false)]
     [InlineData("""{"error":"overloaded"}""", null, "overloaded", false)]
     public async Task ErrorInsideStream_IsProviderFailureWithCodeAndText(string frame, int? code, string text, bool retryable)
     {
@@ -147,6 +148,59 @@ public sealed class SseStreamTests
         Assert.Equal(code, (int?)error.StatusCode);
         Assert.Contains(text, error.Message, StringComparison.Ordinal);
         Assert.Equal(retryable, error.IsRetryable);
+    }
+
+    /// <summary>
+    /// Хвост № 195: поставщики называют ошибку в потоке словом, а не числом (OpenAI — <c>error.code</c>, Anthropic —
+    /// <c>error.type</c>, Google — <c>error.status</c>), или пишут число строкой. Прежде такая ошибка теряла код и в
+    /// порту становилась сбоем сети; теперь у слова тот код, который поставщик отдает с ним в ответе HTTP.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"error":{"code":"invalid_request_error","message":"m"}}""", 400)]
+    [InlineData("""{"error":{"code":"context_length_exceeded","message":"m"}}""", 400)]
+    [InlineData("""{"error":{"code":"invalid_api_key","message":"m"}}""", 401)]
+    [InlineData("""{"error":{"code":"insufficient_quota","message":"m"}}""", 402)]
+    [InlineData("""{"error":{"code":"model_not_found","message":"m"}}""", 404)]
+    [InlineData("""{"error":{"code":"rate_limit_exceeded","message":"m"}}""", 429)]
+    [InlineData("""{"error":{"code":"server_error","message":"m"}}""", 500)]
+    [InlineData("""{"error":{"code":"RATE_LIMIT_EXCEEDED","message":"m"}}""", 429)]
+    [InlineData("""{"error":{"code":"429","message":"m"}}""", 429)]
+    [InlineData("""{"error":{"code":" 503 ","message":"m"}}""", 503)]
+    [InlineData("""{"type":"error","error":{"type":"invalid_request_error","message":"m"}}""", 400)]
+    [InlineData("""{"type":"error","error":{"type":"authentication_error","message":"m"}}""", 401)]
+    [InlineData("""{"type":"error","error":{"type":"permission_error","message":"m"}}""", 403)]
+    [InlineData("""{"type":"error","error":{"type":"not_found_error","message":"m"}}""", 404)]
+    [InlineData("""{"type":"error","error":{"type":"request_too_large","message":"m"}}""", 413)]
+    [InlineData("""{"type":"error","error":{"type":"rate_limit_error","message":"m"}}""", 429)]
+    [InlineData("""{"type":"error","error":{"type":"api_error","message":"m"}}""", 500)]
+    [InlineData("""{"type":"error","error":{"type":"overloaded_error","message":"m"}}""", 529)]
+    [InlineData("""{"error":{"status":"INVALID_ARGUMENT","message":"m"}}""", 400)]
+    [InlineData("""{"error":{"status":"UNAUTHENTICATED","message":"m"}}""", 401)]
+    [InlineData("""{"error":{"status":"PERMISSION_DENIED","message":"m"}}""", 403)]
+    [InlineData("""{"error":{"status":"NOT_FOUND","message":"m"}}""", 404)]
+    [InlineData("""{"error":{"status":"RESOURCE_EXHAUSTED","message":"m"}}""", 429)]
+    [InlineData("""{"error":{"status":"INTERNAL","message":"m"}}""", 500)]
+    [InlineData("""{"error":{"status":"UNAVAILABLE","message":"m"}}""", 503)]
+    [InlineData("""{"error":{"status":"DEADLINE_EXCEEDED","message":"m"}}""", 504)]
+    [InlineData("""{"error":{"code":"99","message":"m"}}""", null)]
+    [InlineData("""{"error":{"code":"","message":"m"}}""", null)]
+    [InlineData("""{"error":{"type":"error","message":"m"}}""", null)]
+    public void ErrorNameInsideStream_HasStatusOfItsName(string frame, int? code)
+    {
+        LlmRequestException? error = LlmRequestException.FromStreamFrame(frame);
+
+        Assert.NotNull(error);
+        Assert.Equal(code, (int?)error.StatusCode);
+    }
+
+    /// <summary>Число в поле кода главнее слова: слово только подсказывает код, если числа нет.</summary>
+    [Fact]
+    public void ErrorNumberInsideStream_WinsOverName()
+    {
+        LlmRequestException? error = LlmRequestException.FromStreamFrame(
+            """{"error":{"code":503,"status":"RESOURCE_EXHAUSTED","type":"rate_limit_error","message":"m"}}""");
+
+        Assert.Equal(503, (int?)error?.StatusCode);
     }
 
     [Fact]
