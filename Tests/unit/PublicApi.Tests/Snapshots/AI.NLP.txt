@@ -200,6 +200,7 @@ namespace AI.NLP
     public static class RussianStopWords
     {
         public static readonly string[] Default;
+        public static readonly string[] Negations;
     }
     [System.Serializable]
     public static class StringExtention

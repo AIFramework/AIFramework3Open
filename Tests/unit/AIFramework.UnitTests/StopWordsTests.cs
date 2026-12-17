@@ -22,9 +22,10 @@ public class StopWordsTests
 
         Assert.DoesNotContain("за", words);
         Assert.DoesNotContain("по", words);
-        Assert.DoesNotContain("не", words);
 
-        // Значимые слова остаются.
+        // Значимые слова остаются. «не» прежде выбрасывалось как частица; с волны 8 отрицание — значимое слово
+        // (решение владельца 17.12, E40): без него «начисляется» и «не начисляется» неразличимы.
+        Assert.Contains("не", words);
         Assert.Contains("неустойка", words);
         Assert.Contains("просрочку", words);
         Assert.Contains("договору", words);
@@ -66,6 +67,14 @@ public class StopWordsTests
     {
         Assert.DoesNotContain(word, RussianStopWords.Default);
         Assert.Contains(word, ProbabilityDictionary.GetWords(word, IsStem: false));
+    }
+
+    /// <summary>E40 (волна 8): отрицание меняет смысл утверждения, поэтому стоп-словом не бывает.</summary>
+    [Fact]
+    public void Negations_Are_Never_Stop_Words()
+    {
+        Assert.Empty(RussianStopWords.Negations.Intersect(RussianStopWords.Default, StringComparer.OrdinalIgnoreCase));
+        Assert.All(RussianStopWords.Negations, w => Assert.Contains(w, ProbabilityDictionary.GetWords("он " + w, IsStem: false)));
     }
 
     // ----------------------------- Качество самого списка -------------------
@@ -147,5 +156,25 @@ public class StopWordsTests
         var hits = bm.SearchTopN("неустойка просрочка", 2);
         Assert.Equal(0, hits[0].index);
         Assert.True(hits[0].score > 0);
+    }
+
+    /// <summary>
+    /// E40 (волна 8), класс случаев: запрос с отрицанием и без него дают разный порядок. Прежде «не», «ни», «без»,
+    /// «никогда» выбрасывались, и запросы совпадали по терминам.
+    /// </summary>
+    [Theory]
+    [InlineData("пришёл", "не пришёл", "Курьер пришёл вовремя.", "Курьер не пришёл вовремя.")]
+    [InlineData("оплата наличными", "без оплаты наличными", "Доставка с оплатой наличными.", "Доставка без оплаты наличными.")]
+    [InlineData("опаздывал", "никогда не опаздывал", "Курьер опаздывал на работу.", "Курьер никогда не опаздывал на работу.")]
+    [InlineData("один ответ", "ни одного ответа", "Пришёл один ответ на письмо.", "Не пришло ни одного ответа на письмо.")]
+    public void Negated_And_Plain_Queries_Rank_Differently(string plain, string negated, string plainDoc, string negatedDoc)
+    {
+        var bm = new BM25(new[] { plainDoc, negatedDoc });
+
+        int[] plainOrder = [.. bm.SearchTopN(plain, 2).Select(h => h.index)];
+        int[] negatedOrder = [.. bm.SearchTopN(negated, 2).Select(h => h.index)];
+
+        Assert.Equal(1, negatedOrder[0]);
+        Assert.NotEqual(plainOrder, negatedOrder);
     }
 }
