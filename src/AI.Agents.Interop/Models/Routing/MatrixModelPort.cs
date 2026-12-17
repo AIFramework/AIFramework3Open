@@ -229,7 +229,7 @@ internal sealed class MatrixModelPort : IModelPort
             && cell.Admission.Admits(_ask.Role.Name, _ask.TaskKind)
             && (_ask.Tools is not { Count: > 0 } || cell.SupportsTools)
             && (_ask.MaxTokens == null || _ask.MaxTokens <= cell.MaxOutputTokens)
-            && _inputEstimate + (_ask.MaxTokens ?? 0) <= cell.ContextWindow;
+            && _inputEstimate + (_ask.MaxTokens ?? cell.MaxOutputTokens) <= cell.ContextWindow; // без предела ответ может занять предел ячейки
 
         /// <summary>Сбой ячейки, переходить ли дальше и что вернуть, если это итог.</summary>
         private (CellFailure? Failure, bool Next, LlmAnswer Result) Judge(ModelCell cell, LlmAnswer answer, decimal? cost, bool shown)

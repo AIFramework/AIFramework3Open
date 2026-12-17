@@ -19,6 +19,38 @@ public sealed class MatrixRoutingTests
     private IModelPort Port(RoutingOptions? options = null) =>
         ModelPort.Routed(_matrix, _cells.Recording, (options ?? new RoutingOptions()) with { Time = _clock });
 
+    /// <summary>
+    /// Окно ячейки вмещает вход и ответ; ответ без предела в запросе — предел ответа ячейки, а не ноль.
+    /// m-small@alpha: окно 131072, ответ до 8192; m-small@beta: окно 65536, ответ до 4096.
+    /// </summary>
+    public static TheoryData<long, int?, string[]> WindowAdmission() => new()
+    {
+        { 1000, null, ["m-small@alpha", "m-small@beta"] },
+        { 62000, null, ["m-small@alpha"] },
+        { 62000, 1000, ["m-small@alpha", "m-small@beta"] },
+        { 61440, null, ["m-small@alpha", "m-small@beta"] },
+        { 61441, null, ["m-small@alpha"] },
+    };
+
+    [Theory]
+    [MemberData(nameof(WindowAdmission))]
+    public async Task Window_HoldsInputPlusAnswer_UnsetAnswerIsCellLimit(long input, int? maxTokens, string[] called)
+    {
+        _cells.Answer("m-small@alpha", MatrixKit.Failed(LlmFailure.Network)).Answer("m-small@beta", MatrixKit.Failed(LlmFailure.Network));
+
+        await Port(new RoutingOptions { InputEstimate = _ => input }).AskAsync(MatrixKit.Ask(new ModelRole("write"), maxTokens: maxTokens));
+
+        Assert.Equal(called, _cells.Calls);
+    }
+
+    [Fact]
+    public async Task Window_NoCellHoldsInputPlusCellAnswer_NoAdmissibleCell()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Port(new RoutingOptions { InputEstimate = _ => 125_000 }).AskAsync(MatrixKit.Ask(new ModelRole("write"))));
+        Assert.Empty(_cells.Calls);
+    }
+
     [Fact]
     public async Task WithoutPolicy_StaticOrder_FirstCellAnswers()
     {

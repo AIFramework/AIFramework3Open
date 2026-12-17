@@ -130,7 +130,8 @@ internal static class ChainMatrix
         json.WriteString("provider", provider);
         json.WriteString("providerModel", model);
         json.WriteNumber("contextWindow", int.MaxValue);
-        json.WriteNumber("maxOutputTokens", int.MaxValue);
+        // «Без предела»: окно вмещает любой вход плюс ответ до половины int (окно = вход + предел ответа).
+        json.WriteNumber("maxOutputTokens", int.MaxValue / 2);
         json.WriteBoolean("supportsTools", true);
         json.WriteStartObject("admission");
         json.WriteStartArray("roles");

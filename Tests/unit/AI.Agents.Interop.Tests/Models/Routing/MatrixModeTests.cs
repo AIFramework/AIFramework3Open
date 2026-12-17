@@ -196,6 +196,17 @@ public sealed class MatrixModeTests
     }
 
     [Fact]
+    public async Task OldChains_LongInputWithoutAnswerLimit_StillAdmitted()
+    {
+        var port = new FakePort { Answer = MatrixKit.Ok("m-1") };
+        IModelPort routed = ModelPort.Routed(new Dictionary<ModelRole, IReadOnlyList<ModelSlot>> { [ModelRole.Decide] = [new ModelSlot("m-1", port)] });
+
+        LlmAnswer answer = await routed.AskAsync(MatrixKit.Ask(text: new string('я', 4_000_000)));
+
+        Assert.Equal(LlmStatus.Ok, answer.Status);
+    }
+
+    [Fact]
     public async Task OldProviderPreference_OneWorkMode_ProvidersInListOrder()
     {
         var calls = new List<string>();
