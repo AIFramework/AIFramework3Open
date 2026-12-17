@@ -181,7 +181,7 @@ public class OpenRouterRerankerTests
                 Json("{\"error\":\"rate limited\"}", HttpStatusCode.TooManyRequests),
                 Json(RerankBody((0, 0.4)))
             ]);
-        retried.MaxRetries = 1;
+        retried.Retry = retried.Retry with { MaxAttempts = 1 + 1 };
 
         var scores = await retried.SimsAsync("запрос", new[] { "документ" });
         Assert.Equal(2, retriedHandler.Bodies.Count);
@@ -189,7 +189,7 @@ public class OpenRouterRerankerTests
 
         var (failed, failedHandler) = Create(
             responses: Json("{\"error\":\"unknown model\"}", HttpStatusCode.BadRequest));
-        failed.MaxRetries = 3;
+        failed.Retry = failed.Retry with { MaxAttempts = 3 + 1 };
 
         await Assert.ThrowsAsync<HttpRequestException>(() => failed.SimsAsync("запрос", new[] { "документ" }));
         Assert.Single(failedHandler.Bodies);

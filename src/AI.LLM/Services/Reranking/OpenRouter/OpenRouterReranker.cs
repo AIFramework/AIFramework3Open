@@ -45,14 +45,24 @@ public class OpenRouterReranker : RerankerBase<string, string>, IMultimodalReran
     public ProviderPreference PreferredProvider { get; set; }
 
     /// <summary>
-    /// Число повторов при временных сбоях (сеть, 408, 425, 429, 5xx); правило — <see cref="Retry"/>.
+    /// Число повторов при временных сбоях — то же, что <c>Retry.MaxAttempts - 1</c>; запись меняет <see cref="Retry"/>.
     /// </summary>
-    public int MaxRetries { get; set; } = 3;
+    /// <remarks>
+    /// Прежде это было отдельное число, и оно молча перезаписывало <c>Retry.MaxAttempts</c>: правило попыток
+    /// задавалось в двух местах, и действовало не то, что задали последним.
+    /// </remarks>
+    [Obsolete("Число попыток — Retry.MaxAttempts (одно правило повторов).")]
+    public int MaxRetries
+    {
+        get => (Retry ?? RetryPolicy.Default).MaxAttempts - 1;
+        set => Retry = (Retry ?? RetryPolicy.Default) with { MaxAttempts = Math.Max(0, value) + 1 };
+    }
 
     /// <summary>
-    /// Правило повторов (паузы, предел <c>Retry-After</c>); число попыток задаёт <see cref="MaxRetries"/>.
+    /// Правило повторов при временных сбоях (сеть, 408, 425, 429, 5xx): число попыток, паузы, предел
+    /// <c>Retry-After</c>. По умолчанию 4 попытки.
     /// </summary>
-    public RetryPolicy Retry { get; set; } = RetryPolicy.Default;
+    public RetryPolicy Retry { get; set; } = RetryPolicy.Default with { MaxAttempts = 4 };
 
     /// <summary>
     /// Таймаут одного запроса
@@ -326,7 +336,7 @@ public class OpenRouterReranker : RerankerBase<string, string>, IMultimodalReran
             Provider = PreferredProvider
         };
 
-        RetryPolicy retry = (Retry ?? RetryPolicy.Default) with { MaxAttempts = Math.Max(0, MaxRetries) + 1 };
+        RetryPolicy retry = Retry ?? RetryPolicy.Default;
         return await retry.RunAsync((_, token) => AttemptAsync(request, token), RepeatSafety.Safe, cancellationToken);
     }
 

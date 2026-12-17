@@ -186,7 +186,7 @@ public class OpenRouterEmbedderTests
                 Json("{\"error\":\"rate limited\"}", HttpStatusCode.TooManyRequests),
                 Json(EmbeddingsBody((0, [7.0])))
             ]);
-        embedder.MaxRetries = 1;
+        embedder.Retry = embedder.Retry with { MaxAttempts = 1 + 1 };
 
         var vector = await embedder.EncodeAsync("текст");
 
@@ -199,7 +199,7 @@ public class OpenRouterEmbedderTests
     {
         var (embedder, handler) = Create(
             responses: Json("{\"error\":\"unknown model\"}", HttpStatusCode.BadRequest));
-        embedder.MaxRetries = 3;
+        embedder.Retry = embedder.Retry with { MaxAttempts = 3 + 1 };
 
         await Assert.ThrowsAsync<HttpRequestException>(() => embedder.EncodeAsync("текст"));
 

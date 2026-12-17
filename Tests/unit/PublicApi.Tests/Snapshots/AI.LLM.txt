@@ -3283,6 +3283,7 @@ namespace AI.LLM.Services.Embeddings.OpenRouter
         public int? Dimensions { get; set; }
         public string HttpReferer { get; set; }
         public AI.LLM.Core.Models.Common.Responses.Usage LastUsage { get; }
+        [System.Obsolete("Число попыток — Retry.MaxAttempts (одно правило повторов).")]
         public int MaxRetries { get; set; }
         public AI.LLM.Services.Embeddings.OpenRouter.OpenRouterEmbeddingModel ModelInfo { get; }
         public bool NormalizeVectors { get; set; }
@@ -3555,6 +3556,7 @@ namespace AI.LLM.Services.Reranking.OpenRouter
         public string AppTitle { get; set; }
         public string HttpReferer { get; set; }
         public AI.LLM.Core.Models.Providers.OpenRouter.OpenRouterRerankUsage LastUsage { get; }
+        [System.Obsolete("Число попыток — Retry.MaxAttempts (одно правило повторов).")]
         public int MaxRetries { get; set; }
         public AI.LLM.Services.Reranking.OpenRouter.OpenRouterRerankModel ModelInfo { get; }
         public AI.LLM.Core.Models.Common.Requests.ProviderPreference PreferredProvider { get; set; }

@@ -8,6 +8,7 @@ using AI.LLM.Core.Models.Common.Messages;
 using AI.LLM.Infrastructure.Http;
 using AI.LLM.Infrastructure.Resilience;
 using AI.LLM.Services.Embeddings.OpenRouter;
+using AI.LLM.Services.Reranking.OpenRouter;
 using Xunit;
 
 namespace AI.LLM.UnitTests;
@@ -122,7 +123,7 @@ public class RetryRuleTests
             response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromMinutes(5));
             return response;
         });
-        using var embedder = new OpenRouterEmbedder("key-test-0003", httpClient: new HttpClient(handler)) { MaxRetries = 3 };
+        using var embedder = new OpenRouterEmbedder("key-test-0003", httpClient: new HttpClient(handler)) { Retry = RetryPolicy.Default with { MaxAttempts = 4 } };
         using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(20));
 
         var error = await Assert.ThrowsAsync<HttpRequestException>(() => embedder.EncodeAsync(["текст"], guard.Token));
@@ -180,6 +181,61 @@ public class RetryRuleTests
         public void Dispose()
         {
         }
+    }
+
+    /// <summary>
+    /// E16 (волна 8), класс случаев: число попыток эмбеддера и реранкера OpenRouter задает одно правило —
+    /// <c>Retry.MaxAttempts</c>. Прежде <c>MaxRetries</c> (по умолчанию 3) молча перезаписывал его: при
+    /// <c>Retry.MaxAttempts = 5</c> попыток было 4, при 1 — тоже 4.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(5)]
+    public async Task OpenRouterEmbedder_Attempts_AreRetryMaxAttempts(int attempts)
+    {
+        var handler = new QueueHandler(() => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{}") });
+        using var embedder = new OpenRouterEmbedder("key-test-0005", httpClient: new HttpClient(handler))
+        {
+            Retry = RetryPolicy.Default with { MaxAttempts = attempts, InitialDelay = TimeSpan.Zero },
+        };
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => embedder.EncodeAsync(["текст"]));
+
+        Assert.Equal(attempts, handler.Calls);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(5)]
+    public async Task OpenRouterReranker_Attempts_AreRetryMaxAttempts(int attempts)
+    {
+        var handler = new QueueHandler(() => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{}") });
+        using var reranker = new OpenRouterReranker("key-test-0006", httpClient: new HttpClient(handler))
+        {
+            Retry = RetryPolicy.Default with { MaxAttempts = attempts, InitialDelay = TimeSpan.Zero },
+        };
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => reranker.SimsAsync("запрос", ["документ"]));
+
+        Assert.Equal(attempts, handler.Calls);
+    }
+
+    /// <summary>Умолчание прежнее — 4 попытки; устаревший <c>MaxRetries</c> читает и задает то же правило.</summary>
+    [Fact]
+    public void OpenRouter_DefaultAttempts_AndMaxRetriesAdapter()
+    {
+        using var embedder = new OpenRouterEmbedder("key-test-0007", httpClient: new HttpClient(new QueueHandler(() => new HttpResponseMessage())));
+        using var reranker = new OpenRouterReranker("key-test-0008", httpClient: new HttpClient(new QueueHandler(() => new HttpResponseMessage())));
+
+        Assert.Equal(4, embedder.Retry.MaxAttempts);
+        Assert.Equal(4, reranker.Retry.MaxAttempts);
+#pragma warning disable CS0618 // проверяется устаревший адаптер
+        embedder.MaxRetries = 1;
+        reranker.MaxRetries = 6;
+        Assert.Equal<int[]>([2, 7, 1, 6], [embedder.Retry.MaxAttempts, reranker.Retry.MaxAttempts, embedder.MaxRetries, reranker.MaxRetries]);
+#pragma warning restore CS0618
     }
 
     private sealed class QueueHandler(Func<HttpResponseMessage> answer) : HttpMessageHandler

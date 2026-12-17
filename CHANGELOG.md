@@ -6,6 +6,14 @@
 
 ## 2026-12-17 — после версии 4.1.0
 
+### Эмбеддер и реранкер OpenRouter: число попыток — одно правило (E16, реестр № 196)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `OpenRouterEmbedder`, `OpenRouterReranker` | `MaxRetries` (3) молча перезаписывал `Retry.MaxAttempts`: при `Retry.MaxAttempts = 5` или `1` попыток было 4 | попытки — `Retry.MaxAttempts`, по умолчанию 4, как прежде; `MaxRetries` — `[Obsolete]`-адаптер над `Retry` (чтение `MaxAttempts - 1`, запись меняет `Retry`) | `RetryRuleTests.OpenRouter*_Attempts_AreRetryMaxAttempts` (по 3 случая), `OpenRouter_DefaultAttempts_AndMaxRetriesAdapter` |
+
+Что изменится у потребителя: заданное `Retry.MaxAttempts` начинает действовать; код с `MaxRetries` работает и получает предупреждение CS0618.
+
 ### Поток SSE: зацикливание — по числу кадров и длине повторенного текста (E14, реестр № 195)
 
 | Место | Было | Стало | Эталон |
