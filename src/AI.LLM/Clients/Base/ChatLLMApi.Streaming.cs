@@ -472,6 +472,10 @@ public partial class ChatLLMApi
             if (root.ValueKind == JsonValueKind.Null || root.ValueKind == JsonValueKind.Undefined)
                 return null;
 
+            // Ошибка поставщика внутри потока — отказ с его кодом и текстом, а не кадр без данных.
+            if (LlmRequestException.FromStreamFrame(jsonData) is { } failure)
+                throw failure;
+
             var chunk = new LLMStreamChunk();
 
             // ВАЖНО: provider и usage парсим ДО проверки choices,

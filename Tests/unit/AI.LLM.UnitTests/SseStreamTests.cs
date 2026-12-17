@@ -126,4 +126,58 @@ public sealed class SseStreamTests
 
         Assert.Equal<int[]>([7, 5, 0, 0], [usage.PromptTokens, usage.CompletionTokens, usage.TotalTokens, usage.CachedTokens]);
     }
+
+    /// <summary>
+    /// E13: ошибка поставщика внутри потока (кадр с полем <c>error</c>) — отказ сервера с его кодом и текстом
+    /// (<see cref="LlmRequestException"/>), как у ответа с кодом ошибки. Прежде текст терялся («генерация не
+    /// завершилась корректно» или «без данных»), а 429 внутри потока не видели ни повторы, ни пул ключей.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"error":{"code":502,"message":"Upstream provider failed"},"choices":[{"delta":{"content":""},"finish_reason":"error"}]}""", 502, "Upstream provider failed", true)]
+    [InlineData("""{"error":{"message":"Rate limited","code":429}}""", 429, "Rate limited", true)]
+    [InlineData("""{"error":{"message":"No credits","code":402}}""", 402, "No credits", false)]
+    [InlineData("""{"error":{"message":"bad tool schema","code":"invalid_request_error"}}""", null, "bad tool schema", false)]
+    [InlineData("""{"error":"overloaded"}""", null, "overloaded", false)]
+    public async Task ErrorInsideStream_IsProviderFailureWithCodeAndText(string frame, int? code, string text, bool retryable)
+    {
+        string body = SseWire.Frames(SseWire.Content("Нача"), frame);
+
+        var error = await Assert.ThrowsAsync<LlmRequestException>(() => SseWire.Ask(new SseWire().Then(body).Api()));
+
+        Assert.Equal(code, (int?)error.StatusCode);
+        Assert.Contains(text, error.Message, StringComparison.Ordinal);
+        Assert.Equal(retryable, error.IsRetryable);
+    }
+
+    [Fact]
+    public async Task ErrorInsideStream_ReachesStreamConsumerAfterReceivedFrames()
+    {
+        string body = SseWire.Frames(SseWire.Content("Нача"), """{"error":{"message":"Rate limited","code":429}}""");
+        var chunks = new List<string>();
+
+        var error = await Assert.ThrowsAsync<LlmRequestException>(async () =>
+        {
+            await foreach (LLMStreamChunk chunk in new SseWire().Then(body).Api().SendWithContextStreamAsync(
+                [AI.LLM.Core.Models.Common.Messages.LLMMessage.CreateMessage(AI.LLM.Core.Models.Common.Messages.Roles.User, "вопрос")]))
+                chunks.Add(chunk.Content);
+        });
+
+        Assert.Equal(["Нача"], chunks);
+        Assert.Equal(429, (int?)error.StatusCode);
+    }
+
+    [Fact]
+    public async Task RateLimitInsideStream_IsRetriedLikeHttp429()
+    {
+        var wire = new SseWire()
+            .Then(SseWire.Frames("""{"error":{"message":"Rate limited","code":429}}"""))
+            .Then(SseWire.Frames(SseWire.Content("Готово", "stop")));
+        ChatLLMApi api = wire.Api();
+        api.Retry = AI.LLM.Infrastructure.Resilience.RetryPolicy.Default with { MaxAttempts = 2, InitialDelay = TimeSpan.Zero };
+
+        ChatCompletionsResponse response = await SseWire.Ask(api);
+
+        Assert.Equal("Готово", response.Choices[0].Message.Content?.ToString());
+        Assert.Equal(2, wire.Calls);
+    }
 }

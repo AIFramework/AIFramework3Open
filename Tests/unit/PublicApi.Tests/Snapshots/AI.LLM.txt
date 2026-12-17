@@ -1109,6 +1109,7 @@ namespace AI.LLM.Clients.Base
         public System.Net.HttpStatusCode? StatusCode { get; }
         public static AI.LLM.Clients.Base.LlmRequestException FromClient(System.Exception cause) { }
         public static AI.LLM.Clients.Base.LlmRequestException FromResponse(System.Net.HttpStatusCode statusCode, string body, System.Net.Http.Headers.RetryConditionHeaderValue retryAfter, string details = null) { }
+        public static AI.LLM.Clients.Base.LlmRequestException FromStreamFrame(string frame) { }
         public static AI.LLM.Clients.Base.LlmRequestException NoResponse(System.Exception cause, System.Exception details = null) { }
         public static string UpstreamCause(string body) { }
     }

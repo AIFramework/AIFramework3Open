@@ -81,6 +81,53 @@ public sealed class LlmRequestException : Exception
         return error;
     }
 
+    /// <summary>
+    /// Ошибка поставщика внутри потока: кадр SSE с полем <c>error</c> (OpenRouter присылает так сбой поставщика и
+    /// ограничение частоты, когда код 200 уже отправлен). Числовой код HTTP-вида — как у ответа с этим кодом:
+    /// то же сообщение и то же решение о повторе; иначе — отказ без кода, повтором не лечится.
+    /// </summary>
+    /// <param name="frame">JSON кадра.</param>
+    /// <returns><see langword="null"/>, если в кадре нет ошибки.</returns>
+    public static LlmRequestException FromStreamFrame(string frame)
+    {
+        if (string.IsNullOrWhiteSpace(frame))
+            return null;
+
+        int? code;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(frame);
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("error", out JsonElement error)
+                || error.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+                return null;
+
+            code = error.ValueKind == JsonValueKind.Object
+                && error.TryGetProperty("code", out JsonElement number)
+                && number.ValueKind == JsonValueKind.Number
+                && number.TryGetInt32(out int value)
+                && value is >= 400 and <= 599
+                    ? value
+                    : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        const string details = "ошибка поставщика внутри потока ответа";
+        if (code is int status)
+            return FromResponse((HttpStatusCode)status, frame, null, details);
+
+        string provider = ProviderMessage(frame);
+        var failure = new LlmRequestException(
+            "Поставщик модели прервал ответ ошибкой" + (string.IsNullOrWhiteSpace(provider) ? "." : ": " + provider),
+            null, false, null, IsOverflow(provider), new Exception(details));
+        if (UpstreamCause(frame) is { } upstream)
+            failure.Data[UpstreamKey] = upstream;
+        return failure;
+    }
+
     /// <summary>Ключ <see cref="Exception.Data"/> с отказом поставщика за посредником.</summary>
     public const string UpstreamKey = "Upstream";
 

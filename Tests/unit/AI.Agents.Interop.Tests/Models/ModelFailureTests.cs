@@ -204,4 +204,17 @@ public sealed class ModelFailureTests
         Assert.Equal("length", response.Choices[0].FinishReason);
         Assert.Equal("полу", response.Choices[0].Message.Content);
     }
+
+    /// <summary>
+    /// E13 (волна 8): ошибка поставщика внутри потока доходит до порта тем же кодом, что ответ с кодом ошибки.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"error":{"message":"Rate limited","code":429}}""", LlmFailure.RateLimit)]
+    [InlineData("""{"error":{"message":"No credits","code":402}}""", LlmFailure.Access)]
+    [InlineData("""{"error":{"code":502,"message":"Upstream provider failed"},"choices":[{"delta":{"content":""},"finish_reason":"error"}]}""", LlmFailure.Other)]
+    [InlineData("""{"error":{"message":"This model's maximum context length is 8192 tokens"}}""", LlmFailure.ContextOverflow)]
+    public void ErrorInsideStream_HasFailureOfItsCode(string frame, LlmFailure expected)
+    {
+        Assert.Equal(expected, ModelTranslation.FailureOf(LlmRequestException.FromStreamFrame(frame)!));
+    }
 }
