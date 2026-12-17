@@ -111,7 +111,8 @@ function Invoke-Step([string]$name, [scriptblock]$body) {
 Push-Location $root
 try {
     Invoke-Step 'build' { dotnet build AIFramework.Full.sln -c Release --no-incremental --nologo }
-    $warnings = Select-String -LiteralPath (Join-Path $LogDir 'build.log') -Pattern 'warning [A-Z]+\d+' |
+    # С учётом регистра: «warning CS1591», а не «warning xUnit1031» (анализаторы тестов пишут код строчными).
+    $warnings = Select-String -LiteralPath (Join-Path $LogDir 'build.log') -Pattern 'warning [A-Z]+\d+' -CaseSensitive |
         ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
     $results['warnings'] = "$($warnings.Count)"
 
