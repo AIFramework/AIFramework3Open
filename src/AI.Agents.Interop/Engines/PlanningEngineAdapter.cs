@@ -137,7 +137,8 @@ public sealed class PlanningEngineAdapter : IEngine
 
             // Приемка шага моделью — служебный вызов: своя роль (Judge), а не клиент решения хода.
             if (options.Acceptance == EngineOptions.Model)
-                builder.WithLlmStepValidator(EngineModels.Acceptance(input, log), EngineModels.Settings());
+                builder.WithLlmStepValidator(
+                    EngineModels.Acceptance(input, log), EngineModels.Settings(), EngineModels.AcceptanceCapabilities(input).StructuredOutput);
 
             PlanningAgent agent = builder.Build();
 

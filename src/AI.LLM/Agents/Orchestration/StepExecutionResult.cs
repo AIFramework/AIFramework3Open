@@ -22,6 +22,12 @@ public sealed class StepExecutionResult
     /// <summary>Число фактических попыток выполнения.</summary>
     public int Attempts { get; }
 
+    /// <summary>
+    /// Вердикт приемки последней попытки: исход и причина. <c>null</c> — приемки не было (исполнитель не дал
+    /// результата).
+    /// </summary>
+    public StepVerdict Verdict { get; init; }
+
     public StepExecutionResult(
         PlanStep step, AgentResult agentResult,
         bool success, bool exhausted, int attempts)

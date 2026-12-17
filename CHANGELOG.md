@@ -6,6 +6,19 @@
 
 ## 2026-12-17
 
+### Приёмка шага моделью: принято только явное «да» (E28, реестр № 207)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `LlmStepValidator` (`acceptance=model` в движке `plan`, `PlanningAgentBuilder.WithLlmStepValidator`) | принимались «Не удовлетворяет», «НЕ соответствует критерию», «Отклонено», «Это не так», «Result: no», «Данные неверны», пустой вердикт и любой текст без подстроки «нет»; «Notably, yes» отвергалось | вердикт — поле `StepVerdict` (`Accepted`, `Rejected`, `Unparsed`, `NotChecked`) с причиной, разбор в одном месте `StepVerdict.Parse`. Принят только ответ из одного слова «да»/«yes» или объект по схеме с `verdict: "yes"`; «нет»/«no» — `Rejected`; пустое, фраза и мусор — `Unparsed` (не принято) | `StepValidatorTests.LlmStepValidator_OnlyExplicitYesIsAccepted_Refusals`, `…ExplicitYes_IsAccepted` |
+| То же, у шага нет ни критерия, ни описания | принято без проверки | `NotChecked` — не принято | `…NoCriterion_IsNotChecked_NotAccepted` |
+| Движок `plan` с `acceptance=model`, модель судьи умеет структурированный вывод | вердикт словом, разбор текста | вердикт по схеме `{"verdict":"yes"|"no","reason":"…"}` (`response_format`); текст — объявленный запасной путь (`StepVerdict.FromText`, предупреждение в журнал) | `EngineRolesTests.Plan_StepAcceptance_GoesToJudgeModel` |
+| Отказ приёмки в плане | шаг не принят без причины | причина (`приёмка: Unparsed: …`) в `StepExecutionResult.Verdict`, в памяти шага и в причине перепланирования | `PlanningAgent_RejectedStep_CarriesVerdictReason` |
+
+Новое: `StepVerdict`, `StepVerdictKind`, `IStepJudge` (вердикт с причиной; `IAsyncStepValidator.IsSuccessAsync` остался и отвечает `Verdict.IsAccepted`), перегрузки `LlmStepValidator(…, structuredVerdict)` и `PlanningAgentBuilder.WithLlmStepValidator(judge, settings, structuredVerdict)`, `StepExecutionResult.Verdict`.
+
+Что изменится у потребителя (MAS): шаги, которые судья «принимал» неразборчивым ответом, теперь не принимаются и уходят на повтор, затем на перепланирование. Если модель судьи отвечает фразой вместо одного слова, это будет видно как `Unparsed` с текстом ответа.
+
 ### Запрос через контракт: провайдеру уходят только заданные параметры (E1, реестр № 193)
 
 | Место | Было | Стало | Эталон |

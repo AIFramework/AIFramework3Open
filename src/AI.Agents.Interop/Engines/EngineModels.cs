@@ -63,6 +63,9 @@ internal static class EngineModels
         return null;
     }
 
+    /// <summary>Что умеет модель приемки шага: при структурированном выводе вердикт идет по схеме, а не текстом.</summary>
+    public static ModelCapabilities AcceptanceCapabilities(EngineInput input) => input.Model.Describe(AcceptanceRole);
+
     /// <summary>Клиент приемки шага.</summary>
     public static ILLMClient Acceptance(EngineInput input, ILogger? log) => input.Model.AsLlmClient(AcceptanceRole, log);
 

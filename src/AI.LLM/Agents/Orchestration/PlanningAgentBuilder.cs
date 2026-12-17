@@ -38,6 +38,7 @@ public sealed class PlanningAgentBuilder
     private bool _llmValidator;
     private ILLMClient _judge;
     private GenerateSettings _llmValidatorSettings;
+    private bool _structuredVerdict;
     private GenerateSettings _plannerSettings;
     private IAgentGuard _guard;
     private IObservationProvider _observer;
@@ -113,6 +114,20 @@ public sealed class PlanningAgentBuilder
         return WithLlmStepValidator(settings);
     }
 
+    /// <summary>
+    /// То же, что <see cref="WithLlmStepValidator(ILLMClient, GenerateSettings)"/>, с выбором формы вердикта.
+    /// </summary>
+    /// <param name="judge">Клиент модели приемки.</param>
+    /// <param name="settings">Настройки генерации приёмки; <c>null</c> — умеренные значения.</param>
+    /// <param name="structuredVerdict">
+    /// Вердикт по схеме JSON (модель умеет структурированный вывод); <c>false</c> — одно слово текстом.
+    /// </param>
+    public PlanningAgentBuilder WithLlmStepValidator(ILLMClient judge, GenerateSettings settings, bool structuredVerdict)
+    {
+        _structuredVerdict = structuredVerdict;
+        return WithLlmStepValidator(judge, settings);
+    }
+
     /// <summary>Защитный механизм для исполняющего агента.</summary>
     public PlanningAgentBuilder WithGuard(IAgentGuard guard) { _guard = guard; return this; }
 
@@ -177,7 +192,7 @@ public sealed class PlanningAgentBuilder
         var planner = plannerBuilder.Build();
 
         var asyncValidator = _asyncValidator
-            ?? (_llmValidator ? new LlmStepValidator(_judge ?? _llm, _llmValidatorSettings) : null);
+            ?? (_llmValidator ? new LlmStepValidator(_judge ?? _llm, _llmValidatorSettings, 4000, _structuredVerdict) : null);
 
         return new PlanningAgent(
             agent, agentFactory, planner, memory,

@@ -290,14 +290,20 @@ namespace AI.LLM.Agents.Orchestration
     {
         System.Threading.Tasks.Task<bool> IsSuccessAsync(AI.LLM.Agents.Planning.PlanStep step, AI.LLM.Agents.AgentResult result, System.Threading.CancellationToken cancellationToken = default);
     }
+    public interface IStepJudge
+    {
+        System.Threading.Tasks.Task<AI.LLM.Agents.Orchestration.StepVerdict> JudgeAsync(AI.LLM.Agents.Planning.PlanStep step, AI.LLM.Agents.AgentResult result, System.Threading.CancellationToken cancellationToken = default);
+    }
     public interface IStepValidator
     {
         bool IsSuccess(AI.LLM.Agents.Planning.PlanStep step, AI.LLM.Agents.AgentResult result);
     }
-    public sealed class LlmStepValidator : AI.LLM.Agents.Orchestration.IAsyncStepValidator
+    public sealed class LlmStepValidator : AI.LLM.Agents.Orchestration.IAsyncStepValidator, AI.LLM.Agents.Orchestration.IStepJudge
     {
         public LlmStepValidator(AI.LLM.Core.Abstractions.ILLMClient llm, AI.LLM.Core.Models.Common.Requests.GenerateSettings settings = null, int maxAnswerChars = 4000) { }
+        public LlmStepValidator(AI.LLM.Core.Abstractions.ILLMClient llm, AI.LLM.Core.Models.Common.Requests.GenerateSettings settings, int maxAnswerChars, bool structuredVerdict) { }
         public System.Threading.Tasks.Task<bool> IsSuccessAsync(AI.LLM.Agents.Planning.PlanStep step, AI.LLM.Agents.AgentResult result, System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task<AI.LLM.Agents.Orchestration.StepVerdict> JudgeAsync(AI.LLM.Agents.Planning.PlanStep step, AI.LLM.Agents.AgentResult result, System.Threading.CancellationToken cancellationToken = default) { }
     }
     public sealed class PlanningAgent
     {
@@ -319,6 +325,7 @@ namespace AI.LLM.Agents.Orchestration
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithLLM(AI.LLM.Services.LLM.LLMBase llm) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithLlmStepValidator(AI.LLM.Core.Models.Common.Requests.GenerateSettings settings = null) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithLlmStepValidator(AI.LLM.Core.Abstractions.ILLMClient judge, AI.LLM.Core.Models.Common.Requests.GenerateSettings settings = null) { }
+        public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithLlmStepValidator(AI.LLM.Core.Abstractions.ILLMClient judge, AI.LLM.Core.Models.Common.Requests.GenerateSettings settings, bool structuredVerdict) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithMaxReplanAttempts(int n) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithMaxStepRetries(int n) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithObserver(AI.LLM.Agents.Multimodal.IObservationProvider observer) { }
@@ -361,6 +368,7 @@ namespace AI.LLM.Agents.Orchestration
         public bool Exhausted { get; }
         public AI.LLM.Agents.Planning.PlanStep Step { get; }
         public bool Success { get; }
+        public AI.LLM.Agents.Orchestration.StepVerdict Verdict { get; init; }
     }
     public sealed class StepMemory : AI.LLM.Agents.Memory.IAgentMemory
     {
@@ -381,6 +389,28 @@ namespace AI.LLM.Agents.Orchestration
         public bool Success { get; }
         public System.DateTimeOffset Timestamp { get; }
         public string ToolName { get; }
+    }
+    public sealed record StepVerdict : System.IEquatable<AI.LLM.Agents.Orchestration.StepVerdict>
+    {
+        public const string ReasonField = "reason";
+        public const string Schema = "{\"type\":\"object\",\"properties\":{\"verdict\":{\"type\":\"string\",\"enum\":[\"yes\",\"no\"]},\"r" +
+            "eason\":{\"type\":\"string\"}},\"required\":[\"verdict\",\"reason\"],\"additionalProperties\"" +
+            ":false}";
+        public const string VerdictField = "verdict";
+        public StepVerdict(AI.LLM.Agents.Orchestration.StepVerdictKind Kind, string Reason, bool FromText = false) { }
+        public bool FromText { get; init; }
+        public bool IsAccepted { get; }
+        public AI.LLM.Agents.Orchestration.StepVerdictKind Kind { get; init; }
+        public string Reason { get; init; }
+        public static AI.LLM.Agents.Orchestration.StepVerdict Parse(string answer) { }
+    }
+    public enum StepVerdictKind
+    {
+        Unknown = 0,
+        Accepted = 1,
+        Rejected = 2,
+        Unparsed = 3,
+        NotChecked = 4,
     }
 }
 namespace AI.LLM.Agents.Planning

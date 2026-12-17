@@ -66,7 +66,9 @@ public sealed class EngineRolesTests
     public async Task Plan_StepAcceptance_GoesToJudgeModel()
     {
         ScriptedClient decide = Decider();
-        ScriptedClient judge = new ScriptedClient().Then(ScriptedClient.Text("ДА"));
+        // Модель судьи умеет структурированный вывод (Caps), поэтому вердикт просят по схеме, и настоящая модель
+        // отвечает объектом; прежде двойник отвечал словом «ДА», которое приемка по схеме не примет (E28, волна 8).
+        ScriptedClient judge = new ScriptedClient().Then(ScriptedClient.Text("""{"verdict":"yes","reason":"курс назван"}"""));
 
         List<EngineEvent> events = await Kit.ReadAll(new PlanningEngineAdapter().RunAsync(
             Input(decide, judge, new JsonObject { ["acceptance"] = "model" })));

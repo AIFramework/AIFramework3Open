@@ -63,7 +63,7 @@ public sealed class EngineSettingsTests
         ScriptedClient client = new ScriptedClient()
             .Then(ScriptedClient.Text("""{"steps":[{"id":"s1","description":"Узнать курс евро","done_when":"назван курс","depends_on":[]}]}"""))
             .Then(ScriptedClient.Text("Курс евро: 101,5"))
-            .Then(ScriptedClient.Text("ДА"));
+            .Then(ScriptedClient.Text("""{"verdict":"yes","reason":"курс назван"}"""));
 
         List<EngineEvent> events = await Kit.ReadAll(new PlanningEngineAdapter().RunAsync(
             Input(client, new JsonObject { ["acceptance"] = "model" })));

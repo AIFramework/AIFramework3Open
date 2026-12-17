@@ -81,13 +81,22 @@ public sealed class PlanningAgent
     }
 
     /// <summary>
-    /// Принимает результат шага. Асинхронная приёмка (например по <see cref="PlanStep.DoneWhen"/>
-    /// через модель) имеет приоритет — синхронная остаётся для реализаций без ввода-вывода.
+    /// Вердикт по результату шага. Асинхронная приёмка (например по <see cref="PlanStep.DoneWhen"/>
+    /// через модель) имеет приоритет — синхронная остаётся для реализаций без ввода-вывода. Приёмка без
+    /// вердикта (<see cref="IStepJudge"/> не реализован) отвечает только «да» или «нет» — без причины.
     /// </summary>
-    private Task<bool> ValidateAsync(PlanStep step, AgentResult result, CancellationToken ct) =>
-        _asyncValidator is not null
-            ? _asyncValidator.IsSuccessAsync(step, result, ct)
-            : Task.FromResult(_validator.IsSuccess(step, result));
+    private async Task<StepVerdict> JudgeAsync(PlanStep step, AgentResult result, CancellationToken ct)
+    {
+        if (_asyncValidator is IStepJudge judge)
+            return await judge.JudgeAsync(step, result, ct).ConfigureAwait(false);
+
+        bool ok = _asyncValidator is not null
+            ? await _asyncValidator.IsSuccessAsync(step, result, ct).ConfigureAwait(false)
+            : _validator.IsSuccess(step, result);
+        return ok
+            ? new StepVerdict(StepVerdictKind.Accepted, "приёмка приняла шаг")
+            : new StepVerdict(StepVerdictKind.Rejected, "приёмка не приняла шаг");
+    }
 
     /// <summary>
     /// Выполняет задачу инструментами, заданными при сборке оркестратора.
@@ -311,6 +320,7 @@ public sealed class PlanningAgent
 
         AgentResult lastResult = null;
         string lastError = null;
+        StepVerdict verdict = null;
         var maxAttempts = _config.MaxStepRetries + 1;
 
         for (int attempt = 1; attempt <= maxAttempts; attempt++)
@@ -334,24 +344,26 @@ public sealed class PlanningAgent
                 lastError = ex.Message;
             }
 
-            var ok = lastResult is not null
-                && await ValidateAsync(step, lastResult, ct).ConfigureAwait(false);
+            verdict = lastResult is null ? null : await JudgeAsync(step, lastResult, ct).ConfigureAwait(false);
 
-            if (ok)
+            if (verdict?.IsAccepted == true)
             {
                 var cell = new StepMemoryEntry(step, lastResult!.Answer, true, attempt);
                 await scope.Memory.AddCellAsync(cell).ConfigureAwait(false);
 
-                var stepResult = new StepExecutionResult(step, lastResult, true, false, attempt);
+                var stepResult = new StepExecutionResult(step, lastResult, true, false, attempt) { Verdict = verdict };
                 OnStepCompleted?.Invoke(this, stepResult);
                 Console.WriteLine($"  [{step.Id}] ✓ done ({attempt} attempt(s))");
                 return (stepResult, null);
             }
 
-            Log.Warning("[PlanningAgent] Step {StepId} attempt {Attempt}/{Max} failed",
-                step.Id, attempt, maxAttempts);
+            if (verdict is not null)
+                lastError = $"приёмка: {verdict.Kind}: {verdict.Reason}";
+
+            Log.Warning("[PlanningAgent] Step {StepId} attempt {Attempt}/{Max} failed: {Reason}",
+                step.Id, attempt, maxAttempts, lastError);
             if (attempt < maxAttempts)
-                OnStepRetry?.Invoke(this, new StepExecutionResult(step, lastResult, false, false, attempt));
+                OnStepRetry?.Invoke(this, new StepExecutionResult(step, lastResult, false, false, attempt) { Verdict = verdict });
         }
 
         var failedCell = new StepMemoryEntry(
@@ -359,7 +371,7 @@ public sealed class PlanningAgent
             false, maxAttempts);
         await scope.Memory.AddCellAsync(failedCell).ConfigureAwait(false);
 
-        var failedResult = new StepExecutionResult(step, lastResult, false, true, maxAttempts);
+        var failedResult = new StepExecutionResult(step, lastResult, false, true, maxAttempts) { Verdict = verdict };
         OnStepCompleted?.Invoke(this, failedResult);
         Console.WriteLine($"  [{step.Id}] ✗ exhausted");
         return (failedResult, lastError);
