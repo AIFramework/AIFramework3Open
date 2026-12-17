@@ -180,4 +180,34 @@ public sealed class SseStreamTests
         Assert.Equal("Готово", response.Choices[0].Message.Content?.ToString());
         Assert.Equal(2, wire.Calls);
     }
+
+    /// <summary>
+    /// E14: зацикливание — один и тот же кадр подряд не меньше 300 раз и не меньше 2000 символов повторенного
+    /// текста. Прежде хватало 300 кадров любой длины, и линия таблицы Markdown из 300 «-» обрывала ответ.
+    /// </summary>
+    [Theory]
+    [InlineData("-", 300)]
+    [InlineData("-", 1000)]
+    [InlineData("---", 500)]
+    [InlineData(" ", 1999)]
+    public async Task RepeatedShortFrames_UnderLoopText_AreNotALoop(string frame, int times)
+    {
+        string body = SseWire.Frames([.. Enumerable.Repeat(SseWire.Content(frame), times), SseWire.Content("|", "stop")]);
+
+        ChatCompletionsResponse response = await SseWire.Ask(new SseWire().Then(body).Api());
+
+        Assert.Equal(string.Concat(Enumerable.Repeat(frame, times)) + "|", response.Choices[0].Message.Content?.ToString());
+    }
+
+    [Theory]
+    [InlineData("-", 2000)]
+    [InlineData("повтор, ", 300)]
+    public async Task RepeatedFrames_OverLoopText_AreALoop(string frame, int times)
+    {
+        string body = SseWire.Frames([.. Enumerable.Repeat(SseWire.Content(frame), times), SseWire.Content("|", "stop")]);
+
+        var error = await Assert.ThrowsAsync<LlmRequestException>(() => SseWire.Ask(new SseWire().Then(body).Api()));
+
+        Assert.Contains("зацикл", error.Message, StringComparison.Ordinal);
+    }
 }

@@ -349,8 +349,8 @@ public partial class ChatLLMApi
 
             using var reader = new StreamReader(stream);
 
-            // Защита от зацикленного ответа (один и тот же токен повторяется слишком много раз)
-            const int maxConsecutiveRepeats = 300;
+            // Защита от зацикленного ответа: один и тот же кадр подряд не меньше LoopFrames раз и не меньше
+            // LoopChars символов повторенного текста. Одного числа кадров мало: линия таблицы Markdown — сотни «-».
             string lastToken = null;
             int consecutiveCount = 0;
 
@@ -422,7 +422,7 @@ public partial class ChatLLMApi
                     if (chunk.Content == lastToken)
                     {
                         consecutiveCount++;
-                        if (consecutiveCount >= maxConsecutiveRepeats)
+                        if (consecutiveCount >= LoopFrames && consecutiveCount * lastToken.Length >= LoopChars)
                         {
                             throw new InvalidOperationException(
                                 $"Обнаружен зацикленный ответ: токен \"{lastToken}\" повторяется {consecutiveCount} раз подряд. " +
@@ -456,6 +456,12 @@ public partial class ChatLLMApi
             stream?.Dispose();
         }
     }
+
+    /// <summary>Зацикливание: столько одинаковых кадров подряд — при условии <see cref="LoopChars"/>.</summary>
+    private const int LoopFrames = 300;
+
+    /// <summary>Зацикливание: столько символов повторенного текста — при условии <see cref="LoopFrames"/>.</summary>
+    private const int LoopChars = 2000;
 
     /// <summary>
     /// Разбирает один SSE-кадр. <c>null</c> — кадр не несёт данных (невалидный JSON или пустой объект).
