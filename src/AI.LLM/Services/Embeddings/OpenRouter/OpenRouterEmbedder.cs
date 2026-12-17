@@ -72,7 +72,7 @@ public class OpenRouterEmbedder : EmbedderServiceBase, IMultimodalEmbedderServic
     public RetryPolicy Retry { get; set; } = RetryPolicy.Default with { MaxAttempts = 4 };
 
     /// <summary>
-    /// Таймаут одного запроса
+    /// Срок одной попытки запроса — единственный: у клиента своего срока нет. По умолчанию 5 мин.
     /// </summary>
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromMinutes(5);
 
@@ -141,7 +141,9 @@ public class OpenRouterEmbedder : EmbedderServiceBase, IMultimodalEmbedderServic
         {
             Keys = ApiKeyPool.Single(apiKey),
             Client = httpClient,
-            RequestTimeout = TimeSpan.FromMinutes(7),
+            // Срок попытки — один: RequestTimeout этого класса (его можно поменять после создания). Прежде клиент
+            // ставил свои 7 мин, и RequestTimeout больше 7 мин не действовал.
+            RequestTimeout = Timeout.InfiniteTimeSpan,
         });
     }
 

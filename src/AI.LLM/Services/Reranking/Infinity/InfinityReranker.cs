@@ -37,6 +37,8 @@ public class InfinityReranker
         _http = new ProviderHttpClient(new ProviderHttpClientOptions
         {
             BaseAddress = new Uri(_apiUrl),
+            // Срок одной попытки — один, у клиента. Прежде поверх стоял свой срок 5 мин на все попытки вместе, и
+            // повтор после долгой первой попытки получал остаток.
             RequestTimeout = TimeSpan.FromMinutes(5),
         });
     }
@@ -50,15 +52,13 @@ public class InfinityReranker
     /// <returns>Ответ от сервера с результатами ранжирования</returns>
     public async Task<RerankResponse> RerankAsync(string query, IEnumerable<string> documents, CancellationToken cancellationToken = default)
     {
-        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
         var request = new RerankRequest { Model = RerankerModelName, Query = query, Documents = documents };
 
         // Ранжирование ничего не меняет — повтор безопасен; повторяется только временный сбой.
         var result = await (Retry ?? RetryPolicy.Default).RunAsync(
             (_, token) => _http.PostJsonAsync<RerankResponse>("/v1/rerank", request, "Infinity rerank", token),
             RepeatSafety.Safe,
-            linkedCts.Token);
+            cancellationToken);
 
         if (result?.Results == null)
             throw new InvalidOperationException("Rerank response or results are null.");

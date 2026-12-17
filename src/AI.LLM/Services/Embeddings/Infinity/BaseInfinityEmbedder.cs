@@ -35,6 +35,8 @@ public class BaseInfinityEmbedder : EmbedderServiceBase, IDisposable
         _http = new ProviderHttpClient(new ProviderHttpClientOptions
         {
             BaseAddress = new Uri(host),
+            // Срок одной попытки — один, у клиента. Прежде поверх стоял свой срок 5 мин на все попытки вместе, и
+            // повтор после долгой первой попытки получал остаток.
             RequestTimeout = TimeSpan.FromMinutes(5),
         });
     }
@@ -45,15 +47,13 @@ public class BaseInfinityEmbedder : EmbedderServiceBase, IDisposable
     /// <inheritdoc/>
     public override async Task<Vector[]> EncodeAsync(IEnumerable<string> texts, CancellationToken cancellationToken = default)
     {
-        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
         var args = new InfinityEmbeddingsArgs { Model = ModelName, Input = texts };
 
         // Эмбеддинг ничего не меняет — повтор безопасен; повторяется только временный сбой.
         var content = await (Retry ?? RetryPolicy.Default).RunAsync(
             (_, token) => _http.PostJsonAsync<InfinityEmbeddingsResult>("/v1/embeddings", args, "Infinity embeddings", token),
             RepeatSafety.Safe,
-            linkedCts.Token);
+            cancellationToken);
 
         // Сервер не гарантирует порядок элементов, поэтому упорядочиваем по индексу
         return content?.Data?.OrderBy(d => d.Index).Select(t => t.Embedding).ToArray() ?? Array.Empty<Vector>();

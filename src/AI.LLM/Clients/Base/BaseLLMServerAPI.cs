@@ -27,7 +27,9 @@ public class BaseLLMServerAPI : IDisposable
     public BaseLLMServerAPI(string host = "http://127.0.0.1:8080/")
     {
         Host = host;
-        _client = new ProviderHttpClient(new ProviderHttpClientOptions { RequestTimeout = TimeSpan.FromMinutes(7) });
+        // Срок запроса — один, у клиента: 90 с на POST и чтение ответа. Прежде клиент ждал 7 мин, а поверх стоял свой
+        // срок 90 с, и действовал он.
+        _client = new ProviderHttpClient(new ProviderHttpClientOptions { RequestTimeout = TimeSpan.FromSeconds(90) });
     }
 
     /// <summary>
@@ -70,11 +72,7 @@ public class BaseLLMServerAPI : IDisposable
             no_repeat_ngram_size = noRepeatNgramSize
         };
         
-        // Локальный таймаут 90 секунд на весь запрос (POST и чтение ответа)
-        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(90));
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
-
-        var content = await _client.PostJsonAsync<TextGenerationJSON>(uri, requestData, "TextGeneration", linkedCts.Token).ConfigureAwait(false);
+        var content = await _client.PostJsonAsync<TextGenerationJSON>(uri, requestData, "TextGeneration", cancellationToken).ConfigureAwait(false);
         return content?.Answer;
     }
 

@@ -238,6 +238,36 @@ public class RetryRuleTests
 #pragma warning restore CS0618
     }
 
+    /// <summary>
+    /// L9 (реестр № 196): срок попытки эмбеддера и реранкера OpenRouter — их <c>RequestTimeout</c>, и только он.
+    /// Прежде клиент ставил свои 7 мин поверх, и <c>RequestTimeout</c> дольше 7 мин не действовал.
+    /// </summary>
+    [Fact]
+    public async Task OpenRouter_RequestTimeout_IsTheAttemptDeadline()
+    {
+        var silent = new SilentHandler();
+        using var embedder = new OpenRouterEmbedder("key-test-0009", httpClient: new HttpClient(silent) { Timeout = Timeout.InfiniteTimeSpan })
+        {
+            RequestTimeout = TimeSpan.FromMilliseconds(300),
+            Retry = RetryPolicy.None,
+        };
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        await Assert.ThrowsAnyAsync<Exception>(() => embedder.EncodeAsync(["текст"]));
+
+        Assert.InRange(watch.Elapsed, TimeSpan.FromMilliseconds(250), TimeSpan.FromSeconds(10));
+    }
+
+    /// <summary>Сервер, который не отвечает, пока запрос не отменят.</summary>
+    private sealed class SilentHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
+    }
+
     private sealed class QueueHandler(Func<HttpResponseMessage> answer) : HttpMessageHandler
     {
         public int Calls { get; private set; }

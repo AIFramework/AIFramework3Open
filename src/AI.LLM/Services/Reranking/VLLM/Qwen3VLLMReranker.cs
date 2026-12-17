@@ -42,6 +42,8 @@ public class Qwen3VLLMReranker
         _http = new ProviderHttpClient(new ProviderHttpClientOptions
         {
             BaseAddress = new Uri(_apiUrl),
+            // Срок одной попытки — один, у клиента. Прежде поверх стоял свой срок 5 мин на все попытки вместе, и
+            // повтор после долгой первой попытки получал остаток.
             RequestTimeout = TimeSpan.FromMinutes(5),
         });
     }
@@ -66,15 +68,13 @@ public class Qwen3VLLMReranker
                                            .Replace("{Document}", doc))
             .ToArray();
 
-        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
         var request = new VLLMRerankRequest { Model = RerankerModelName, Query = queryPrompt, Documents = documentPrompts };
 
         // Ранжирование ничего не меняет — повтор безопасен; повторяется только временный сбой.
         var result = await (Retry ?? RetryPolicy.Default).RunAsync(
             (_, token) => _http.PostJsonAsync<VLLMRerankResponse>("/rerank", request, "vLLM rerank", token),
             RepeatSafety.Safe,
-            linkedCts.Token);
+            cancellationToken);
 
         if (result?.Results == null)
             throw new InvalidOperationException("VLLM rerank response or results are null.");

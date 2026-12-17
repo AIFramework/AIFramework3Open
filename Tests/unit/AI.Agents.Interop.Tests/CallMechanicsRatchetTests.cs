@@ -45,6 +45,13 @@ public sealed class CallMechanicsRatchetTests
         new("http-clients", @"new HttpClient\b|new SocketsHttpHandler\b|new HttpClientHandler\b", Threshold: 0,
             Home: "src/AI.LLM/Infrastructure/Http/ProviderHttpClient.cs"),
 
+        // 5. Срок запроса: свой CancellationTokenSource со сроком-литералом поверх срока клиента (реестр № 196, L9). Было 6 файлов:
+        // Infinity-эмбеддер и реранкер, Qwen3-реранкер (5 мин на все попытки поверх 5 мин клиента), BaseLLMServerAPI
+        // (90 с поверх 7 мин клиента). Остались 2 файла ChatLLMApi, 3 срока, и каждый — единственный срок своей фазы: чтение ответа
+        // токенизации (60 с), получение потока (80 с) и чтение потока (18 мин) — клиент ограничивает только отправку и
+        // заголовки.
+        new("own-deadlines", @"new CancellationTokenSource\(TimeSpan\.From", Threshold: 2, Scope: ["src/AI.LLM"]),
+
         // 5. Прокси: свой обработчик с прокси. Было 2 (ProxyHTTPClient, Tavily).
         new("proxy-handlers", @"UseProxy = ", Threshold: 0, Home: "src/AI.LLM/Infrastructure/Http/ProviderHttpClient.cs"),
 
