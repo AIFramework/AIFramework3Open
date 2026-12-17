@@ -15,7 +15,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>AI.Agents.Interop</RootNamespace>
     <PackageId>AI.Agents.Interop</PackageId>
-    <Version>0.1.0-preview.1</Version>
+    <Version>0.2.0-preview.1</Version>
     <Description>Adapters between AI.LLM agents (ReAct, PlanningAgent, attributed tools) and AI.Agents.Contracts: tool sets, model port, effect gate, IEngine. Preview: the API may change.</Description>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
