@@ -176,6 +176,7 @@ namespace AI.Agents.Interop.Models
         public static AI.LLM.Core.Models.Common.Requests.GenerateSettings ToSettings(this AI.Agents.Contracts.Models.ModelAsk ask, AI.LLM.Core.Models.Common.Requests.GenerateSettings? baseSettings = null) { }
         public static AI.Agents.Contracts.Tools.ToolSpec ToSpec(this AI.LLM.Core.Models.Common.ToolCalling.ToolDefinition definition) { }
         public static AI.Agents.Contracts.Tools.ToolCall ToToolCall(this AI.LLM.Core.Models.Common.ToolCalling.ToolCall call) { }
+        public static AI.Agents.Contracts.Models.ModelUsage? ToUsage(this AI.LLM.Agents.AgentUsage? usage) { }
         public static AI.Agents.Contracts.Models.ModelUsage? ToUsage(this AI.LLM.Core.Models.Common.Responses.Usage? usage) { }
     }
     public static class ModelTranslationTable

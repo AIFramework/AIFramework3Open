@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using AI.Agents.Contracts.Models;
 using AI.Agents.Contracts.Tools;
+using AI.LLM.Agents;
 using AI.LLM.Clients.Base;
 using AI.LLM.Infrastructure.Resilience;
 using AI.LLM.Core.Models.Common.Messages;
@@ -359,23 +360,33 @@ public static partial class ModelTranslation
         if (usage == null)
             return null;
 
-        decimal? cost = Cost(usage.Cost);
-        if (usage.PromptTokens == 0 && usage.CompletionTokens == 0 && cost == null)
-            return null;
-
-        return new ModelUsage
-        {
-            InputTokens = usage.PromptTokens,
-            OutputTokens = usage.CompletionTokens,
-            CachedInputTokens = Reported(usage.CachedTokens),
-            ReasoningTokens = Reported(usage.ReasoningTokens),
-            Cost = cost,
-        };
+        return Spent(usage.PromptTokens, usage.CompletionTokens, usage.CachedTokens, usage.ReasoningTokens, Cost(usage.Cost));
     }
+
+    /// <summary>Сумма расхода агента старой формы в расход контракта: тот же перевод, что у расхода одного ответа.</summary>
+    /// <param name="usage">Расход агента.</param>
+    /// <returns>Расход; <see langword="null"/>, если его нет или в нем одни нули без стоимости.</returns>
+    public static ModelUsage? ToUsage(this AgentUsage? usage) =>
+        usage == null
+            ? null
+            : Spent(usage.PromptTokens, usage.CompletionTokens, usage.CachedTokens, usage.ReasoningTokens, usage.TotalCost);
+
+    /// <summary>Единственное место, где счетчики старой формы становятся расходом контракта.</summary>
+    private static ModelUsage? Spent(int input, int output, int cached, int reasoning, decimal? cost) =>
+        input == 0 && output == 0 && cost == null
+            ? null
+            : new ModelUsage
+            {
+                InputTokens = input,
+                OutputTokens = output,
+                CachedInputTokens = Reported(cached),
+                ReasoningTokens = Reported(reasoning),
+                Cost = cost,
+            };
 
     /// <summary>Счетчик старой формы: ноль — «не сообщено» (старая форма заполняет несообщенное нулем).</summary>
     /// <param name="tokens">Счетчик из ответа.</param>
-    internal static long? Reported(int tokens) => tokens > 0 ? tokens : null;
+    private static long? Reported(int tokens) => tokens > 0 ? tokens : null;
 
     /// <summary>Вызов инструмента старой формы в вызов контракта.</summary>
     /// <param name="call">Вызов старой формы.</param>

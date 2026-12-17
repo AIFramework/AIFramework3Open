@@ -107,9 +107,9 @@ public sealed partial class ExchangeFormsRatchetTests
 
     /// <summary>
     /// Переводы расхода провайдера в расход контракта (<c>new ModelUsage</c> вне контрактов). Было 2:
-    /// <c>ModelTranslation.ToUsage</c> и <c>PlanningEngineAdapter.Spend</c>.
+    /// <c>ModelTranslation.ToUsage</c> и <c>PlanningEngineAdapter.Spend</c>; стал 1.
     /// </summary>
-    private const int UsageTranslationsThreshold = 2;
+    private const int UsageTranslationsThreshold = 1;
 
     public static TheoryData<Concept> All()
     {

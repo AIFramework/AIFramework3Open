@@ -6,6 +6,14 @@
 
 ## 2026-12-17 — после версии 4.1.0
 
+### Один перевод расхода в расход контракта (Ш2)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `PlanningEngineAdapter` (движок plan) | свой перевод `AgentUsage → ModelUsage` рядом с `ModelTranslation.ToUsage(Usage)` | новый `ModelTranslation.ToUsage(AgentUsage)`; оба перевода — одно место `ModelTranslation` | `UsageTranslationTests` (6 ответов: расход агента из ответа переводится как сам ответ, кэш и рассуждение не теряются); храповик `ExchangeFormsRatchetTests.UsageTranslations` 2 → 1 |
+
+Что изменится в MAS: ничего, числа расхода прежние.
+
 ### Поток SSE: finish_reason «error» и «content_filter» — отказ поставщика, а не обрыв связи (хвост № 195)
 
 | Место | Было | Стало | Эталон |
