@@ -87,4 +87,43 @@ public sealed class SseStreamTests
 
         Assert.Equal(["При", "вет"], chunks.Select(c => c.Content));
     }
+
+    /// <summary>
+    /// E12: <c>null</c> (или не число) в числовом поле кадра — «нет данных», а не обрыв всего потока. Прежде
+    /// <c>GetInt32</c> на <c>null</c> бросал <see cref="InvalidOperationException"/>, ловился только
+    /// <c>JsonException</c>, и пропадал уже полученный текст.
+    /// </summary>
+    public static TheoryData<string> NullNumbers() => new()
+    {
+        """{"choices":[],"usage":{"prompt_tokens":null,"completion_tokens":5,"total_tokens":null}}""",
+        """{"choices":[],"usage":{"prompt_tokens":7,"completion_tokens":5,"prompt_tokens_details":{"cached_tokens":null}}}""",
+        """{"choices":[],"usage":{"prompt_tokens":7,"completion_tokens":5,"completion_tokens_details":{"reasoning_tokens":null}}}""",
+        """{"choices":[],"usage":{"prompt_tokens":"7","completion_tokens":5}}""",
+        """{"choices":[{"delta":{"tool_calls":[{"index":null,"id":"c1","type":"function","function":{"name":"lookup","arguments":"{}"}}]}}]}""",
+        """{"choices":[{"delta":{"tool_calls":[{"index":0,"id":null,"type":null,"function":{"name":null,"arguments":null}}]}}]}""",
+        """{"choices":[{"delta":{"images":[{"type":"image_url","index":null,"image_url":{"url":"data:image/png;base64,AA=="}}]}}]}""",
+    };
+
+    [Theory]
+    [MemberData(nameof(NullNumbers))]
+    public async Task NullNumber_IsNoData_StreamSurvives(string frame)
+    {
+        string body = SseWire.Frames(SseWire.Content("Привет"), frame, SseWire.Content("!", "stop"));
+
+        ChatCompletionsResponse response = await SseWire.Ask(new SseWire().Then(body).Api());
+
+        Assert.Equal("Привет!", response.Choices[0].Message.Content?.ToString());
+    }
+
+    [Fact]
+    public async Task UsageNumbers_AreRead_NullsAreZero()
+    {
+        string body = SseWire.Frames(
+            SseWire.Content("Привет", "stop"),
+            """{"choices":[],"usage":{"prompt_tokens":7,"completion_tokens":5,"total_tokens":null,"prompt_tokens_details":{"cached_tokens":null}}}""");
+
+        Usage usage = (await SseWire.Ask(new SseWire().Then(body).Api())).Usage;
+
+        Assert.Equal<int[]>([7, 5, 0, 0], [usage.PromptTokens, usage.CompletionTokens, usage.TotalTokens, usage.CachedTokens]);
+    }
 }

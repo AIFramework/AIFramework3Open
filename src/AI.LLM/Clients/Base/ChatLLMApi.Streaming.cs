@@ -559,20 +559,16 @@ public partial class ChatLLMApi
                 {
                     var toolDelta = new ToolCallDelta
                     {
-                        Index = tcEl.TryGetProperty("index", out var idxEl) ? idxEl.GetInt32() : 0,
+                        Index = NumberOf(tcEl, "index") ?? 0,
                     };
 
-                    if (tcEl.TryGetProperty("id", out var idEl))
-                        toolDelta.Id = idEl.GetString();
-                    if (tcEl.TryGetProperty("type", out var typeEl2))
-                        toolDelta.Type = typeEl2.GetString();
+                    toolDelta.Id = TextOf(tcEl, "id");
+                    toolDelta.Type = TextOf(tcEl, "type");
 
-                    if (tcEl.TryGetProperty("function", out var fnEl))
+                    if (tcEl.TryGetProperty("function", out var fnEl) && fnEl.ValueKind == JsonValueKind.Object)
                     {
-                        if (fnEl.TryGetProperty("name", out var nameEl))
-                            toolDelta.FunctionName = nameEl.GetString();
-                        if (fnEl.TryGetProperty("arguments", out var argsEl))
-                            toolDelta.ArgumentsFragment = argsEl.GetString();
+                        toolDelta.FunctionName = TextOf(fnEl, "name");
+                        toolDelta.ArgumentsFragment = TextOf(fnEl, "arguments");
                     }
 
                     deltas.Add(toolDelta);
@@ -592,18 +588,12 @@ public partial class ChatLLMApi
                 {
                     var imageInfo = new ImageInfo();
 
-                    if (imageElement.TryGetProperty("type", out var typeEl))
-                        imageInfo.Type = typeEl.GetString();
+                    imageInfo.Type = TextOf(imageElement, "type");
+                    if (NumberOf(imageElement, "index") is int imageIndex)
+                        imageInfo.Index = imageIndex;
 
-                    if (imageElement.TryGetProperty("index", out var indexEl))
-                        imageInfo.Index = indexEl.GetInt32();
-
-                    if (imageElement.TryGetProperty("image_url", out var imageUrlEl))
-                    {
-                        imageInfo.ImageUrl = new ImageUrl();
-                        if (imageUrlEl.TryGetProperty("url", out var urlEl))
-                            imageInfo.ImageUrl.Url = urlEl.GetString();
-                    }
+                    if (imageElement.TryGetProperty("image_url", out var imageUrlEl) && imageUrlEl.ValueKind == JsonValueKind.Object)
+                        imageInfo.ImageUrl = new ImageUrl { Url = TextOf(imageUrlEl, "url") };
 
                     if (imageInfo.ImageUrl?.Url != null)
                     {
@@ -632,14 +622,9 @@ public partial class ChatLLMApi
     {
         var usage = new Usage();
         
-        if (usageElement.TryGetProperty("prompt_tokens", out var promptTokens))
-            usage.PromptTokens = promptTokens.GetInt32();
-        
-        if (usageElement.TryGetProperty("completion_tokens", out var completionTokens))
-            usage.CompletionTokens = completionTokens.GetInt32();
-        
-        if (usageElement.TryGetProperty("total_tokens", out var totalTokens))
-            usage.TotalTokens = totalTokens.GetInt32();
+        usage.PromptTokens = NumberOf(usageElement, "prompt_tokens") ?? 0;
+        usage.CompletionTokens = NumberOf(usageElement, "completion_tokens") ?? 0;
+        usage.TotalTokens = NumberOf(usageElement, "total_tokens") ?? 0;
         
         // Парсим cost с использованием готовой утилиты
         if (usageElement.TryGetProperty("cost", out var costElement) && costElement.ValueKind != JsonValueKind.Null)
@@ -648,21 +633,38 @@ public partial class ChatLLMApi
         // Парсим reasoning_tokens из completion_tokens_details
         if (usageElement.TryGetProperty("completion_tokens_details", out var completionDetails) &&
             completionDetails.ValueKind == JsonValueKind.Object)
-        {
-            if (completionDetails.TryGetProperty("reasoning_tokens", out var reasoningTokens))
-                usage.ReasoningTokens = reasoningTokens.GetInt32();
-        }
+            usage.ReasoningTokens = NumberOf(completionDetails, "reasoning_tokens") ?? 0;
 
         // Парсим cached_tokens из prompt_tokens_details — по ним считается скидка за кеш промпта
         if (usageElement.TryGetProperty("prompt_tokens_details", out var promptDetails) &&
             promptDetails.ValueKind == JsonValueKind.Object)
-        {
-            if (promptDetails.TryGetProperty("cached_tokens", out var cachedTokens))
-                usage.CachedTokens = cachedTokens.GetInt32();
-        }
+            usage.CachedTokens = NumberOf(promptDetails, "cached_tokens") ?? 0;
 
         return usage;
     }
+
+    /// <summary>
+    /// Целое поле кадра; <c>null</c> — нет данных: поля нет, оно <c>null</c> или не целое число. Прежде
+    /// <c>GetInt32</c> на <c>null</c> бросал исключение, которое обрывало весь поток вместе с полученным текстом.
+    /// </summary>
+    private static int? NumberOf(JsonElement element, string name)
+    {
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(name, out JsonElement value)
+            || value.ValueKind == JsonValueKind.Null)
+            return null;
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number))
+            return number;
+
+        Log.Warning("ChatLLMApi: поле {Field} кадра потока — не целое число ({Value}), считаем, что данных нет", name, value.GetRawText());
+        return null;
+    }
+
+    /// <summary>Строковое поле кадра; <c>null</c> — нет данных: поля нет, оно <c>null</c> или не строка.</summary>
+    private static string TextOf(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out JsonElement value)
+            && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 
     /// <summary>
     /// Читает строку из StreamReader со сроком молчания сервера.
