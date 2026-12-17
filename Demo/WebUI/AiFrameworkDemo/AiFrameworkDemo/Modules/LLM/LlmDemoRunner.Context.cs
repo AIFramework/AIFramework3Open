@@ -45,7 +45,7 @@ public static partial class LlmDemoRunner
             ModelName = model,
         };
 
-        var settings = new GenerateSettings { MaxTokens = 512 };
+        var settings = new GenerateSettings(GenerateSettings.Unset) { MaxTokens = 512 };
 
         var client = new LLMWithOpenRouterClient(options);
         var sw = Stopwatch.StartNew();

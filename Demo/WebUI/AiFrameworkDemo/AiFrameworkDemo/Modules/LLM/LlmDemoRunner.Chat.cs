@@ -38,7 +38,7 @@ public static partial class LlmDemoRunner
             Temperature = temp,
         };
 
-        var settings = new GenerateSettings
+        var settings = new GenerateSettings(GenerateSettings.Unset)
         {
             Temperature = temp,
             MaxTokens   = maxTok,

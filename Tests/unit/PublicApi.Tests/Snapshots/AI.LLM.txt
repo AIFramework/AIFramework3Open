@@ -2110,6 +2110,8 @@ namespace AI.LLM.Core.Models.Common.Requests
 {
     public class GenerateSettings
     {
+        public GenerateSettings(AI.LLM.Core.Models.Common.Requests.GenerateSettings.UnsetChoice unset) { }
+        [System.Obsolete(@"Конструктор задает max_tokens = 3012, top_k = 20, min_tokens = 8, repetition_penalty = 1.05, top_p = 0.95, temperature = 0.1: эти значения обрезают ответ на 3012 токенах. Задайте нужное явно — GenerateSettings.With(temperature: …, maxTokens: …), или создайте без умолчаний — new GenerateSettings(GenerateSettings.Unset) { … } или GenerateSettings.ProviderDefaults(). Запрос к модели через порт — ModelAsk (AI.Agents.Contracts.Models). Удаление в 5.0.")]
         public GenerateSettings(double temperature = 0.1, double? repetitionPenalty = 1.05, double? topP = 0.95, int? topK = 20, int? minTokens = 8, int? maxTokens = 3012, string streamId = null, string reasoningEffort = null, string streamMethod = "StreamMessage") { }
         public bool? IncludeReasoning { get; set; }
         public bool? IncludeUsage { get; set; }
@@ -2131,9 +2133,12 @@ namespace AI.LLM.Core.Models.Common.Requests
         public int? TopK { get; set; }
         public int? TopLogprobs { get; set; }
         public double? TopP { get; set; }
+        public static AI.LLM.Core.Models.Common.Requests.GenerateSettings.UnsetChoice Unset { get; }
         public AI.LLM.Core.Models.Common.Requests.GenerateSettings Clone() { }
         public AI.LLM.Core.Models.Common.Requests.GenerateSettings CloneWithStream(string streamId, string streamMethod = null) { }
         public static AI.LLM.Core.Models.Common.Requests.GenerateSettings ProviderDefaults() { }
+        public static AI.LLM.Core.Models.Common.Requests.GenerateSettings With(double? temperature = default, double? topP = default, int? topK = default, double? repetitionPenalty = default, int? minTokens = default, int? maxTokens = default, string reasoningEffort = null) { }
+        public sealed class UnsetChoice { }
     }
     public class JsonSchemaDefinition
     {

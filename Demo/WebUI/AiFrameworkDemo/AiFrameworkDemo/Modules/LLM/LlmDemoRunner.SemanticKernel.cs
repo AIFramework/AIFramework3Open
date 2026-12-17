@@ -119,7 +119,7 @@ public static partial class LlmDemoRunner
             """{"type":"object","properties":{"city":{"type":"string","description":"Название города"}},"required":["city"]}""");
 
         var client = new OpenRouterModelApi(apiKey, model);
-        var settings = new GenerateSettings
+        var settings = new GenerateSettings(GenerateSettings.Unset)
         {
             MaxTokens = 512,
             Tools = [weatherTool],
@@ -183,7 +183,7 @@ public static partial class LlmDemoRunner
             });
             messages.Add(LLMMessage.CreateToolResult(firstCall.Id, weatherResult));
 
-            var finalSettings = new GenerateSettings { MaxTokens = 512 };
+            var finalSettings = new GenerateSettings(GenerateSettings.Unset) { MaxTokens = 512 };
             var finalResponse = client.SendWithContextTextAsync(messages, finalSettings)
                 .GetAwaiter().GetResult();
 

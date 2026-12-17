@@ -169,8 +169,10 @@ public sealed class ModelRequestTests
     [Fact]
     public void Schema_AndMaxTokens_OverBaseSettings()
     {
-        var baseSettings = new GenerateSettings(temperature: 0.7, maxTokens: 500)
+        var baseSettings = new GenerateSettings(GenerateSettings.Unset)
         {
+            Temperature = 0.7,
+            MaxTokens = 500,
             ResponseFormat = ResponseFormat.CreateJsonObject(),
         };
         ModelAsk ask = ModelKit.Ask(ModelKit.Text(MessageRole.User, "q")) with
@@ -196,7 +198,7 @@ public sealed class ModelRequestTests
     public async Task Port_SendsTranslatedRequest()
     {
         var client = new FakeClient();
-        IModelPort port = client.AsModelPort(ModelKit.Capabilities(), new GenerateSettings(temperature: 0.2), new CapturingLog().Logger);
+        IModelPort port = client.AsModelPort(ModelKit.Capabilities(), GenerateSettings.With(temperature: 0.2), new CapturingLog().Logger);
 
         await port.AskAsync(ModelKit.Ask(ModelKit.Text(MessageRole.System, "s"), ModelKit.Text(MessageRole.User, "u")) with
         {

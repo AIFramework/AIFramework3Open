@@ -43,7 +43,7 @@ public class ReplicateClientTests
 
         var response = await client.SendFullAsync(
             [LLMMessage.CreateMessage(Roles.System, "Отвечай кратко"), LLMMessage.CreateMessage(Roles.User, "Скажи привет")],
-            new GenerateSettings { MaxTokens = 32, Temperature = 0 });
+            new GenerateSettings(GenerateSettings.Unset) { MaxTokens = 32, Temperature = 0 });
 
         Assert.Equal("Привет", response.Choices[0].Message.Content.ToString());
         HttpRequestMessage request = handler.Requests[0];

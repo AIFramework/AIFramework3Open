@@ -72,6 +72,7 @@ public sealed class PortEntryBodyTests
     public static TheoryData<Entry> Entries() => new()
     {
         new("контракт", w => ModelPort.Fixed(new LLMBase(w.Api()), Capabilities).AskAsync(Ask())),
+        new("контракт, начальные new(Unset)", w => ModelPort.Fixed(new LLMBase(w.Api()), Capabilities, new GenerateSettings(GenerateSettings.Unset)).AskAsync(Ask())),
         new("контракт, начальные ProviderDefaults()", w => ModelPort.Fixed(new LLMBase(w.Api()), Capabilities, GenerateSettings.ProviderDefaults()).AskAsync(Ask())),
         new("AsLlmClient, null", w => ModelPort.Fixed(new LLMBase(w.Api()), Capabilities).AsLlmClient(Role).SendAsync(Messages(), null!)),
         new("AsLlmClient, ProviderDefaults()", w => ModelPort.Fixed(new LLMBase(w.Api()), Capabilities).AsLlmClient(Role).SendAsync(Messages(), GenerateSettings.ProviderDefaults())),

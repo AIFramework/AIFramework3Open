@@ -115,7 +115,7 @@ public sealed class PlanGenerator
     {
         var messages = BuildMessages(goal, skills, tools, strict);
         var settings = _config.Settings?.Clone()
-            ?? new GenerateSettings(temperature: _config.Temperature, maxTokens: _config.MaxTokens);
+            ?? GenerateSettings.With(temperature: _config.Temperature, maxTokens: _config.MaxTokens, topP: 0.95, topK: 20, minTokens: 8, repetitionPenalty: 1.05);
         settings.ResponseFormat = strict
             ? ResponseFormat.CreateJsonSchema(PlanSchema.Name, PlanSchema.Build(tools.ToolNames))
             : ResponseFormat.CreateJsonObject();

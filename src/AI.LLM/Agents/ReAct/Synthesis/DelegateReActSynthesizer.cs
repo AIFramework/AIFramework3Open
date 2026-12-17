@@ -101,7 +101,7 @@ public sealed class DelegateReActSynthesizer : IReActSynthesizer
         };
 
         ChatCompletionsResponse response = await llm
-            .SendFullAsync(messages, settings ?? new GenerateSettings(temperature: 0.3, maxTokens: 2048), cancellationToken)
+            .SendFullAsync(messages, settings ?? GenerateSettings.With(temperature: 0.3, maxTokens: 2048, topP: 0.95, topK: 20, minTokens: 8, repetitionPenalty: 1.05), cancellationToken)
             .ConfigureAwait(false);
 
         string text = response?.Choices is { Count: > 0 } choices ? choices[0].Message?.Content?.ToString() : null;

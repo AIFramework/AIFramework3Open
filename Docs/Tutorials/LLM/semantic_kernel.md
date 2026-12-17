@@ -73,10 +73,8 @@ var tool = ToolDefinition.Create(
     }
     """);
 
-var settings = new GenerateSettings
-{
-    Tools = new List<ToolDefinition> { tool }
-};
+var settings = GenerateSettings.ProviderDefaults();
+settings.Tools = new List<ToolDefinition> { tool };
 
 var response = await chatApi.SendWithContextAsync(messages, settings);
 

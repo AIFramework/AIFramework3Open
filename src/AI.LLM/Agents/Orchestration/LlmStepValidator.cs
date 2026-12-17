@@ -116,7 +116,7 @@ public sealed class LlmStepValidator : IAsyncStepValidator, IStepJudge
 
     private GenerateSettings Settings()
     {
-        var settings = _settings?.Clone() ?? new GenerateSettings(temperature: 0.0, maxTokens: _structured ? 200 : 16);
+        var settings = _settings?.Clone() ?? GenerateSettings.With(temperature: 0.0, maxTokens: _structured ? 200 : 16, topP: 0.95, topK: 20, minTokens: 8, repetitionPenalty: 1.05);
         if (_structured)
             settings.ResponseFormat = ResponseFormat.CreateJsonSchema("step_verdict", StepVerdict.Schema);
         return settings;

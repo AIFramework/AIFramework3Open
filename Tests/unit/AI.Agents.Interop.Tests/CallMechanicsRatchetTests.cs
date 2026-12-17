@@ -83,9 +83,9 @@ public sealed class CallMechanicsRatchetTests
         // Поля рассуждения запроса выставляются только в сборке ReasoningSettings (ForRequest, ApplyLevel, ApplyObject,
         // Assign): копия полей рядом поставила бы effort вместе с max_tokens (400 у провайдера). Было 5 (ChatLLMApi.Validate,
         // ModelTranslation.SetReasoning, SendDataLLM, адаптер Semantic Kernel, LLMBase). Присваивание параметра конструктора
-        // GenerateSettings — вход, а не сборка, и в счет не входит.
+        // GenerateSettings и фабрики GenerateSettings.With — вход, а не сборка, и в счет не входит.
         new("reasoning-fields",
-            @"\b(ReasoningSettings|ReasoningEffort|MaxReasoningTokens|Effort|Exclude)\s*=(?![=>])(?!\s*reasoningEffort;)|new ReasoningSettings\s*\{",
+            @"\b(ReasoningSettings|ReasoningEffort|MaxReasoningTokens|Effort|Exclude)\s*=(?![=>])(?!\s*reasoningEffort[;,])|new ReasoningSettings\s*\{",
             Threshold: 0, Home: "src/AI.LLM/Core/Models/Common/Requests/ReasoningSendData.cs",
             Scope: ["src/AI.LLM", "src/AI.Agents.Interop"]),
     ];

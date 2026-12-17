@@ -6,6 +6,28 @@
 
 ## 2026-12-17 — после версии 4.1.0
 
+### GenerateSettings: конструктор с умолчаниями устарел, создание — с явным выбором (Р-9, реестр № 193)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `new GenerateSettings()`, `new GenerateSettings(temperature: …, maxTokens: …)`, `new GenerateSettings { … }` | молча заполняли `temperature 0.1`, `repetition_penalty 1.05`, `top_p 0.95`, `top_k 20`, `min_tokens 8`, `max_tokens 3012` | значения те же, тело запроса то же байт в байт; конструктор помечен `[Obsolete]` (CS0618), сообщение называет переход | `GenerateSettingsDefaultsTests.FormerConstructor_SendsFormerBody_ByteForByte` (эталон снят с провода до правки) |
+| новый `new GenerateSettings(GenerateSettings.Unset) { … }` | — | явный выбор «ничего не задано», инициализатор задаёт нужное; уходит только заданное | `Unset_WithInitializer_SendsOnlyInitialized`, `NothingSet_SendsNoGenerationFields` |
+| новый `GenerateSettings.With(temperature:, topP:, topK:, repetitionPenalty:, minTokens:, maxTokens:, reasoningEffort:)` | — | задано только названное, прочее `null` и на провод не уходит; без аргументов — как `ProviderDefaults()` | `With_SendsOnlyWhatIsSet` (6 полей поодиночке), `NothingSet_SendsNoGenerationFields` |
+
+Было → стало в теле запроса:
+
+```
+new GenerateSettings()            {"model":…,"messages":[…],"temperature":0.1,"repetition_penalty":1.05,"top_p":0.95,"top_k":20,"min_tokens":8,"max_tokens":3012,"stream":true}
+GenerateSettings.ProviderDefaults() {"model":…,"messages":[…],"stream":true}
+GenerateSettings.With(maxTokens: 700) {"model":…,"messages":[…],"max_tokens":700,"stream":true}
+```
+
+Как перейти: `new GenerateSettings { MaxTokens = 512 }` → `new GenerateSettings(GenerateSettings.Unset) { MaxTokens = 512 }` или `GenerateSettings.With(maxTokens: 512)`; `new GenerateSettings()` ради «ничего не задано» → `GenerateSettings.ProviderDefaults()`. Кто действительно хочет прежние значения, задаёт их явно: `GenerateSettings.With(temperature: 0.1, topP: 0.95, topK: 20, repetitionPenalty: 1.05, minTokens: 8, maxTokens: 3012)`.
+
+Что изменится в MAS: поведение — ничего; при сборке — предупреждение CS0618 на каждом `new GenerateSettings`. Что изменится в «Коконе» (`TreatWarningsAsErrors`): `ModelSetup.cs:65` `new GenerateSettings { IncludeUsage = true }` станет ошибкой сборки при сдвиге закрепа — замена `new GenerateSettings(GenerateSettings.Unset) { IncludeUsage = true }`. Заодно уйдут `max_tokens 3012` и прочие умолчания, которые «Кокон» сейчас отправляет через начальные настройки порта.
+
+Места самой библиотеки, что звали прежний конструктор (`Agent`, `PlanGenerator`, `LlmStepValidator`, `NativeToolCallPolicy`, `StructuredJsonPolicy`, `DelegateReActSynthesizer`, адаптер настроек Semantic Kernel), переведены на `With(…)` с прежними скрытыми значениями, названными явно (`topP: 0.95, topK: 20, minTokens: 8, repetitionPenalty: 1.05`): тело запроса то же байт в байт (`LibrarySites_KeepFormerBody_WithHiddenValuesNamed`). Убрать ли эти скрытые значения у агентов — отдельное решение владельца. `LlmReranker` и так задавал всё явно. Храповик устаревших обращений остаётся 0.
+
 ### Без настроек — ничего не задано: каждый вход в модель шлёт одно тело (AsLlmClient (а), Ш2)
 
 | Место | Было | Стало | Эталон |

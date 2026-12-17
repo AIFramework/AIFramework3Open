@@ -32,7 +32,7 @@ public sealed class ModelAskSettingsTests
     [Fact]
     public void Reasoning_GoesToReasoningObject_ReplacingPortBudget_WithoutTouchingPortSettings()
     {
-        var portSettings = new GenerateSettings { ReasoningSettings = new ReasoningSettings { MaxTokens = 2000, Exclude = true } };
+        var portSettings = new GenerateSettings(GenerateSettings.Unset) { ReasoningSettings = new ReasoningSettings { MaxTokens = 2000, Exclude = true } };
 
         GenerateSettings settings = (Ask() with { Reasoning = ReasoningLevel.Minimal }).ToSettings(portSettings);
 
@@ -50,7 +50,7 @@ public sealed class ModelAskSettingsTests
     [InlineData(ReasoningSupport.MaxTokens)]
     public void PortBudget_And_RequestLevel_NeverReachProviderTogether(ReasoningSupport? supported)
     {
-        var portSettings = new GenerateSettings
+        var portSettings = new GenerateSettings(GenerateSettings.Unset)
         {
             ReasoningSettings = new ReasoningSettings { MaxTokens = 2000 }, ReasoningSupport = supported,
         };
@@ -69,7 +69,7 @@ public sealed class ModelAskSettingsTests
     [Fact]
     public void NullTemperature_KeepsPortSettings()
     {
-        GenerateSettings settings = Ask().ToSettings(new GenerateSettings(temperature: 0.7));
+        GenerateSettings settings = Ask().ToSettings(GenerateSettings.With(temperature: 0.7));
 
         Assert.Equal(0.7, settings.Temperature);
     }
@@ -79,7 +79,7 @@ public sealed class ModelAskSettingsTests
     {
         var lost = new List<string>();
         // Конструктор GenerateSettings заполняет TopP, TopK и прочее значениями по умолчанию: здесь они сняты.
-        var settings = new GenerateSettings
+        var settings = new GenerateSettings(GenerateSettings.Unset)
         {
             Temperature = 0.3, ReasoningEffort = "HIGH", TopP = null, TopK = null, RepetitionPenalty = null, MinTokens = null,
         };
@@ -97,7 +97,7 @@ public sealed class ModelAskSettingsTests
         var lost = new List<string>();
 
         ModelAsk ask = ModelTranslation.ToAsk(
-            [new("user", "q")], new GenerateSettings { ReasoningEffort = "ultra" }, ModelRole.Decide, lost);
+            [new("user", "q")], new GenerateSettings(GenerateSettings.Unset) { ReasoningEffort = "ultra" }, ModelRole.Decide, lost);
 
         Assert.Null(ask.Reasoning);
         Assert.Contains("GenerateSettings.ReasoningEffort", lost);

@@ -64,7 +64,7 @@ public sealed class NativeToolCallPolicy : IReActPolicy
         // Копия, а не общий экземпляр: набор инструментов считается на каждый прогон, а движок
         // рассчитан на несколько одновременных. Правка общих настроек означала бы, что соседний
         // прогон уходит к модели с чужим списком инструментов.
-        GenerateSettings settings = _settings?.Clone() ?? new GenerateSettings(temperature: 0.1, maxTokens: 1200);
+        GenerateSettings settings = _settings?.Clone() ?? GenerateSettings.With(temperature: 0.1, maxTokens: 1200, topP: 0.95, topK: 20, minTokens: 8, repetitionPenalty: 1.05);
         settings.Tools = BuildDefinitions(context.Tools);
         settings.ToolChoice = ToolChoice.Auto();
 

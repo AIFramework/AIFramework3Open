@@ -39,7 +39,7 @@ public static partial class LlmDemoRunner
             Temperature = 0.2,
         };
         var client = new LLMWithOpenRouterClient(options);
-        var settings = new GenerateSettings { Temperature = 0.2, MaxTokens = 800 };
+        var settings = new GenerateSettings(GenerateSettings.Unset) { Temperature = 0.2, MaxTokens = 800 };
 
         // -- Инструменты ------------------------------------------------
         int calcCalls = 0, dateCalls = 0, factCalls = 0;

@@ -75,7 +75,7 @@ public sealed partial class Agent
         if (promptFallback)
             AugmentSystemPromptWithTools(messages);
 
-        var settings = new GenerateSettings(temperature: _config.Temperature, maxTokens: _config.MaxTokens);
+        var settings = GenerateSettings.With(temperature: _config.Temperature, maxTokens: _config.MaxTokens, topP: 0.95, topK: 20, minTokens: 8, repetitionPenalty: 1.05);
 
         if (!promptFallback && _tools is { Count: > 0 })
         {

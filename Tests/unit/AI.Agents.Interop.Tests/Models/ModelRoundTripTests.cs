@@ -87,7 +87,7 @@ public sealed class ModelRoundTripTests
         };
         var log = new CapturingLog();
         ILLMClient outer = inner.AsModelPort(ModelKit.Capabilities(), log: log.Logger).AsLlmClient(ModelRole.Decide, log.Logger);
-        var settings = new GenerateSettings
+        var settings = new GenerateSettings(GenerateSettings.Unset)
         {
             Tools = [ToolDefinition.Create("search", "поиск", Kit.QuerySchema)],
             ToolChoice = ToolChoice.Required(),
@@ -115,7 +115,7 @@ public sealed class ModelRoundTripTests
     [Fact]
     public void Ask_FromOldRequest()
     {
-        var settings = new GenerateSettings
+        var settings = new GenerateSettings(GenerateSettings.Unset)
         {
             Tools = [ToolDefinition.Create("now", "время")],
             ToolChoice = ToolChoice.ForFunction("now"),
@@ -143,7 +143,7 @@ public sealed class ModelRoundTripTests
     [InlineData("required", true, ToolMode.Required)]
     public void ToolChoice_ToToolMode(string? choice, bool tools, ToolMode mode)
     {
-        var settings = new GenerateSettings
+        var settings = new GenerateSettings(GenerateSettings.Unset)
         {
             Tools = tools ? [ToolDefinition.Create("t", "d")] : null,
             ToolChoice = choice switch { "auto" => ToolChoice.Auto(), "none" => ToolChoice.None(), "required" => ToolChoice.Required(), _ => null },
@@ -157,7 +157,7 @@ public sealed class ModelRoundTripTests
     {
         var log = new CapturingLog();
         ILLMClient client = new FakePort().AsLlmClient(ModelRole.Decide, log.Logger);
-        var settings = new GenerateSettings(temperature: 0.3) { TopP = 0.9, ResponseFormat = ResponseFormat.CreateJsonObject() };
+        var settings = new GenerateSettings(GenerateSettings.Unset) { Temperature = 0.3, TopP = 0.9, TopK = 20, ResponseFormat = ResponseFormat.CreateJsonObject() };
 
         for (int i = 0; i < 3; i++)
             await client.SendAsync([new LLMMessage("user", "q")], settings);

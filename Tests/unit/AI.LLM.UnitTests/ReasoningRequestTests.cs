@@ -48,7 +48,7 @@ public sealed class ReasoningRequestTests
         ReasoningSettings? source = Objects[objectCase]();
         string? topLevel = TopLevels[topLevelCase];
         ReasoningSupport? supported = Supports[supportCase];
-        var settings = new GenerateSettings { ReasoningSettings = source, ReasoningEffort = topLevel, ReasoningSupport = supported };
+        var settings = new GenerateSettings(GenerateSettings.Unset) { ReasoningSettings = source, ReasoningEffort = topLevel, ReasoningSupport = supported };
 
         JsonElement body = Body(settings);
         string[] sent = [.. Exclusive.Where(field => Has(body, field))];
@@ -86,7 +86,7 @@ public sealed class ReasoningRequestTests
     [Fact]
     public void ObjectLevel_IsMoreExplicit_ThanTopLevelField()
     {
-        JsonElement body = Body(new GenerateSettings
+        JsonElement body = Body(new GenerateSettings(GenerateSettings.Unset)
         {
             ReasoningSettings = new ReasoningSettings { MaxTokens = 1500 }, ReasoningEffort = "high",
         });
@@ -98,11 +98,11 @@ public sealed class ReasoningRequestTests
     [Fact]
     public void KnownSupport_MovesLevelToTheFormTheModelAccepts()
     {
-        JsonElement openAi = Body(new GenerateSettings
+        JsonElement openAi = Body(new GenerateSettings(GenerateSettings.Unset)
         {
             ReasoningSettings = new ReasoningSettings { Effort = "high" }, ReasoningSupport = ReasoningSupport.TopLevelEffort,
         });
-        JsonElement openRouter = Body(new GenerateSettings
+        JsonElement openRouter = Body(new GenerateSettings(GenerateSettings.Unset)
         {
             ReasoningEffort = "low", ReasoningSupport = ReasoningSupport.Effort | ReasoningSupport.MaxTokens,
         });
@@ -116,11 +116,11 @@ public sealed class ReasoningRequestTests
     [Fact]
     public void Enabled_FollowsTheChosenField_SameForInitializerAndConstructor()
     {
-        bool viaInitializer = Body(new GenerateSettings { ReasoningSettings = new ReasoningSettings { Effort = "high" } })
+        bool viaInitializer = Body(new GenerateSettings(GenerateSettings.Unset) { ReasoningSettings = new ReasoningSettings { Effort = "high" } })
             .GetProperty("reasoning").GetProperty("enabled").GetBoolean();
-        bool viaConstructor = Body(new GenerateSettings { ReasoningSettings = new ReasoningSettings(effort: "high") })
+        bool viaConstructor = Body(new GenerateSettings(GenerateSettings.Unset) { ReasoningSettings = new ReasoningSettings(effort: "high") })
             .GetProperty("reasoning").GetProperty("enabled").GetBoolean();
-        bool none = Body(new GenerateSettings { ReasoningSettings = new ReasoningSettings { Effort = "none" } })
+        bool none = Body(new GenerateSettings(GenerateSettings.Unset) { ReasoningSettings = new ReasoningSettings { Effort = "none" } })
             .GetProperty("reasoning").GetProperty("enabled").GetBoolean();
 
         Assert.True(viaInitializer);

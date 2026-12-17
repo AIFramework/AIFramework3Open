@@ -17,7 +17,7 @@ public static class SettingsAdapter
     public static GenerateSettings FromSKSettings(PromptExecutionSettings skSettings)
     {
         if (skSettings == null)
-            return new GenerateSettings();
+            return GenerateSettings.With(temperature: 0.1, maxTokens: 3012, topP: 0.95, topK: 20, minTokens: 8, repetitionPenalty: 1.05);
 
         if (skSettings is OpenAIPromptExecutionSettings openAiSettings)
         {
@@ -25,10 +25,11 @@ public static class SettingsAdapter
         }
 
         // Базовый PromptExecutionSettings — извлекаем что можем из ExtensionData
-        var gs = new GenerateSettings(
+        var gs = GenerateSettings.With(
             temperature: GetExtensionValue<double>(skSettings, "temperature", 0.1),
             maxTokens: GetExtensionValue<int?>(skSettings, "max_tokens", null),
-            topP: GetExtensionValue<double?>(skSettings, "top_p", null)
+            topP: GetExtensionValue<double?>(skSettings, "top_p", null),
+            topK: 20, minTokens: 8, repetitionPenalty: 1.05
         );
 
         return gs;
@@ -41,7 +42,7 @@ public static class SettingsAdapter
     /// </summary>
     public static OpenAIPromptExecutionSettings ToSKSettings(GenerateSettings gs)
     {
-        gs ??= new GenerateSettings();
+        gs ??= GenerateSettings.With(temperature: 0.1, maxTokens: 3012, topP: 0.95, topK: 20, minTokens: 8, repetitionPenalty: 1.05);
 
         var settings = new OpenAIPromptExecutionSettings
         {
@@ -77,10 +78,11 @@ public static class SettingsAdapter
 
     private static GenerateSettings FromOpenAISettings(OpenAIPromptExecutionSettings s)
     {
-        var gs = new GenerateSettings(
+        var gs = GenerateSettings.With(
             temperature: s.Temperature ?? 0.1,
             topP: s.TopP,
-            maxTokens: s.MaxTokens
+            maxTokens: s.MaxTokens,
+            topK: 20, minTokens: 8, repetitionPenalty: 1.05
         );
 
         gs.LogProbs = s.Logprobs;

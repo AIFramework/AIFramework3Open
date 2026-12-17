@@ -99,7 +99,9 @@ public sealed class ProviderParametersTests
     [Fact]
     public void OldConstructor_KeepsItsValues()
     {
+#pragma warning disable CS0618 // проверяется сам устаревший конструктор
         var settings = new GenerateSettings();
+#pragma warning restore CS0618
 
         Assert.Equal((0.1, 0.95, 20, 8, 3012, 1.05),
             (settings.Temperature, settings.TopP, settings.TopK, settings.MinTokens, settings.MaxTokens, settings.RepetitionPenalty));

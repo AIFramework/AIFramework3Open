@@ -40,7 +40,7 @@ public sealed class LlmReranker : RerankerBase<string, string>
     public LlmReranker(ILLMClient llm, GenerateSettings settings = null)
     {
         _llm = llm ?? throw new ArgumentNullException(nameof(llm));
-        _settings = settings ?? new GenerateSettings(temperature: 0, repetitionPenalty: null, topP: null, topK: null, minTokens: null, maxTokens: 200);
+        _settings = settings ?? GenerateSettings.With(temperature: 0, maxTokens: 200);
     }
 
     /// <inheritdoc />

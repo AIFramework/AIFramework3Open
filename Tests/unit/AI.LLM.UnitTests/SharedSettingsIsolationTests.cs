@@ -19,13 +19,15 @@ public class SharedSettingsIsolationTests
     [Fact]
     public void GenerateSettings_Clone_CopiesEveryFieldAndDetachesLists()
     {
-        var original = new GenerateSettings(temperature: 0.7, maxTokens: 555, streamId: "s-1")
+        var original = new GenerateSettings(GenerateSettings.Unset)
         {
+            Temperature = 0.7,
+            MaxTokens = 555,
             ResponseFormat = ResponseFormat.CreateJsonObject(),
             Modalities = ["text"],
             Tools = [ToolDefinition.Create("a", "инструмент a", "{}")],
             IncludeUsage = true,
-        };
+        }.CloneWithStream("s-1");
 
         GenerateSettings copy = original.Clone();
 
@@ -45,7 +47,7 @@ public class SharedSettingsIsolationTests
     [Fact]
     public void GenerateSettings_CloneWithStream_TurnsStreamingOnWithoutTouchingOriginal()
     {
-        var original = new GenerateSettings(temperature: 0.3, maxTokens: 100);
+        var original = GenerateSettings.With(temperature: 0.3, maxTokens: 100);
         Assert.False(original.Stream);
 
         GenerateSettings streaming = original.CloneWithStream("s-42", "StreamMessage");
@@ -61,7 +63,7 @@ public class SharedSettingsIsolationTests
     [Fact]
     public async Task NativeToolCallPolicy_DecideAsync_DoesNotWriteToolsIntoSharedSettings()
     {
-        var shared = new GenerateSettings(temperature: 0.2, maxTokens: 300);
+        var shared = GenerateSettings.With(temperature: 0.2, maxTokens: 300);
         var llm = new FakeLLMClient()
             .EnqueueFull(FakeLLMClient.WithText("готово"))
             .EnqueueFull(FakeLLMClient.WithText("готово"));
@@ -83,7 +85,7 @@ public class SharedSettingsIsolationTests
     [Fact]
     public async Task NativeToolCallPolicy_DecideAsync_KeepsToolsOfParallelRunsApart()
     {
-        var shared = new GenerateSettings(temperature: 0.2, maxTokens: 300);
+        var shared = GenerateSettings.With(temperature: 0.2, maxTokens: 300);
         var policy = new NativeToolCallPolicy(new FakeLLMClient(), shared);
 
         // Два прогона одного движка с разными наборами — то, ради чего инструменты и считаются
@@ -101,7 +103,7 @@ public class SharedSettingsIsolationTests
     [Fact]
     public async Task StructuredJsonPolicy_DecideAsync_DoesNotWriteResponseFormatIntoSharedSettings()
     {
-        var shared = new GenerateSettings(temperature: 0.0, maxTokens: 400);
+        var shared = GenerateSettings.With(temperature: 0.0, maxTokens: 400);
         var llm = new FakeLLMClient().EnqueueText("""{"thought":"всё ясно","final":"ответ"}""");
 
         var policy = new StructuredJsonPolicy(llm, shared);

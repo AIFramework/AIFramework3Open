@@ -218,7 +218,7 @@ public sealed class StructuredJsonPolicy : IReActPolicy
         return async (system, user, ct) =>
         {
             // Копия: настройки общие на все обращения, а формат ответа доопределяется здесь.
-            GenerateSettings effective = settings?.Clone() ?? new GenerateSettings(temperature: 0.0, maxTokens: 800);
+            GenerateSettings effective = settings?.Clone() ?? GenerateSettings.With(temperature: 0.0, maxTokens: 800, topP: 0.95, topK: 20, minTokens: 8, repetitionPenalty: 1.05);
             if (requestJsonResponseFormat)
                 effective.ResponseFormat ??= ResponseFormat.CreateJsonObject();
 

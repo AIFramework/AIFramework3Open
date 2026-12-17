@@ -143,6 +143,20 @@ public class GenerateSettings
 
     #region Конструктор
 
+    /// <summary>Сообщение устаревшего конструктора: что он задает и на что переходить.</summary>
+    internal const string FormerDefaults =
+        "Конструктор задает max_tokens = 3012, top_k = 20, min_tokens = 8, repetition_penalty = 1.05, top_p = 0.95, " +
+        "temperature = 0.1: эти значения обрезают ответ на 3012 токенах. Задайте нужное явно — " +
+        "GenerateSettings.With(temperature: …, maxTokens: …), или создайте без умолчаний — " +
+        "new GenerateSettings(GenerateSettings.Unset) { … } или GenerateSettings.ProviderDefaults(). Запрос к модели через порт — ModelAsk (AI.Agents.Contracts.Models). " +
+        "Удаление в 5.0.";
+
+    /// <summary>Настройки с умолчаниями прежнего клиента.</summary>
+    /// <remarks>
+    /// Значения прежние, но их провайдер получает, даже если вызывающий их не задавал: ответ обрезается на 3012
+    /// токенах. Новый код задает поля явно (<see cref="With"/>) или не задает ничего (<see cref="ProviderDefaults"/>).
+    /// </remarks>
+    [Obsolete(FormerDefaults)]
     public GenerateSettings(
         double temperature = 0.1,
         double? repetitionPenalty = 1.05,
@@ -177,15 +191,68 @@ public class GenerateSettings
     /// Конструктор оставлен как был ради прямых пользователей, а путь через контракт (<c>ModelAsk</c>) и движки
     /// начинают с этих пустых настроек.
     /// </remarks>
-    public static GenerateSettings ProviderDefaults() => new()
+    public static GenerateSettings ProviderDefaults() => new();
+
+    /// <summary>
+    /// Настройки, в которых задано только названное: незаданное поле — <see langword="null"/> и провайдеру не уходит.
+    /// </summary>
+    /// <param name="temperature">Температура.</param>
+    /// <param name="topP">Nucleus sampling.</param>
+    /// <param name="topK">Top-K sampling.</param>
+    /// <param name="repetitionPenalty">Штраф за повторения.</param>
+    /// <param name="minTokens">Минимум токенов ответа.</param>
+    /// <param name="maxTokens">Предел токенов ответа.</param>
+    /// <param name="reasoningEffort">Уровень размышления.</param>
+    /// <returns>Новый экземпляр. Без аргументов — то же, что <see cref="ProviderDefaults"/>.</returns>
+    /// <example><c>GenerateSettings.With(temperature: 0, maxTokens: 200)</c></example>
+    public static GenerateSettings With(
+        double? temperature = null,
+        double? topP = null,
+        int? topK = null,
+        double? repetitionPenalty = null,
+        int? minTokens = null,
+        int? maxTokens = null,
+        string reasoningEffort = null) =>
+        new()
+        {
+            Temperature = temperature,
+            TopP = topP,
+            TopK = topK,
+            RepetitionPenalty = repetitionPenalty,
+            MinTokens = minTokens,
+            MaxTokens = maxTokens,
+            ReasoningEffort = reasoningEffort,
+        };
+
+    /// <summary>Знак явного выбора «ничего не задано» для конструктора <see cref="GenerateSettings(UnsetChoice)"/>.</summary>
+    public sealed class UnsetChoice
     {
-        Temperature = null,
-        RepetitionPenalty = null,
-        TopP = null,
-        TopK = null,
-        MinTokens = null,
-        MaxTokens = null,
-    };
+        internal UnsetChoice()
+        {
+        }
+    }
+
+    /// <summary>Выбор «ничего не задано»: <c>new GenerateSettings(GenerateSettings.Unset) { IncludeUsage = true }</c>.</summary>
+    public static UnsetChoice Unset { get; } = new();
+
+    /// <summary>
+    /// Настройки, в которых не задано ни одно поле генерации; нужное задается инициализатором. Незаданное поле —
+    /// <see langword="null"/> и провайдеру не уходит.
+    /// </summary>
+    /// <param name="unset">Явный выбор: <see cref="Unset"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="unset"/> — <see langword="null"/>.</exception>
+    /// <example><c>new GenerateSettings(GenerateSettings.Unset) { MaxTokens = 512, IncludeUsage = true }</c></example>
+    public GenerateSettings(UnsetChoice unset)
+        : this()
+    {
+        ArgumentNullException.ThrowIfNull(unset);
+    }
+
+    /// <summary>
+    /// Пустые настройки: ни одно поле генерации не задано. Внутри класса <c>new()</c> выбирает его, снаружи —
+    /// устаревший конструктор с умолчаниями.
+    /// </summary>
+    private GenerateSettings() => StreamMethod = "StreamMessage";
 
     #endregion
 
