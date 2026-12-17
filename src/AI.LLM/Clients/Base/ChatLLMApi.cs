@@ -278,7 +278,7 @@ public partial class ChatLLMApi
         catch (HttpRequestException ex) when (ex.StatusCode is { } status)
         {
             // Клиент отправки сообщил код ответа исключением (прежний ProxyHTTPClient): код не теряем.
-            throw LlmRequestException.FromResponse(status, ex.Message, null, $"Attempt #{attempt}/{maxAttempts}");
+            throw LlmRequestException.FromResponse(status, ex.Message, null, $"Attempt #{attempt}/{maxAttempts}", Retry ?? RetryPolicy.Default);
         }
         catch (Exception ex)
         {

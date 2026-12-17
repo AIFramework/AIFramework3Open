@@ -6,6 +6,15 @@
 
 ## 2026-12-17 — после версии 4.1.0
 
+### Одна таблица кодов ответа (L8, реестр № 196)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `RetryPolicy.IsTransient`, `ApiKeyPool.FailureOf`, `ModelTranslation.FailureOf`, `LlmRequestException.FromResponse` | четыре своих правила по коду: повторимость, вина ключа, вид сбоя порта, текст для человека | все читают `HttpStatusTable` (новый `StatusRule`: смысл, временный ли, вина ключа, текст); решения по каждому коду прежние | `StatusTableTests.EveryConsumer_ReadsTheTable` (коды 100–599), `Rows_AreTheFormerDecisions` (17 строк); храповик `transient-status` расширен на switch по кодам |
+| `LlmRequestException.IsRetryable` при `Retry-After` | срок сверялся с `RetryPolicy.Default.MaxRetryAfter` (60 с), даже у `ChatLLMApi` со своей политикой | новая перегрузка `FromResponse(…, RetryPolicy policy)`: `ChatLLMApi` сверяет со своим `Retry.MaxRetryAfter`; старая перегрузка — с политикой по умолчанию, как прежде | `StatusTableTests.RetryAfter_IsComparedWithCallersPolicy` (4 случая), `ChatLLMApi_PassesItsOwnPolicy` |
+
+Что изменится в MAS: ничего при политике повторов по умолчанию; у клиента со своим `MaxRetryAfter` отказ 429 с долгим `Retry-After` в его пределе становится повторимым (`IsRetryable`).
+
 ### Эмбеддер и реранкер OpenRouter: число попыток — одно правило (E16, реестр № 196)
 
 | Место | Было | Стало | Эталон |

@@ -81,9 +81,9 @@ public sealed record RetryPolicy
     /// <summary>Часы пауз; <see langword="null"/>: <see cref="TimeProvider.System"/>.</summary>
     public TimeProvider? Time { get; init; }
 
-    /// <summary>Временный ли код ответа: 408, 425, 429, 5xx.</summary>
+    /// <summary>Временный ли код ответа (408, 425, 429, 5xx) — по таблице кодов <see cref="HttpStatusTable"/>.</summary>
     /// <param name="status">Код ответа.</param>
-    public static bool IsTransient(HttpStatusCode status) => (int)status is 408 or 425 or 429 or >= 500;
+    public static bool IsTransient(HttpStatusCode status) => HttpStatusTable.Of(status).Transient;
 
     /// <summary>Срок из заголовка <c>Retry-After</c> (секунды или дата); <see langword="null"/>: заголовка нет.</summary>
     /// <param name="header">Заголовок.</param>

@@ -2,6 +2,7 @@ using AI.LLM.API.LLMAPI;
 using AI.LLM.Core.Models.Common.Messages;
 using AI.LLM.Core.Models.Common.Requests;
 using AI.LLM.Infrastructure.Extensions;
+using AI.LLM.Infrastructure.Resilience;
 using AI.LLM.Infrastructure.Http;
 using AI.LLM.Services.Prompts;
 using Newtonsoft.Json;
@@ -36,7 +37,8 @@ public partial class ChatLLMApi
             $"StatusCode: {response.StatusCode}\n" +
             $"IsCancellationRequested: {cancellationToken.IsCancellationRequested}\n" +
             $"Content: {body.TruncateForLogging()}\n" +
-            $"###");
+            $"###",
+            Retry ?? RetryPolicy.Default);
     }
 
     /// <summary>

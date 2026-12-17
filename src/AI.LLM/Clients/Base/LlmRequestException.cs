@@ -20,8 +20,9 @@ public sealed class LlmRequestException : Exception
     public HttpStatusCode? StatusCode { get; }
 
     /// <summary>
-    /// Повтор может помочь: перегрузка, ограничение частоты, сбой сервера, сеть. Ключ, баланс,
-    /// неверный запрос и переполнение окна модели повтором не лечатся.
+    /// Повтор может помочь: перегрузка, ограничение частоты, сбой сервера, сеть (по таблице кодов
+    /// <see cref="HttpStatusTable"/>). Ключ, баланс, неверный запрос и переполнение окна модели повтором не лечатся;
+    /// срок <see cref="RetryAfter"/> длиннее предела политики вызывающего — тоже.
     /// </summary>
     public bool IsRetryable { get; }
 
@@ -52,24 +53,34 @@ public sealed class LlmRequestException : Exception
     /// <param name="body">Тело ответа; обычно <c>{"error":{"message":…}}</c>.</param>
     /// <param name="retryAfter">Заголовок <c>Retry-After</c>; может быть <c>null</c>.</param>
     /// <param name="details">Подробности для журнала: запрос, попытка.</param>
+    /// <remarks>Срок <c>Retry-After</c> сверяется с пределом <see cref="RetryPolicy.Default"/>; свой — перегрузка с политикой.</remarks>
     public static LlmRequestException FromResponse(
-        HttpStatusCode statusCode, string body, RetryConditionHeaderValue retryAfter, string details = null)
+        HttpStatusCode statusCode, string body, RetryConditionHeaderValue retryAfter, string details = null) =>
+        FromResponse(statusCode, body, retryAfter, details, RetryPolicy.Default);
+
+    /// <summary>Ошибка по ответу сервера для вызывающего со своей политикой повторов.</summary>
+    /// <param name="statusCode">Код ответа.</param>
+    /// <param name="body">Тело ответа; обычно <c>{"error":{"message":…}}</c>.</param>
+    /// <param name="retryAfter">Заголовок <c>Retry-After</c>; может быть <c>null</c>.</param>
+    /// <param name="details">Подробности для журнала: запрос, попытка.</param>
+    /// <param name="policy">
+    /// Политика повторов вызывающего: срок <c>Retry-After</c> длиннее ее <see cref="RetryPolicy.MaxRetryAfter"/> — не
+    /// повторимо. Прежде срок всегда сверялся с политикой по умолчанию, даже у клиента со своей.
+    /// </param>
+    public static LlmRequestException FromResponse(
+        HttpStatusCode statusCode, string body, RetryConditionHeaderValue retryAfter, string details, RetryPolicy policy)
     {
+        ArgumentNullException.ThrowIfNull(policy);
         string provider = ProviderMessage(body);
         int code = (int)statusCode;
         bool overflow = IsOverflow(provider) || IsOverflow(body);
         TimeSpan? wait = RetryPolicy.RetryAfterOf(retryAfter);
+        StatusRule rule = HttpStatusTable.Of(statusCode);
         bool retryable = !overflow
-            && RetryPolicy.IsTransient(statusCode)
-            && (wait == null || wait <= RetryPolicy.Default.MaxRetryAfter);
+            && rule.Transient
+            && (wait == null || wait <= policy.MaxRetryAfter);
 
-        string what = overflow ? "Запрос не помещается в окно модели"
-            : code is 401 or 403 ? "Сервер модели отклонил ключ"
-            : code == 402 ? "Не хватает средств на счёте у поставщика модели"
-            : code == 404 ? "Модель или адрес сервера не найдены"
-            : code == 429 ? "Поставщик модели ограничил частоту запросов"
-            : code >= 500 ? "Сервер модели не справился с запросом"
-            : "Сервер модели отклонил запрос";
+        string what = overflow ? "Запрос не помещается в окно модели" : rule.Text;
 
         string message = $"{what} ({code})" + (string.IsNullOrWhiteSpace(provider) ? "." : ": " + provider);
         Exception inner = details == null ? null : new Exception(details);

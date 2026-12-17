@@ -1109,6 +1109,7 @@ namespace AI.LLM.Clients.Base
         public System.Net.HttpStatusCode? StatusCode { get; }
         public static AI.LLM.Clients.Base.LlmRequestException FromClient(System.Exception cause) { }
         public static AI.LLM.Clients.Base.LlmRequestException FromResponse(System.Net.HttpStatusCode statusCode, string body, System.Net.Http.Headers.RetryConditionHeaderValue retryAfter, string details = null) { }
+        public static AI.LLM.Clients.Base.LlmRequestException FromResponse(System.Net.HttpStatusCode statusCode, string body, System.Net.Http.Headers.RetryConditionHeaderValue retryAfter, string details, AI.LLM.Infrastructure.Resilience.RetryPolicy policy) { }
         public static AI.LLM.Clients.Base.LlmRequestException FromStreamFrame(string frame) { }
         public static AI.LLM.Clients.Base.LlmRequestException NoResponse(System.Exception cause, System.Exception details = null) { }
         public static string UpstreamCause(string body) { }
@@ -3033,6 +3034,10 @@ namespace AI.LLM.Infrastructure.Resilience
         Unknown = 2,
         Fatal = 3,
     }
+    public static class HttpStatusTable
+    {
+        public static AI.LLM.Infrastructure.Resilience.StatusRule Of(System.Net.HttpStatusCode status) { }
+    }
     public sealed record KeyCooldowns : System.IEquatable<AI.LLM.Infrastructure.Resilience.KeyCooldowns>
     {
         public KeyCooldowns(System.TimeSpan RateLimit, System.TimeSpan Payment, System.TimeSpan Unauthorized) { }
@@ -3099,6 +3104,23 @@ namespace AI.LLM.Infrastructure.Resilience
         public static System.TimeSpan? RetryAfterOf(System.Net.Http.Headers.RetryConditionHeaderValue? header, System.TimeProvider? time = null) { }
         public static TException WithRetryAfter<TException>(TException error, System.TimeSpan? retryAfter)
             where TException : System.Exception { }
+    }
+    public enum StatusMeaning
+    {
+        Unknown = 0,
+        Network = 1,
+        RateLimit = 2,
+        Access = 3,
+        Refusal = 4,
+        Other = 5,
+    }
+    public sealed record StatusRule : System.IEquatable<AI.LLM.Infrastructure.Resilience.StatusRule>
+    {
+        public StatusRule(AI.LLM.Infrastructure.Resilience.StatusMeaning Meaning, bool Transient, AI.LLM.Infrastructure.Resilience.KeyFailure? Key, string Text) { }
+        public AI.LLM.Infrastructure.Resilience.KeyFailure? Key { get; init; }
+        public AI.LLM.Infrastructure.Resilience.StatusMeaning Meaning { get; init; }
+        public string Text { get; init; }
+        public bool Transient { get; init; }
     }
 }
 namespace AI.LLM.Integration.SemanticKernel.Adapters

@@ -90,16 +90,13 @@ public sealed class ApiKeyPool
     public bool TryLeaseAvailable(out PoolLease<string> lease, IReadOnlyCollection<int>? exclude = null) =>
         _pool.TryLeaseAvailable(out lease, exclude);
 
-    /// <summary>Отказ по ключу по коду ответа: 401/403, 402, 429; прочие коды ключ не винят.</summary>
+    /// <summary>
+    /// Отказ по ключу по коду ответа (401/403, 402, 429; прочие коды ключ не винят) — по таблице кодов
+    /// <see cref="HttpStatusTable"/>.
+    /// </summary>
     /// <param name="status">Код ответа.</param>
     /// <returns>Причина или <see langword="null"/>: ключ ни при чём.</returns>
-    public static KeyFailure? FailureOf(HttpStatusCode status) => (int)status switch
-    {
-        401 or 403 => KeyFailure.Unauthorized,
-        402 => KeyFailure.Payment,
-        429 => KeyFailure.RateLimit,
-        _ => null,
-    };
+    public static KeyFailure? FailureOf(HttpStatusCode status) => HttpStatusTable.Of(status).Key;
 
     /// <summary>Ключ отказал: в карантин по причине.</summary>
     /// <param name="lease">Выданный ключ.</param>

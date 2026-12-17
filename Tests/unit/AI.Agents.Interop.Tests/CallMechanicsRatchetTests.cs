@@ -34,9 +34,12 @@ public sealed class CallMechanicsRatchetTests
         // 3. Повторы: свой разбор Retry-After. Было 3.
         new("retry-after", @"\.Delta is TimeSpan", Threshold: 0, Home: "src/AI.LLM/Infrastructure/Resilience/RetryPolicy.cs"),
 
-        // 3. Повторы: своё правило «временный ли статус». Было 4.
-        new("transient-status", @"(==|!=)\s*HttpStatusCode\.TooManyRequests|\b429 or\b", Threshold: 0,
-            Home: "src/AI.LLM/Infrastructure/Resilience/RetryPolicy.cs"),
+        // 3. Повторы и вид сбоя: свое правило по коду ответа («временный ли», «винит ли ключ», «что значит»), в том
+        // числе switch по кодам. Было 4 до С2б, затем еще 3 (ApiKeyPool, ModelTranslation, LlmRequestException;
+        // реестр № 196) — все читают одну таблицу HttpStatusTable.
+        new("transient-status",
+            @"(==|!=)\s*HttpStatusCode\.TooManyRequests|\b[45]\d\d\s*(or\b|=>)|\bcode (is|==) [45]\d\d|\[[45]\d\d\] = new",
+            Threshold: 0, Home: "src/AI.LLM/Infrastructure/Resilience/HttpStatusTable.cs"),
 
         // 5. HTTP-клиент провайдера: свой HttpClient или обработчик. Было 11.
         new("http-clients", @"new HttpClient\b|new SocketsHttpHandler\b|new HttpClientHandler\b", Threshold: 0,

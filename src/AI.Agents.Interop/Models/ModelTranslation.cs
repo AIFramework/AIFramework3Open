@@ -333,12 +333,12 @@ public static partial class ModelTranslation
         {
             LlmRequestException { IsContextOverflow: true } => LlmFailure.ContextOverflow,
             LlmRequestException { StatusCode: null } => LlmFailure.Network,
-            LlmRequestException { StatusCode: { } code } => (int)code switch
+            LlmRequestException { StatusCode: { } code } => HttpStatusTable.Of(code).Meaning switch
             {
-                408 => LlmFailure.Network,
-                429 => LlmFailure.RateLimit,
-                401 or 402 or 403 => LlmFailure.Access,
-                400 or 404 or 409 or 413 or 422 or 451 => LlmFailure.ProviderRefusal,
+                StatusMeaning.Network => LlmFailure.Network,
+                StatusMeaning.RateLimit => LlmFailure.RateLimit,
+                StatusMeaning.Access => LlmFailure.Access,
+                StatusMeaning.Refusal => LlmFailure.ProviderRefusal,
                 _ => LlmFailure.Other,
             },
             HttpRequestException or TimeoutException or IOException or OperationCanceledException => LlmFailure.Network,
