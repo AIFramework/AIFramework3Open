@@ -78,6 +78,21 @@ public sealed class PlanningAgentBuilder
     /// <summary>Системный промпт исполняющего агента.</summary>
     public PlanningAgentBuilder WithSystemPrompt(string prompt) { _systemPrompt = prompt; return this; }
 
+    /// <summary>
+    /// Без приемки шага: результат шага идет дальше как есть, с исходом <see cref="StepVerdictKind.Skipped"/>.
+    /// Сбой исполнения шага (исключение) по-прежнему ведет на повтор.
+    /// </summary>
+    /// <remarks>
+    /// Без этого вызова построитель, как и прежде, ставит <see cref="DefaultStepValidator"/> (маркеры отказа).
+    /// </remarks>
+    public PlanningAgentBuilder WithoutStepAcceptance()
+    {
+        _validator = NoStepAcceptance.Instance;
+        _asyncValidator = NoStepAcceptance.Instance;
+        _llmValidator = false;
+        return this;
+    }
+
     /// <summary>Кастомный валидатор успешности шага.</summary>
     public PlanningAgentBuilder WithStepValidator(IStepValidator validator) { _validator = validator; return this; }
 

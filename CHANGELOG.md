@@ -6,6 +6,16 @@
 
 ## 2026-12-17 — после версии 4.1.0
 
+### Приёмка шага в движке plan — параметр, по умолчанию выключена (E29, реестр № 207)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `PlanningEngineAdapter` (`plan`) без `acceptance` | работали маркеры отказа (`DefaultStepValidator`): готовый ответ со словом «timeout», «ошибка», «exception», «blocked» отвергался, шаг уходил на повтор и перепланирование | приемки нет: результат шага идет дальше с исходом `StepVerdictKind.Skipped` («не проверялся», не «принят»); сбой исполнения шага по-прежнему ведет на повтор | `EngineAcceptanceTests.NoAcceptanceOption_StepAnswerGoesOn_NoRetry` (4 ответа) |
+| `acceptance: markers` (новое значение) | — | прежние маркеры как явный режим | `MarkersOption_IsExplicitOldMode_StepRetried` |
+| `PlanningAgentBuilder` (AI.LLM) | — | `WithoutStepAcceptance()`; без него построитель, как прежде, ставит `DefaultStepValidator` | — |
+
+Что изменится в MAS: план через движок `plan` без `acceptance` больше не повторяет шаги, чей ответ содержит слова-маркеры; число вызовов модели на такой план меньше. Прежнее поведение — `"acceptance": "markers"`.
+
 ### Матрица моделей: ответ без предела занимает предел ячейки
 
 | Место | Было | Стало | Эталон |

@@ -305,6 +305,13 @@ namespace AI.LLM.Agents.Orchestration
         public System.Threading.Tasks.Task<bool> IsSuccessAsync(AI.LLM.Agents.Planning.PlanStep step, AI.LLM.Agents.AgentResult result, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<AI.LLM.Agents.Orchestration.StepVerdict> JudgeAsync(AI.LLM.Agents.Planning.PlanStep step, AI.LLM.Agents.AgentResult result, System.Threading.CancellationToken cancellationToken = default) { }
     }
+    public sealed class NoStepAcceptance : AI.LLM.Agents.Orchestration.IAsyncStepValidator, AI.LLM.Agents.Orchestration.IStepJudge, AI.LLM.Agents.Orchestration.IStepValidator
+    {
+        public static AI.LLM.Agents.Orchestration.NoStepAcceptance Instance { get; }
+        public bool IsSuccess(AI.LLM.Agents.Planning.PlanStep step, AI.LLM.Agents.AgentResult result) { }
+        public System.Threading.Tasks.Task<bool> IsSuccessAsync(AI.LLM.Agents.Planning.PlanStep step, AI.LLM.Agents.AgentResult result, System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task<AI.LLM.Agents.Orchestration.StepVerdict> JudgeAsync(AI.LLM.Agents.Planning.PlanStep step, AI.LLM.Agents.AgentResult result, System.Threading.CancellationToken cancellationToken = default) { }
+    }
     public sealed class PlanningAgent
     {
         public event System.EventHandler<AI.LLM.Agents.Planning.PlanTree> OnPlanGenerated;
@@ -339,6 +346,7 @@ namespace AI.LLM.Agents.Orchestration
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithStepValidator(AI.LLM.Agents.Orchestration.IStepValidator validator) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithSystemPrompt(string prompt) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithTools(object instance) { }
+        public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithoutStepAcceptance() { }
         public static AI.LLM.Agents.Orchestration.PlanningAgentBuilder Create() { }
     }
     public sealed class PlanningAgentConfig
@@ -401,6 +409,7 @@ namespace AI.LLM.Agents.Orchestration
         public bool FromText { get; init; }
         public bool IsAccepted { get; }
         public AI.LLM.Agents.Orchestration.StepVerdictKind Kind { get; init; }
+        public bool Passes { get; }
         public string Reason { get; init; }
         public static AI.LLM.Agents.Orchestration.StepVerdict Parse(string answer) { }
     }
@@ -411,6 +420,7 @@ namespace AI.LLM.Agents.Orchestration
         Rejected = 2,
         Unparsed = 3,
         NotChecked = 4,
+        Skipped = 5,
     }
 }
 namespace AI.LLM.Agents.Planning

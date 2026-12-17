@@ -19,6 +19,12 @@ public enum StepVerdictKind
 
     /// <summary>Проверять нечем: у шага нет ни критерия готовности, ни описания.</summary>
     NotChecked,
+
+    /// <summary>
+    /// Приемка выключена (<see cref="NoStepAcceptance"/>): шаг идет дальше без проверки. Это не «принят» — исход
+    /// говорит, что проверки не было, и вызывающий видит это в итоге шага.
+    /// </summary>
+    Skipped,
 }
 
 /// <summary>
@@ -56,6 +62,12 @@ public sealed record StepVerdict(StepVerdictKind Kind, string Reason, bool FromT
 
     /// <summary>Шаг принят.</summary>
     public bool IsAccepted => Kind == StepVerdictKind.Accepted;
+
+    /// <summary>
+    /// Шаг идет дальше: принят либо приемка выключена (<see cref="StepVerdictKind.Skipped"/>). Любой другой исход —
+    /// повтор шага, затем перепланирование.
+    /// </summary>
+    public bool Passes => Kind is StepVerdictKind.Accepted or StepVerdictKind.Skipped;
 
     /// <summary>
     /// Разбор ответа модели приемки — единственное место. Ответ по схеме (объект с полем <c>verdict</c>) берется

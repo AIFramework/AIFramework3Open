@@ -21,13 +21,19 @@ internal sealed class EngineOptions
     /// <summary>Значение <see cref="DecisionsKey"/>: структурированный текст.</summary>
     public const string Json = "json";
 
-    /// <summary>Ключ: приемка шага плана, <c>model</c> — моделью роли <c>judge</c> по критерию готовности шага.</summary>
+    /// <summary>
+    /// Ключ: приемка шага плана, <c>model</c> — моделью роли <c>judge</c> по критерию готовности шага,
+    /// <c>markers</c> — по маркерам отказа в ответе. Без ключа приемки нет.
+    /// </summary>
     public const string AcceptanceKey = "acceptance";
 
     /// <summary>Значение <see cref="AcceptanceKey"/>: приемка моделью.</summary>
     public const string Model = "model";
 
-    /// <summary>Приемка шага плана; <see langword="null"/>: без модели (пустой ответ и явный отказ).</summary>
+    /// <summary>Значение <see cref="AcceptanceKey"/>: приемка по маркерам отказа (<c>DefaultStepValidator</c>).</summary>
+    public const string Markers = "markers";
+
+    /// <summary>Приемка шага плана; <see langword="null"/>: без приемки — шаг идет дальше с исходом «не проверялся».</summary>
     public string? Acceptance { get; private init; }
 
     /// <summary>Предел шагов; <see langword="null"/>: как у <c>ReActConfig</c> по умолчанию.</summary>
@@ -78,9 +84,9 @@ internal sealed class EngineOptions
                     break;
 
                 case AcceptanceKey:
-                    if (value is not JsonValue mode || !mode.TryGetValue(out string? how) || how is not Model)
+                    if (value is not JsonValue mode || !mode.TryGetValue(out string? how) || how is not (Model or Markers))
                     {
-                        error = $"{AcceptanceKey}: допустимо «{Model}»";
+                        error = $"{AcceptanceKey}: допустимы «{Model}» и «{Markers}»";
                         return false;
                     }
 

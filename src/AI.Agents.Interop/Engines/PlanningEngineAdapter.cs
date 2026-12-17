@@ -135,10 +135,21 @@ public sealed class PlanningEngineAdapter : IEngine
                 .WithSystemPrompt(input.Context?.Instructions)
                 .WithStepExecutor((step, query, token) => ExecuteStepAsync(step, query, linked, token));
 
-            // Приемка шага моделью — служебный вызов: своя роль (Judge), а не клиент решения хода.
-            if (options.Acceptance == EngineOptions.Model)
-                builder.WithLlmStepValidator(
-                    EngineModels.Acceptance(input, log), EngineModels.Settings(), EngineModels.AcceptanceCapabilities(input).StructuredOutput);
+            // Приемка — параметр, по умолчанию выключена (решение владельца). Моделью — служебный вызов своей
+            // роли (Judge), а не клиент решения хода; маркеры — только явным выбором.
+            switch (options.Acceptance)
+            {
+                case EngineOptions.Model:
+                    builder.WithLlmStepValidator(
+                        EngineModels.Acceptance(input, log), EngineModels.Settings(), EngineModels.AcceptanceCapabilities(input).StructuredOutput);
+                    break;
+                case EngineOptions.Markers:
+                    builder.WithStepValidator(new DefaultStepValidator());
+                    break;
+                default:
+                    builder.WithoutStepAcceptance();
+                    break;
+            }
 
             PlanningAgent agent = builder.Build();
 

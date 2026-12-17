@@ -346,7 +346,7 @@ public sealed class PlanningAgent
 
             verdict = lastResult is null ? null : await JudgeAsync(step, lastResult, ct).ConfigureAwait(false);
 
-            if (verdict?.IsAccepted == true)
+            if (verdict?.Passes == true)
             {
                 var cell = new StepMemoryEntry(step, lastResult!.Answer, true, attempt);
                 await scope.Memory.AddCellAsync(cell).ConfigureAwait(false);
