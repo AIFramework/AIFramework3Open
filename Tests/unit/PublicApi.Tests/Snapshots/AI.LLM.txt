@@ -88,6 +88,7 @@ namespace AI.LLM.Agents
         public AI.LLM.Agents.AgentBuilder WithGuard(AI.LLM.Agents.Guards.IAgentGuard guard) { }
         public AI.LLM.Agents.AgentBuilder WithLLM(AI.LLM.Clients.Base.ChatLLMApi chatApi) { }
         public AI.LLM.Agents.AgentBuilder WithLLM(AI.LLM.Core.Abstractions.ILLMClient llm) { }
+        [System.Obsolete("LLMBase устарел: WithLLM(ChatLLMApi) или WithLLM(ILLMClient). Удаление в 5.0.")]
         public AI.LLM.Agents.AgentBuilder WithLLM(AI.LLM.Services.LLM.LLMBase llm) { }
         public AI.LLM.Agents.AgentBuilder WithMaxIterations(int n) { }
         public AI.LLM.Agents.AgentBuilder WithMaxObservationImages(int n) { }
@@ -329,6 +330,7 @@ namespace AI.LLM.Agents.Orchestration
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithGuard(AI.LLM.Agents.Guards.IAgentGuard guard) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithLLM(AI.LLM.Clients.Base.ChatLLMApi chatApi) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithLLM(AI.LLM.Core.Abstractions.ILLMClient llm) { }
+        [System.Obsolete("LLMBase устарел: WithLLM(ChatLLMApi) или WithLLM(ILLMClient). Удаление в 5.0.")]
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithLLM(AI.LLM.Services.LLM.LLMBase llm) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithLlmStepValidator(AI.LLM.Core.Models.Common.Requests.GenerateSettings settings = null) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithLlmStepValidator(AI.LLM.Core.Abstractions.ILLMClient judge, AI.LLM.Core.Models.Common.Requests.GenerateSettings settings = null) { }
@@ -436,6 +438,7 @@ namespace AI.LLM.Agents.Planning
         public AI.LLM.Agents.Planning.PlanGenerator Build() { }
         public AI.LLM.Agents.Planning.PlanGeneratorBuilder WithLLM(AI.LLM.Clients.Base.ChatLLMApi chatApi) { }
         public AI.LLM.Agents.Planning.PlanGeneratorBuilder WithLLM(AI.LLM.Core.Abstractions.ILLMClient llm) { }
+        [System.Obsolete("LLMBase устарел: WithLLM(ChatLLMApi) или WithLLM(ILLMClient). Удаление в 5.0.")]
         public AI.LLM.Agents.Planning.PlanGeneratorBuilder WithLLM(AI.LLM.Services.LLM.LLMBase llm) { }
         public AI.LLM.Agents.Planning.PlanGeneratorBuilder WithMaxSteps(int n) { }
         public AI.LLM.Agents.Planning.PlanGeneratorBuilder WithMaxTokens(int n) { }
@@ -1068,7 +1071,7 @@ namespace AI.LLM.Agents.Tools.Builtin
 namespace AI.LLM.Clients.Base
 {
     [System.Serializable]
-    public class ChatLLMApi
+    public class ChatLLMApi : AI.LLM.Core.Abstractions.ILLMClient
     {
         public ChatLLMApi(AI.LLM.Infrastructure.Http.IWebAPIClient webApi, string modelName, string prompt = "") { }
         public ChatLLMApi(string apiKey, string modelName, string prompt, System.Collections.Generic.IEnumerable<System.Net.WebProxy> proxies = null) { }
@@ -1083,7 +1086,7 @@ namespace AI.LLM.Clients.Base
         public AI.LLM.API.LLMAPI.SendDataLLM GetSendDataAsync(string text, AI.LLM.Core.Models.Common.Requests.GenerateSettings generateSettings = null, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<AI.LLM.Core.Models.Common.Responses.ChatCompletionsResponse> SendWithContextAsync(System.Collections.Generic.IEnumerable<AI.LLM.Core.Models.Common.Messages.LLMMessage> context, AI.LLM.Core.Models.Common.Requests.GenerateSettings generateSettings = null, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<AI.LLM.Core.Models.Common.Responses.ChatCompletionsResponse> SendWithContextAsync(System.Collections.Generic.IEnumerable<AI.LLM.Core.Models.Common.Messages.LLMMessage> context, AI.LLM.Core.Models.Common.Requests.GenerateSettings generateSettings, System.Action<AI.LLM.Core.Models.Common.Responses.LLMStreamChunk> onChunk, System.Threading.CancellationToken cancellationToken = default) { }
-        [System.Runtime.CompilerServices.AsyncIteratorStateMachine(typeof(AI.LLM.Clients.Base.ChatLLMApi.<SendWithContextStreamAsync>d__54))]
+        [System.Runtime.CompilerServices.AsyncIteratorStateMachine(typeof(AI.LLM.Clients.Base.ChatLLMApi.<SendWithContextStreamAsync>d__58))]
         public System.Collections.Generic.IAsyncEnumerable<AI.LLM.Core.Models.Common.Responses.LLMStreamChunk> SendWithContextStreamAsync(System.Collections.Generic.IEnumerable<AI.LLM.Core.Models.Common.Messages.LLMMessage> context, AI.LLM.Core.Models.Common.Requests.GenerateSettings generateSettings = null, [System.Runtime.CompilerServices.EnumeratorCancellation] System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<string> SendWithContextTextAsync(System.Collections.Generic.IEnumerable<AI.LLM.Core.Models.Common.Messages.LLMMessage> context, AI.LLM.Core.Models.Common.Requests.GenerateSettings generateSettings = null, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<AI.LLM.Core.Models.Common.Responses.ChatCompletionsResponse> SendWithoutContextAsync(string text, AI.LLM.Core.Models.Common.Requests.GenerateSettings generateSettings = null, System.Threading.CancellationToken cancellationToken = default) { }
@@ -2094,9 +2097,15 @@ namespace AI.LLM.Core.Models.Common.Messages
         [System.Text.Json.Serialization.JsonPropertyName("tool_calls")]
         public System.Collections.Generic.List<AI.LLM.Core.Models.Common.ToolCalling.ToolCall> ToolCalls { get; set; }
         public AI.LLM.Core.Models.Common.Messages.LLMMessage DeepClone() { }
+        [System.Obsolete("Роль перечислением Roles. Форма контракта — ModelMessage с MessageRole (AI.Agents" +
+            ".Contracts.Models); перевод роли — ModelTranslation.ToMessageRole (AI.Agents.Int" +
+            "erop.Models); здесь — new LLMMessage(\"user\", content). Удаление в 5.0.")]
         public static AI.LLM.Core.Models.Common.Messages.LLMMessage CreateMessage(AI.LLM.Core.Models.Common.Messages.Roles role, string content) { }
         public static AI.LLM.Core.Models.Common.Messages.LLMMessage CreateToolResult(string toolCallId, string content) { }
     }
+    [System.Obsolete("Роль сообщения AI.LLM. Форма контракта — MessageRole (AI.Agents.Contracts.Models)" +
+        "; перевод — ModelTranslation.ToMessageRole (AI.Agents.Interop.Models). Удаление " +
+        "в 5.0.")]
     [System.Serializable]
     public enum Roles : byte
     {
@@ -2566,6 +2575,9 @@ namespace AI.LLM.Core.Models.Common.Responses
         [System.Text.Json.Serialization.JsonPropertyName("total_tokens")]
         public int TotalTokens { get; set; }
     }
+    [System.Obsolete("Не используется. Форма контракта — ModelUsage (AI.Agents.Contracts.Models), стоим" +
+        "ость — ModelUsage.Cost; перевод — ModelTranslation.ToUsage (AI.Agents.Interop.Mo" +
+        "dels). Удаление в 5.0.")]
     public class UsageCost
     {
         public UsageCost() { }
@@ -3382,6 +3394,9 @@ namespace AI.LLM.Services.LLM
         public string ClToken { get; set; }
         public double Prob { get; set; }
     }
+    [System.Obsolete("Клиент модели AI.LLM. Форма контракта — IModelPort (AI.Agents.Contracts.Models); " +
+        "порт над ChatLLMApi — ModelPort.Fixed(api, capabilities) (AI.Agents.Interop.Mode" +
+        "ls). Удаление в 5.0.")]
     public class LLMBase : AI.LLM.Core.Abstractions.ILLMClient
     {
         protected readonly AI.LLM.Services.LLM.LLMOptions _llmOptions;
@@ -3393,6 +3408,9 @@ namespace AI.LLM.Services.LLM
         public System.Threading.Tasks.Task<AI.LLM.Core.Models.Common.Responses.ChatCompletionsResponse> SendToLLMFull(System.Collections.Generic.IEnumerable<AI.LLM.Core.Models.Common.Messages.LLMMessage> messages, AI.LLM.Core.Models.Common.Requests.GenerateSettings generateSettings, System.Action<AI.LLM.Core.Models.Common.Responses.LLMStreamChunk> onChunk, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<int> TokenizeAsync(System.Collections.Generic.IEnumerable<AI.LLM.Core.Models.Common.Messages.LLMMessage> messages, System.Threading.CancellationToken cancellationToken = default) { }
     }
+    [System.Obsolete("Настройки LLMBase. Форма контракта — ModelAsk (AI.Agents.Contracts.Models): темпе" +
+        "ратура и рассуждение — ModelAsk.Temperature и ModelAsk.Reasoning; перевод — Mode" +
+        "lTranslation.ToSettings (AI.Agents.Interop.Models). Удаление в 5.0.")]
     public class LLMOptions
     {
         public LLMOptions() { }
@@ -3407,10 +3425,16 @@ namespace AI.LLM.Services.LLM
         public string SystemPrompt { get; set; }
         public double? Temperature { get; set; }
     }
+    [System.Obsolete("LLMBase с адресом OpenRouter. Форма контракта — IModelPort (AI.Agents.Contracts.M" +
+        "odels); порт над клиентом — ModelPort.Fixed(new OpenRouterModelApi(apiKey, model" +
+        "), capabilities) (AI.Agents.Interop.Models). Удаление в 5.0.")]
     public class LLMWithOpenRouterClient : AI.LLM.Services.LLM.LLMBase
     {
         public LLMWithOpenRouterClient(AI.LLM.Services.LLM.LLMOptions settingsLLM) { }
     }
+    [System.Obsolete("LLMBase с адресом vLLM. Форма контракта — IModelPort (AI.Agents.Contracts.Models)" +
+        "; порт над клиентом — ModelPort.Fixed(new VLLMClient(…), capabilities) (AI.Agent" +
+        "s.Interop.Models). Удаление в 5.0.")]
     public class LLMWithVLLMClient : AI.LLM.Services.LLM.LLMBase
     {
         public LLMWithVLLMClient(AI.LLM.Services.LLM.LLMOptions settingsLLM) { }

@@ -124,8 +124,7 @@ public sealed class LlmStepValidator : IAsyncStepValidator, IStepJudge
 
     private static List<LLMMessage> BuildMessages(string criterion, string answer, bool structured) =>
     [
-        LLMMessage.CreateMessage(
-            Roles.System,
+        new LLMMessage("system",
             "Ты — приёмка результата. Тебе дают КРИТЕРИЙ ГОТОВНОСТИ и РЕЗУЛЬТАТ работы.\n"
             + (structured
                 ? "Ответь объектом JSON: verdict — \"yes\", если результат удовлетворяет критерию, \"no\" — если нет; "
@@ -135,8 +134,7 @@ public sealed class LlmStepValidator : IAsyncStepValidator, IStepJudge
             + "НЕ удовлетворяют."
             + (structured ? "" : " Ничего, кроме одного слова, не пиши.")),
 
-        LLMMessage.CreateMessage(
-            Roles.User,
+        new LLMMessage("user",
             $"КРИТЕРИЙ ГОТОВНОСТИ:\n{criterion}\n\nРЕЗУЛЬТАТ:\n{answer}"),
     ];
 }

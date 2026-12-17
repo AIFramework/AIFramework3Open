@@ -89,7 +89,7 @@ public sealed class ModelClassifier
     private ILogger Logger => _log ?? Log.Logger;
 
     /// <summary>
-    /// Классификатор по старой настройке: <c>ChatLLMApi</c> через <c>LLMBase</c> и порт <see cref="ModelPort.Fixed"/>.
+    /// Классификатор по старой настройке: <c>ChatLLMApi</c> (сам <c>ILLMClient</c>) и порт над ним, как <see cref="ModelPort.Fixed(ChatLLMApi, ModelCapabilities, AI.LLM.Core.Models.Common.Requests.GenerateSettings?, ILogger?)"/>.
     /// Путь перехода с <c>ClassifierWithLLM</c>; повторов и цены хоста у такого порта нет, лучше дать классификатору
     /// порт хоста.
     /// </summary>
@@ -101,7 +101,7 @@ public sealed class ModelClassifier
     public static ModelClassifier FromChatApi(ChatLLMApi api, IEnumerable<string>? classes, string prompt, ILogger? log = null)
     {
         ArgumentNullException.ThrowIfNull(api);
-        IModelPort port = new LLMBase(api).AsModelPort(
+        IModelPort port = api.AsModelPort(
             new ModelCapabilities { ToolCalling = false, Images = false, Audio = false, StructuredOutput = false, Streaming = false },
             settings: null,
             log);

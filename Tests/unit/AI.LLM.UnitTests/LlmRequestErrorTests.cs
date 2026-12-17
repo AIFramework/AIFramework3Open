@@ -26,7 +26,7 @@ public class LlmRequestErrorTests
         var web = new ScriptedWebClient(Response(HttpStatusCode.Unauthorized, """{"error":{"message":"No auth credentials found","code":401}}"""));
         var api = new ChatLLMApi(web, "модель");
 
-        var error = await Assert.ThrowsAsync<LlmRequestException>(() => api.SendWithContextAsync([LLMMessage.CreateMessage(Roles.User, "вопрос")]));
+        var error = await Assert.ThrowsAsync<LlmRequestException>(() => api.SendWithContextAsync([new LLMMessage("user", "вопрос")]));
 
         Assert.Equal(1, web.Calls);
         Assert.False(error.IsRetryable);
@@ -55,7 +55,7 @@ public class LlmRequestErrorTests
             Response(HttpStatusCode.TooManyRequests, """{"error":{"message":"Rate limit exceeded"}}""", TimeSpan.Zero));
         var api = new ChatLLMApi(web, "модель");
 
-        var error = await Assert.ThrowsAsync<LlmRequestException>(() => api.SendWithContextAsync([LLMMessage.CreateMessage(Roles.User, "вопрос")]));
+        var error = await Assert.ThrowsAsync<LlmRequestException>(() => api.SendWithContextAsync([new LLMMessage("user", "вопрос")]));
 
         Assert.Equal(3, web.Calls);
         Assert.True(error.IsRetryable);
@@ -83,7 +83,7 @@ public class LlmRequestErrorTests
     public async Task ReActEngine_WithNativeToolCalling_ShowsRequestFailureInsteadOfRetryingFormat()
     {
         var web = new ScriptedWebClient(Response(HttpStatusCode.PaymentRequired, """{"error":{"message":"Insufficient credits"}}"""));
-        var llm = new LLMBase(new ChatLLMApi(web, "модель"), new LLMOptions { ModelName = "модель" });
+        ILLMClient llm = new ChatLLMApi(web, "модель");
         ReActEngine engine = ReActAgentBuilder.Create()
             .WithNativeToolCalling(llm)
             .WithTool(new FakeReActTool("web_search"))
@@ -106,7 +106,7 @@ public class LlmRequestErrorTests
         const string answer = "data: {\"choices\":[{\"delta\":{\"content\":\"Готово\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
         var web = new ScriptedWebClient(Response(HttpStatusCode.OK, empty), Response(HttpStatusCode.OK, empty), Response(HttpStatusCode.OK, empty),
             Response(HttpStatusCode.OK, answer));
-        var llm = new LLMBase(new ChatLLMApi(web, "модель"), new LLMOptions { ModelName = "модель" });
+        ILLMClient llm = new ChatLLMApi(web, "модель");
         ReActEngine engine = ReActAgentBuilder.Create()
             .WithNativeToolCalling(llm)
             .WithTool(new FakeReActTool("web_search"))
@@ -119,17 +119,24 @@ public class LlmRequestErrorTests
         Assert.Equal("Готово", result.Answer);
     }
 
-    [Fact]
-    public async Task LLMBase_SendFullAsync_PassesStreamChunksWhileCollectingAnswer()
+    public static TheoryData<string> Clients() => ["ChatLLMApi", "LLMBase"];
+
+    /// <summary>Проводной клиент и устаревший адаптер LLMBase отдают кадры потока одинаково.</summary>
+    [Theory]
+    [MemberData(nameof(Clients))]
+    public async Task Client_SendFullAsync_PassesStreamChunksWhileCollectingAnswer(string kind)
     {
         const string sse = "data: {\"choices\":[{\"delta\":{\"content\":\"При\"}}]}\n\n"
             + "data: {\"choices\":[{\"delta\":{\"content\":\"вет\"}}]}\n\n"
             + "data: [DONE]\n\n";
         var web = new ScriptedWebClient(Response(HttpStatusCode.OK, sse));
-        ILLMClient llm = new LLMBase(new ChatLLMApi(web, "модель"), new LLMOptions { ModelName = "модель" });
+        var api = new ChatLLMApi(web, "модель");
+#pragma warning disable CS0618 // устаревший адаптер проверяется намеренно
+        ILLMClient llm = kind == "LLMBase" ? new LLMBase(api, new LLMOptions { ModelName = "модель" }) : api;
+#pragma warning restore CS0618
         var chunks = new List<string>();
 
-        var response = await llm.SendFullAsync([LLMMessage.CreateMessage(Roles.User, "вопрос")], null, c => chunks.Add(c.Content));
+        var response = await llm.SendFullAsync([new LLMMessage("user", "вопрос")], null, c => chunks.Add(c.Content));
 
         Assert.Equal(["При", "вет"], chunks.Where(c => c != null));
         Assert.Equal("Привет", response.Choices[0].Message.Content?.ToString());

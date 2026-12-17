@@ -82,17 +82,10 @@ internal sealed class PortLlmClient : ILLMClient
     {
         await foreach (LlmChunk frame in _port.StreamAsync(ask, cancellationToken).ConfigureAwait(false))
         {
-            switch (frame)
-            {
-                case LlmChunk.Text text:
-                    onChunk(new LLMStreamChunk { Content = text.Chunk });
-                    break;
-                case LlmChunk.Reasoning reasoning:
-                    onChunk(new LLMStreamChunk { Reasoning = reasoning.Chunk });
-                    break;
-                case LlmChunk.Final final:
-                    return final.Answer;
-            }
+            if (frame is LlmChunk.Final final)
+                return final.Answer;
+            if (frame.ToStreamChunk() is { } chunk)
+                onChunk(chunk);
         }
 
         throw new InvalidOperationException("Поток порта модели кончился без итогового кадра LlmChunk.Final.");

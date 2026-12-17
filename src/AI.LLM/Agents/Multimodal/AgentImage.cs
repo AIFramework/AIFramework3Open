@@ -35,7 +35,7 @@ public sealed class AgentImage
     internal static LLMMessage UserMessage(string text, IReadOnlyList<AgentImage> images)
     {
         if (images is not { Count: > 0 })
-            return LLMMessage.CreateMessage(Roles.User, text);
+            return new LLMMessage("user", text);
 
         var content = new MessageContent(text);
         foreach (AgentImage image in images)

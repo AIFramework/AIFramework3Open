@@ -36,7 +36,7 @@ public sealed class WireCapture : HttpMessageHandler
     public static async Task<string> BodyOf(GenerateSettings? settings)
     {
         var wire = new WireCapture();
-        await wire.Api().SendWithContextAsync([LLMMessage.CreateMessage(Roles.User, "вопрос")], settings!);
+        await wire.Api().SendWithContextAsync([new LLMMessage("user", "вопрос")], settings!);
         return wire.Bodies.Single();
     }
 }

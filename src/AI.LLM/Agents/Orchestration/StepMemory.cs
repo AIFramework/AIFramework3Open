@@ -48,7 +48,7 @@ public sealed class StepMemory : IAgentMemory
 
         var messages = new List<LLMMessage>
         {
-            LLMMessage.CreateMessage(Roles.System, systemPrompt)
+            new LLMMessage("system", systemPrompt)
         };
 
         var sb = new StringBuilder();
@@ -72,7 +72,7 @@ public sealed class StepMemory : IAgentMemory
         }
 
         sb.Append(query);
-        messages.Add(LLMMessage.CreateMessage(Roles.User, sb.ToString()));
+        messages.Add(new LLMMessage("user", sb.ToString()));
         return messages;
     }
 

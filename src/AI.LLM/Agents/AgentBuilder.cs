@@ -31,10 +31,11 @@ public sealed class AgentBuilder
     public AgentBuilder WithLLM(ILLMClient llm) { _llm = llm; return this; }
 
     /// <summary>Задаёт LLM-клиент через <see cref="LLMBase"/>.</summary>
+    [Obsolete("LLMBase устарел: WithLLM(ChatLLMApi) или WithLLM(ILLMClient). Удаление в 5.0.")]
     public AgentBuilder WithLLM(LLMBase llm) { _llm = llm; return this; }
 
     /// <summary>Задаёт LLM-клиент через <see cref="ChatLLMApi"/>, обернув в <see cref="LLMBase"/>.</summary>
-    public AgentBuilder WithLLM(ChatLLMApi chatApi) { _llm = new LLMBase(chatApi); return this; }
+    public AgentBuilder WithLLM(ChatLLMApi chatApi) { _llm = chatApi; return this; }
 
     /// <summary>Задаёт системный промпт.</summary>
     public AgentBuilder WithSystemPrompt(string prompt) { _config.SystemPrompt = prompt; return this; }

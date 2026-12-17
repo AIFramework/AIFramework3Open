@@ -55,10 +55,11 @@ public sealed class PlanningAgentBuilder
     public PlanningAgentBuilder WithLLM(ILLMClient llm) { _llm = llm; return this; }
 
     /// <summary>LLM-клиент через <see cref="LLMBase"/>.</summary>
+    [Obsolete("LLMBase устарел: WithLLM(ChatLLMApi) или WithLLM(ILLMClient). Удаление в 5.0.")]
     public PlanningAgentBuilder WithLLM(LLMBase llm) { _llm = llm; return this; }
 
     /// <summary>LLM-клиент через <see cref="ChatLLMApi"/>, оборачивается в <see cref="LLMBase"/>.</summary>
-    public PlanningAgentBuilder WithLLM(ChatLLMApi chatApi) { _llm = new LLMBase(chatApi); return this; }
+    public PlanningAgentBuilder WithLLM(ChatLLMApi chatApi) { _llm = chatApi; return this; }
 
     /// <summary>
     /// Начальные настройки запроса плана; без вызова — прежние температура и предел токенов генератора планов

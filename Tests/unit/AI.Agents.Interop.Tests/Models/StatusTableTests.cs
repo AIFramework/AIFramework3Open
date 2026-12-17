@@ -101,7 +101,7 @@ public sealed class StatusTableTests
         };
 
         var error = await Assert.ThrowsAsync<LlmRequestException>(() =>
-            api.SendWithContextAsync([AI.LLM.Core.Models.Common.Messages.LLMMessage.CreateMessage(AI.LLM.Core.Models.Common.Messages.Roles.User, "вопрос")]));
+            api.SendWithContextAsync([new AI.LLM.Core.Models.Common.Messages.LLMMessage("user", "вопрос")]));
 
         Assert.True(error.IsRetryable);
     }

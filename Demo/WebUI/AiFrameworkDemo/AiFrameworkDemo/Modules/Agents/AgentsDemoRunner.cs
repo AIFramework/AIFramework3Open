@@ -7,6 +7,7 @@ using AI.LLM.Agents.Multimodal;
 using AI.LLM.Agents.Orchestration;
 using AI.LLM.Agents.Planning;
 using AI.LLM.Agents.Tools;
+using AI.LLM.Clients.Base;
 using AI.LLM.Clients.OpenRouter;
 using AI.LLM.Core.Models.Common.Responses;
 using AI.LLM.Core.Models.Common.ToolCalling;
@@ -85,12 +86,12 @@ public static class AgentsDemoRunner
         return key;
     }
 
-    private static (LLMBase llm, string model) CreateLLM(
+    private static (ChatLLMApi llm, string model) CreateLLM(
         IReadOnlyDictionary<string, double> p, IReadOnlyDictionary<string, string> tp)
     {
         var apiKey = RequireApiKey(tp);
         var model = GetModel(p);
-        return (new LLMBase(new OpenRouterModelApi(apiKey, model)), model);
+        return (new OpenRouterModelApi(apiKey, model), model);
     }
 
     #region Агент (ReAct)

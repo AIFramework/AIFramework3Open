@@ -29,7 +29,7 @@ public static class ContextExtention
             if (fixedMessages.Count == 0)
             {
                 if (message.Role == "assistant")
-                    fixedMessages.Add(LLMMessage.CreateMessage(Roles.User, " "));
+                    fixedMessages.Add(new LLMMessage("user", " "));
 
                 fixedMessages.Add(message);
             }
@@ -41,11 +41,10 @@ public static class ContextExtention
                 if (prevRole != LLMMessage.ToolRole)
                 {
                     if (message.Role == prevRole)
-                        fixedMessages.Add(LLMMessage.CreateMessage(
-                            message.Role == "assistant" ? Roles.User : Roles.Assistant, ""));
+                        fixedMessages.Add(new LLMMessage(message.Role == "assistant" ? "user" : "assistant", ""));
 
                     if (message.Role == "assistant" && prevRole == "system")
-                        fixedMessages.Add(LLMMessage.CreateMessage(Roles.User, ""));
+                        fixedMessages.Add(new LLMMessage("user", ""));
                 }
 
                 fixedMessages.Add(message);

@@ -10,7 +10,7 @@
 
 ```
 Ваше приложение
-    └─ LLMWithOpenRouterClient (LLMBase)
+    └─ IModelPort (ModelPort.Fixed) или ILLMClient
            └─ OpenRouterModelApi (ChatLLMApi)
                   └─ HTTP POST → https://openrouter.ai/api/v1/chat/completions
 ```
@@ -18,23 +18,19 @@
 - **`ChatLLMApi`** — базовый класс для всех LLM-клиентов. Реализует OpenAI-совместимый
   протокол: отправка `messages`, разбор SSE-стрима, поддержка `tool_calls`.
 - **`OpenRouterModelApi`** — наследник `ChatLLMApi` с предустановленным URL OpenRouter.
-- **`LLMWithOpenRouterClient`** — высокоуровневая обёртка с `LLMOptions`.
+- `ChatLLMApi` реализует `ILLMClient`, поэтому его можно отдать агентам и порту напрямую. Прежние обёртки
+  `LLMBase`, `LLMWithOpenRouterClient` и их настройки `LLMOptions` устарели (удаление в 5.0).
 
 ## Быстрый старт
 
 ```csharp
-using AI.LLM.Services.LLM;
+using AI.LLM.Clients.OpenRouter;
+using AI.LLM.Core.Abstractions;
+using AI.LLM.Core.Models.Common.Requests;
 
-var options = new LLMOptions
-{
-    ApiKey    = "sk-or-...",              // ключ OpenRouter
-    ModelName = "google/gemini-2.0-flash-001",
-    Temperature = 0.7,
-};
+ILLMClient client = new OpenRouterModelApi(apiKey: "sk-or-...", modelName: "google/gemini-2.0-flash-001");
 
-var client = new LLMWithOpenRouterClient(options);
-
-string answer = await client.SendToLLM("Что такое нейронная сеть?");
+string answer = await client.SendAsync("Что такое нейронная сеть?", GenerateSettings.With(temperature: 0.7));
 Console.WriteLine(answer);
 ```
 
@@ -71,7 +67,7 @@ public class MyStreamHandler : IStreamHandler
     public Task<bool> SendAsync(...)    { /* очередной чанк */ }
 }
 
-var client = new LLMWithOpenRouterClient(options, new MyStreamHandler());
+// Обработчик потока передается клиенту провайдера (ChatLLMApi).
 ```
 
 ## Провайдеры

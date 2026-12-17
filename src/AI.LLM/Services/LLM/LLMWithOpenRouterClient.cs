@@ -6,6 +6,7 @@ namespace AI.LLM.Services.LLM;
 /// <summary>
 /// LLM на базе OpenRouter клиента
 /// </summary>
+[Obsolete("LLMBase с адресом OpenRouter. Форма контракта — IModelPort (AI.Agents.Contracts.Models); порт над клиентом — ModelPort.Fixed(new OpenRouterModelApi(apiKey, model), capabilities) (AI.Agents.Interop.Models). Удаление в 5.0.")]
 public class LLMWithOpenRouterClient : LLMBase
 {
     /// <summary>

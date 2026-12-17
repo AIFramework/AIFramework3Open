@@ -73,9 +73,9 @@ public sealed partial class LlmModule
 
         var messages = new List<LLMMessage>(2);
 
-        if (!string.IsNullOrWhiteSpace(system)) messages.Add(LLMMessage.CreateMessage(Roles.System, system));
+        if (!string.IsNullOrWhiteSpace(system)) messages.Add(new LLMMessage("system", system));
 
-        messages.Add(LLMMessage.CreateMessage(Roles.User, text));
+        messages.Add(new LLMMessage("user", text));
 
         ScriptValue answer = ScriptValue.Str(
             await SendAsync(context, messages, temperature, 0, "llm.map").ConfigureAwait(false));

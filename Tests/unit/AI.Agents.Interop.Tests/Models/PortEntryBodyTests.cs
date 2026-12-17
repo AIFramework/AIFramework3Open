@@ -73,12 +73,15 @@ public sealed class PortEntryBodyTests
     {
         new("контракт", w => ModelPort.Fixed(new LLMBase(w.Api()), Capabilities).AskAsync(Ask())),
         new("контракт, начальные new(Unset)", w => ModelPort.Fixed(new LLMBase(w.Api()), Capabilities, new GenerateSettings(GenerateSettings.Unset)).AskAsync(Ask())),
+        new("контракт над ChatLLMApi", w => ModelPort.Fixed(w.Api(), Capabilities).AskAsync(Ask())),
         new("контракт, начальные ProviderDefaults()", w => ModelPort.Fixed(new LLMBase(w.Api()), Capabilities, GenerateSettings.ProviderDefaults()).AskAsync(Ask())),
+        new("контракт, начальные With()", w => ModelPort.Fixed(new LLMBase(w.Api()), Capabilities, GenerateSettings.With()).AskAsync(Ask())),
         new("AsLlmClient, null", w => ModelPort.Fixed(new LLMBase(w.Api()), Capabilities).AsLlmClient(Role).SendAsync(Messages(), null!)),
         new("AsLlmClient, ProviderDefaults()", w => ModelPort.Fixed(new LLMBase(w.Api()), Capabilities).AsLlmClient(Role).SendAsync(Messages(), GenerateSettings.ProviderDefaults())),
         new("AsLlmClient, текст", w => ModelPort.Fixed(new LLMBase(w.Api()), Capabilities).AsLlmClient(Role).SendAsync("вопрос")),
         new("LLMBase, null", w => ((ILLMClient)new LLMBase(w.Api())).SendFullAsync(Messages(), null!)),
         new("ChatLLMApi, null", w => w.Api().SendWithContextAsync(Messages(), null)),
+        new("ChatLLMApi как ILLMClient, null", w => ((ILLMClient)w.Api()).SendFullAsync(Messages(), null)),
     };
 
     [Theory]

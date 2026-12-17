@@ -30,7 +30,8 @@ public sealed partial class ExchangeFormsRatchetTests
     public static readonly Concept[] Concepts =
     [
         // L1. Было 4: перечисление AI.LLM, строки сообщения AI.LLM, перечисление контрактов, AuthorRole Semantic Kernel.
-        new("role", 4,
+        // Ш2: Roles — [Obsolete] (4 → 3). Строки LLMMessage — провод до 5.0; AuthorRole — Ш5 (SK).
+        new("role", 3,
         [
             new("Roles", "src/AI.LLM/Core/Models/Common/Messages/Roles.cs", @"^public enum Roles\b"),
             new("LLMMessage.*Role", "src/AI.LLM/Core/Models/Common/Messages/LLMMessage.cs", @"^public class LLMMessage\b"),
@@ -38,7 +39,8 @@ public sealed partial class ExchangeFormsRatchetTests
             new("AuthorRole (Semantic Kernel)", "src/AI.LLM/Integration/SemanticKernel/Adapters/MessageAdapter.cs", @"^public static class MessageAdapter\b"),
         ]),
 
-        // Сообщение. Было 3: AI.LLM, контракты, ChatMessageContent Semantic Kernel.
+        // Сообщение. Было 3: AI.LLM, контракты, ChatMessageContent Semantic Kernel. LLMMessage — проводной DTO
+        // ChatLLMApi: пометить его — решение владельца (585 обращений при храповике устаревшего 0).
         new("message", 3,
         [
             new("LLMMessage", "src/AI.LLM/Core/Models/Common/Messages/LLMMessage.cs", @"^public class LLMMessage\b"),
@@ -46,8 +48,9 @@ public sealed partial class ExchangeFormsRatchetTests
             new("ChatMessageContent (Semantic Kernel)", "src/AI.LLM/Integration/SemanticKernel/Adapters/MessageAdapter.cs", @"^public static class MessageAdapter\b"),
         ]),
 
-        // L2. Было 5. Вход SendDataLLM и GenerateSettings — способ их создать.
-        new("settings", 5,
+        // L2. Было 5. Вход SendDataLLM и GenerateSettings — способ их создать. Ш2: LLMOptions — [Obsolete] (5 → 4);
+        // GenerateSettings и SendDataLLM — провод, GenerationParametrs — клиенты своего протокола (L14/L16).
+        new("settings", 4,
         [
             new("SendDataLLM", "src/AI.LLM/Core/Models/Common/Requests/SendDataLLM.cs", @"^\s*public SendDataLLM\("),
             new("GenerateSettings", "src/AI.LLM/Core/Models/Common/Requests/GenerateSettings.cs", @"^\s*public GenerateSettings\(|^\s*public static GenerateSettings \w+\("),
@@ -56,7 +59,7 @@ public sealed partial class ExchangeFormsRatchetTests
             new("ModelAsk", "src/AI.Agents.Contracts/Models/ModelAsk.cs", @"^public sealed record ModelAsk\b"),
         ]),
 
-        // L3. Было 3.
+        // L3. Было 3. Перевод кадра — ModelTranslation.ToChunks/ToStreamChunk; LLMStreamChunk — провод до 5.0.
         new("chunk", 3,
         [
             new("LLMStreamChunk", "src/AI.LLM/Core/Models/Common/Responses/LLMStreamChunk.cs", @"^public class LLMStreamChunk\b"),
@@ -71,8 +74,8 @@ public sealed partial class ExchangeFormsRatchetTests
             new("LlmAnswer", "src/AI.Agents.Contracts/Models/LlmAnswer.cs", @"^public sealed record LlmAnswer\b"),
         ]),
 
-        // L4. Было 11.
-        new("usage", 11,
+        // L4. Было 11. Ш2: UsageCost — [Obsolete] (11 → 10); Usage — провод, перевод один (ModelTranslation.ToUsage).
+        new("usage", 10,
         [
             new("Usage", "src/AI.LLM/Core/Models/Common/Responses/Usage.cs", @"^public class Usage\b"),
             new("UsageCost", "src/AI.LLM/Core/Models/Common/Responses/UsageCost.cs", @"^public class UsageCost\b"),

@@ -1,7 +1,7 @@
 ﻿using AI.LLM.Clients.OpenRouter;
 using AI.LLM.Core.Models.Common.Messages;
 using AI.LLM.Core.Models.Common.Requests;
-using AI.LLM.Services.LLM;
+using AI.LLM.Core.Abstractions;
 using AiFrameworkDemo.Core;
 using System.Diagnostics;
 using System.Text;
@@ -38,22 +38,15 @@ public static partial class LlmDemoRunner
             sb.AppendLine($"  [{role}] {Truncate(content, 200)}");
         }
         sb.AppendLine();
-
-        var options = new LLMOptions
-        {
-            ApiKey    = apiKey,
-            ModelName = model,
-        };
-
         var settings = new GenerateSettings(GenerateSettings.Unset) { MaxTokens = 512 };
 
-        var client = new LLMWithOpenRouterClient(options);
+        ILLMClient client = new OpenRouterModelApi(apiKey, model, prompt: null);
         var sw = Stopwatch.StartNew();
 
         string response;
         try
         {
-            response = client.SendToLLM(messages, settings)
+            response = client.SendAsync(messages, settings)
                 .GetAwaiter().GetResult();
         }
         catch (Exception ex)
@@ -84,24 +77,24 @@ public static partial class LlmDemoRunner
         {
             1 => // System + User
             [
-                LLMMessage.CreateMessage(Roles.System, system),
-                LLMMessage.CreateMessage(Roles.User, userMsg),
+                new LLMMessage("system", system),
+                new LLMMessage("user", userMsg),
             ],
 
             2 => // Многоходовой диалог
             [
-                LLMMessage.CreateMessage(Roles.System, system),
-                LLMMessage.CreateMessage(Roles.User, "Привет! Расскажи о себе."),
-                LLMMessage.CreateMessage(Roles.Assistant,
+                new LLMMessage("system", system),
+                new LLMMessage("user", "Привет! Расскажи о себе."),
+                new LLMMessage("assistant",
                     "Привет! Я — языковая модель, специализирующаяся на C# и .NET. " +
                     "Могу помочь с вопросами по платформе, паттернам проектирования, " +
                     "производительности и архитектуре."),
-                LLMMessage.CreateMessage(Roles.User, userMsg),
+                new LLMMessage("user", userMsg),
             ],
 
             _ => // Новый диалог — только user
             [
-                LLMMessage.CreateMessage(Roles.User, userMsg),
+                new LLMMessage("user", userMsg),
             ],
         };
     }

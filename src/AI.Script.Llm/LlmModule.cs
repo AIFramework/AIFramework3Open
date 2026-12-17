@@ -60,9 +60,9 @@ public sealed partial class LlmModule
     {
         var messages = new List<LLMMessage>();
 
-        if (!string.IsNullOrWhiteSpace(system)) messages.Add(LLMMessage.CreateMessage(Roles.System, system));
+        if (!string.IsNullOrWhiteSpace(system)) messages.Add(new LLMMessage("system", system));
 
-        messages.Add(LLMMessage.CreateMessage(Roles.User, prompt));
+        messages.Add(new LLMMessage("user", prompt));
 
         return await SendAsync(context, messages, temperature, max_tokens, "llm.ask").ConfigureAwait(false);
     }

@@ -62,7 +62,7 @@ public class ChatCompletionsResponse
     {
         Choices.Add(new Choice
         {
-            Message = LLMMessage.CreateMessage(Roles.Assistant, content),
+            Message = new LLMMessage("assistant", content),
         });
     }
 }

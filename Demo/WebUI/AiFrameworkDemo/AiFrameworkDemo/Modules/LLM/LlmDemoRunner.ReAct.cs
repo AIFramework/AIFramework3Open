@@ -2,7 +2,7 @@ using AI.LLM.Agents.ReAct;
 using AI.LLM.Agents.ReAct.Tools;
 using AI.LLM.Clients.OpenRouter;
 using AI.LLM.Core.Models.Common.Requests;
-using AI.LLM.Services.LLM;
+using AI.LLM.Core.Abstractions;
 using AiFrameworkDemo.Core;
 using System.Globalization;
 using System.Text;
@@ -30,15 +30,7 @@ public static partial class LlmDemoRunner
         int maxIter   = Math.Clamp(I(p, "maxIterations", 6), 1, 15);
         int policyIdx = I(p, "policy", 0);
         var question  = T(tp, "_question",
-            "Сколько будет 17 * 23, и какой сегодня день недели? Ответь одним предложением.");
-
-        var options = new LLMOptions
-        {
-            ApiKey      = apiKey,
-            ModelName   = model,
-            Temperature = 0.2,
-        };
-        var client = new LLMWithOpenRouterClient(options);
+            "Сколько будет 17 * 23, и какой сегодня день недели? Ответь одним предложением.");        ILLMClient client = new OpenRouterModelApi(apiKey, model, prompt: null);
         var settings = new GenerateSettings(GenerateSettings.Unset) { Temperature = 0.2, MaxTokens = 800 };
 
         // -- Инструменты ------------------------------------------------

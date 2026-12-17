@@ -36,8 +36,8 @@ public sealed class VectorMemory : IAgentMemory, IRecallMemory
 
         return
         [
-            LLMMessage.CreateMessage(Roles.System, systemContent),
-            LLMMessage.CreateMessage(Roles.User, query)
+            new LLMMessage("system", systemContent),
+            new LLMMessage("user", query)
         ];
     }
 

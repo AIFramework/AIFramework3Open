@@ -1,6 +1,7 @@
 using AI.Agents.Contracts.Models;
 using AI.Agents.Contracts.Models.Routing;
 using AI.Agents.Interop.Models.Routing;
+using AI.LLM.Clients.Base;
 using AI.LLM.Core.Abstractions;
 using AI.LLM.Core.Models.Common.Requests;
 using Serilog;
@@ -41,7 +42,21 @@ public static class ModelPort
         return new ClientModelPort(client, capabilities, settings, log);
     }
 
-    /// <summary>То же, что <see cref="Fixed"/>, в виде расширения клиента.</summary>
+    /// <summary>Порт над проводным клиентом одной модели: замена <c>LLMBase</c> (Р-1).</summary>
+    /// <param name="api">Проводной клиент модели.</param>
+    /// <param name="capabilities">Что умеет модель клиента (как у <see cref="Fixed(ILLMClient, ModelCapabilities, GenerateSettings?, ILogger?)"/>).</param>
+    /// <param name="settings">Начальные настройки; <see langword="null"/>: ничего не задано.</param>
+    /// <param name="log">Журнал; <see langword="null"/>: <see cref="Log.Logger"/>.</param>
+    /// <returns>Порт.</returns>
+    /// <example><c>IModelPort port = ModelPort.Fixed(api, capabilities);</c> — <c>api</c>: проводной клиент провайдера.</example>
+    public static IModelPort Fixed(
+        ChatLLMApi api, ModelCapabilities capabilities, GenerateSettings? settings = null, ILogger? log = null)
+    {
+        ArgumentNullException.ThrowIfNull(api);
+        return Fixed((ILLMClient)api, capabilities, settings, log);
+    }
+
+    /// <summary>То же, что <see cref="Fixed(ILLMClient, ModelCapabilities, GenerateSettings?, ILogger?)"/>, в виде расширения клиента.</summary>
     /// <param name="client">Клиент модели.</param>
     /// <param name="capabilities">Что умеет модель клиента.</param>
     /// <param name="settings">Начальные настройки запроса; <see langword="null"/>: <see cref="GenerateSettings.ProviderDefaults"/>.</param>

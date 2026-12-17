@@ -1,6 +1,6 @@
 ﻿using AI.LLM.Clients.OpenRouter;
 using AI.LLM.Core.Models.Common.Requests;
-using AI.LLM.Services.LLM;
+using AI.LLM.Core.Abstractions;
 using AiFrameworkDemo.Core;
 using System.Diagnostics;
 using System.Text;
@@ -30,27 +30,19 @@ public static partial class LlmDemoRunner
         sb.AppendLine("- Запрос");
         sb.AppendLine(message);
         sb.AppendLine();
-
-        var options = new LLMOptions
-        {
-            ApiKey      = apiKey,
-            ModelName   = model,
-            Temperature = temp,
-        };
-
         var settings = new GenerateSettings(GenerateSettings.Unset)
         {
             Temperature = temp,
             MaxTokens   = maxTok,
         };
 
-        var client = new LLMWithOpenRouterClient(options);
+        ILLMClient client = new OpenRouterModelApi(apiKey, model, prompt: null);
         var sw = Stopwatch.StartNew();
 
         string response;
         try
         {
-            response = client.SendToLLM(message, settings)
+            response = client.SendAsync(message, settings)
                 .GetAwaiter().GetResult();
         }
         catch (Exception ex)

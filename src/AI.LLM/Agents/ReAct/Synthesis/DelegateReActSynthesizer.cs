@@ -96,8 +96,8 @@ public sealed class DelegateReActSynthesizer : IReActSynthesizer
     {
         var messages = new List<LLMMessage>
         {
-            LLMMessage.CreateMessage(Roles.System, system),
-            LLMMessage.CreateMessage(Roles.User, user),
+            new LLMMessage("system", system),
+            new LLMMessage("user", user),
         };
 
         ChatCompletionsResponse response = await llm

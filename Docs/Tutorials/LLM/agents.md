@@ -13,7 +13,7 @@ using AI.LLM.Services.LLM;
 
 // 1. Настройка LLM-клиента
 var api = new ChatLLMApi(new BaseLLMServerAPI("https://api.openai.com", "sk-..."), "gpt-4o");
-var llm = new LLMBase(api);
+var llm = api; // ChatLLMApi реализует ILLMClient
 
 // 2. Определение инструмента
 var tools = new MyTools();
@@ -188,7 +188,7 @@ using AI.LLM.Services.LLM;
 
 // LLM
 var api = new ChatLLMApi(new BaseLLMServerAPI("https://api.openai.com", "sk-..."), "gpt-4o");
-var llm = new LLMBase(api);
+var llm = api; // ChatLLMApi реализует ILLMClient
 
 // Инструменты
 var tavilyClient = new TavilyClient("tvly-...");

@@ -1,3 +1,4 @@
+using AI.LLM.Clients.OpenRouter;
 using AI.LLM.Core.Abstractions;
 using AI.LLM.Services.Embeddings.Caching;
 using AI.LLM.Services.Embeddings.OpenRouter;
@@ -57,12 +58,12 @@ public sealed class AtlasContext : IDisposable
 
         if (!string.IsNullOrWhiteSpace(settings.SearchModel))
         {
-            LlmClient = new LLMWithOpenRouterClient(new LLMOptions { ApiKey = key, ModelName = settings.SearchModel, Temperature = 0 });
+            LlmClient = new OpenRouterModelApi(apiKey: key, modelName: settings.SearchModel, prompt: null);
             Llm = new LlmSelector(LlmClient);
         }
 
         if (!string.IsNullOrWhiteSpace(settings.VerdictModel))
-            Judge = new DupJudge(new LLMWithOpenRouterClient(new LLMOptions { ApiKey = key, ModelName = settings.VerdictModel, Temperature = 0 }),
+            Judge = new DupJudge(new OpenRouterModelApi(apiKey: key, modelName: settings.VerdictModel, prompt: null),
                 Path.Combine(AtlasSettings.CacheRoot, "outbound.jsonl"));
     }
 

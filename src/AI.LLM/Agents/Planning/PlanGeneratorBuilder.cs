@@ -37,10 +37,11 @@ public sealed class PlanGeneratorBuilder
     public PlanGeneratorBuilder WithLLM(ILLMClient llm) { _llm = llm; return this; }
 
     /// <summary>Задаёт LLM-клиент через <see cref="LLMBase"/>.</summary>
+    [Obsolete("LLMBase устарел: WithLLM(ChatLLMApi) или WithLLM(ILLMClient). Удаление в 5.0.")]
     public PlanGeneratorBuilder WithLLM(LLMBase llm) { _llm = llm; return this; }
 
     /// <summary>Задаёт LLM-клиент через <see cref="ChatLLMApi"/>, обернув в <see cref="LLMBase"/>.</summary>
-    public PlanGeneratorBuilder WithLLM(ChatLLMApi chatApi) { _llm = new LLMBase(chatApi); return this; }
+    public PlanGeneratorBuilder WithLLM(ChatLLMApi chatApi) { _llm = chatApi; return this; }
 
     /// <summary>Регистрирует экземпляр с [AgentTool] методами для использования в плане.</summary>
     public PlanGeneratorBuilder WithTools(object toolInstance) { _toolInstances.Add(toolInstance); return this; }

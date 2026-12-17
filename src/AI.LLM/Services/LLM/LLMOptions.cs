@@ -5,6 +5,7 @@ namespace AI.LLM.Services.LLM;
 /// <summary>
 /// Настройки для LLM клиента
 /// </summary>
+[Obsolete("Настройки LLMBase. Форма контракта — ModelAsk (AI.Agents.Contracts.Models): температура и рассуждение — ModelAsk.Temperature и ModelAsk.Reasoning; перевод — ModelTranslation.ToSettings (AI.Agents.Interop.Models). Удаление в 5.0.")]
 public class LLMOptions
 {
     /// <summary>

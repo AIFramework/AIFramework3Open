@@ -50,13 +50,13 @@ internal sealed class SseWire : IWebAPIClient
 
     /// <summary>Собранный ответ.</summary>
     public static Task<ChatCompletionsResponse> Ask(ChatLLMApi api) =>
-        api.SendWithContextAsync([LLMMessage.CreateMessage(Roles.User, "вопрос")]);
+        api.SendWithContextAsync([new LLMMessage("user", "вопрос")]);
 
     /// <summary>Кадры по мере прихода.</summary>
     public static async Task<List<LLMStreamChunk>> Stream(ChatLLMApi api)
     {
         var chunks = new List<LLMStreamChunk>();
-        await foreach (LLMStreamChunk chunk in api.SendWithContextStreamAsync([LLMMessage.CreateMessage(Roles.User, "вопрос")]))
+        await foreach (LLMStreamChunk chunk in api.SendWithContextStreamAsync([new LLMMessage("user", "вопрос")]))
             chunks.Add(chunk);
         return chunks;
     }

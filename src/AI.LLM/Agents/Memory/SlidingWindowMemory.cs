@@ -21,13 +21,13 @@ public sealed class SlidingWindowMemory : IAgentMemory
     /// <inheritdoc />
     public async Task<List<LLMMessage>> BuildContextAsync(string query, string systemPrompt)
     {
-        var messages = new List<LLMMessage> { LLMMessage.CreateMessage(Roles.System, systemPrompt) };
+        var messages = new List<LLMMessage> { new LLMMessage("system", systemPrompt) };
 
         await _semaphore.WaitAsync().ConfigureAwait(false);
         try { messages.AddRange(_history); }
         finally { _semaphore.Release(); }
 
-        messages.Add(LLMMessage.CreateMessage(Roles.User, query));
+        messages.Add(new LLMMessage("user", query));
         return messages;
     }
 
@@ -37,8 +37,8 @@ public sealed class SlidingWindowMemory : IAgentMemory
         await _semaphore.WaitAsync().ConfigureAwait(false);
         try
         {
-            _history.Add(LLMMessage.CreateMessage(Roles.User, query));
-            _history.Add(LLMMessage.CreateMessage(Roles.Assistant, answer));
+            _history.Add(new LLMMessage("user", query));
+            _history.Add(new LLMMessage("assistant", answer));
 
             // Удаляем парами (user + assistant), чтобы история не начиналась с ответа ассистента.
             while (_history.Count > _maxMessages && _history.Count >= 2)

@@ -73,12 +73,12 @@ public sealed class SummarizationMemory : IAgentMemory
                 ? systemPrompt
                 : $"{systemPrompt}\n\n### Краткое содержание предыдущего диалога:\n{_summary}";
 
-            messages.Add(LLMMessage.CreateMessage(Roles.System, prompt));
+            messages.Add(new LLMMessage("system", prompt));
             messages.AddRange(_history);
         }
         finally { _semaphore.Release(); }
 
-        messages.Add(LLMMessage.CreateMessage(Roles.User, query));
+        messages.Add(new LLMMessage("user", query));
         return messages;
     }
 
@@ -92,8 +92,8 @@ public sealed class SummarizationMemory : IAgentMemory
         await _semaphore.WaitAsync().ConfigureAwait(false);
         try
         {
-            _history.Add(LLMMessage.CreateMessage(Roles.User, query));
-            _history.Add(LLMMessage.CreateMessage(Roles.Assistant, answer));
+            _history.Add(new LLMMessage("user", query));
+            _history.Add(new LLMMessage("assistant", answer));
 
             bool tooLong = _history.Count > KeptMessages && _history.Sum(m => (long)(m.Content?.ToString()?.Length ?? 0)) > MaxChars;
             if ((_history.Count > _maxMessages || tooLong) && !_compacting)
@@ -204,7 +204,7 @@ public sealed class SummarizationMemory : IAgentMemory
             "факты и решения. Ответь только текстом содержания, без пояснений.\n\n" + sb;
 
         ChatCompletionsResponse response = await _llm
-            .SendFullAsync([LLMMessage.CreateMessage(Roles.User, prompt)])
+            .SendFullAsync([new LLMMessage("user", prompt)])
             .ConfigureAwait(false);
 
         if (response?.Usage != null)

@@ -236,7 +236,7 @@ public sealed partial class Agent
 
         return
         [
-            LLMMessage.CreateMessage(Roles.System, _config.SystemPrompt),
+            new LLMMessage("system", _config.SystemPrompt),
             AgentImage.UserMessage(query.Text, query.Images)
         ];
     }
@@ -287,6 +287,6 @@ public sealed partial class Agent
     {
         var toolBlock = BuildToolPromptBlock(_tools);
         if (messages.Count > 0 && messages[0].Role == LLMMessage.SystemRole)
-            messages[0] = LLMMessage.CreateMessage(Roles.System, messages[0].Content?.ToString() + toolBlock);
+            messages[0] = new LLMMessage("system", messages[0].Content?.ToString() + toolBlock);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace AI.LLM.Core.Models.Common.Responses;
 
+[Obsolete("Не используется. Форма контракта — ModelUsage (AI.Agents.Contracts.Models), стоимость — ModelUsage.Cost; перевод — ModelTranslation.ToUsage (AI.Agents.Interop.Models). Удаление в 5.0.")]
 public class UsageCost
 {
     [JsonPropertyName("input_tokens_cost")]

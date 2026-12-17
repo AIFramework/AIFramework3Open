@@ -9,6 +9,7 @@ namespace AI.LLM.Services.LLM;
 /// <summary>
 /// Базовая логика работы с LLM
 /// </summary>
+[Obsolete("Клиент модели AI.LLM. Форма контракта — IModelPort (AI.Agents.Contracts.Models); порт над ChatLLMApi — ModelPort.Fixed(api, capabilities) (AI.Agents.Interop.Models). Удаление в 5.0.")]
 public class LLMBase : ILLMClient
 {
     private readonly ChatLLMApi _chatLLMApi;

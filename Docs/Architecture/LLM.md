@@ -16,7 +16,7 @@
 | `AI.LLM.Core.Models.Common` | Общая модель обмена: сообщения и их содержимое, запросы (`GenerateSettings`), ответы (`ChatCompletionsResponse`, `Usage`), вызовы инструментов. |
 | `AI.LLM.Core.Models.Providers` | Форматы конкретных поставщиков (OpenRouter, VLLM, Infinity, LocalServer, генерация изображений). |
 | `AI.LLM.Clients` | Клиенты поставщиков поверх общей базы `ChatLLMApi`. |
-| `AI.LLM.Services.LLM` | Готовые обвязки: `LLMBase`, клиенты под конкретных поставщиков, `ClassifierWithLLM`. |
+| `AI.LLM.Services.LLM` | Устаревшие обвязки (`LLMBase`, `LLMWithOpenRouterClient`, `LLMOptions` — удаление в 5.0), `ClassifierWithLLM`. |
 | `AI.LLM.Services.Embeddings` | Эмбеддеры (Infinity, OpenRouter) и базовый `EmbedderServiceBase`. |
 | `AI.LLM.Services.Prompts` | Few-shot (`FewShotManager`) и персональный чат (`PersonaChat`). |
 | `AI.LLM.Agents` | Агент `Agent` (Observe-Reason-Act), его сборка и результат, учёт расходов `AgentUsage`. |
@@ -123,7 +123,7 @@ flowchart TB
 | `Clients/OpenAI/`, `DeepSeek/`, `GoogleAIStudio/`, `Perplexity/`, `VLLM/` | `ChatGptApi`, `DeepSeekApi`, `GoogleAIStudioApi`, `PerplexityModelApi`, `VLLMClient` | Конкретные поставщики поверх `ChatLLMApi`. |
 | `Clients/ImageGeneration/` | `APIImageGenerator`, `SsrfGuardOptions` | Генерация изображений с защитой от SSRF при загрузке по URL. |
 | `Clients/Tavily/` | `TavilyClient` | Веб-поиск (не языковая модель); используется инструментом `TavilySearchTool`. |
-| `Services/LLM/` | `LLMBase` | Основная обвязка `ILLMClient` поверх клиента поставщика. |
+| `Services/LLM/` | `LLMBase` | Устаревшая обвязка `ILLMClient` поверх клиента поставщика: `ChatLLMApi` сам реализует `ILLMClient`, порт — `ModelPort.Fixed(api, capabilities)`. |
 | `Services/LLM/` | `ClassifierWithLLM` | Классификация текста моделью. |
 | `Services/Embeddings/` | `EmbedderServiceBase`, `BaseInfinityEmbedder`, `OpenRouterEmbedder` | Эмбеддинги для векторной памяти и поиска. |
 | `Agents/` | `Agent`, `AgentBuilder`, `AgentResult` | Цикл Observe-Reason-Act, сборка, результат. |

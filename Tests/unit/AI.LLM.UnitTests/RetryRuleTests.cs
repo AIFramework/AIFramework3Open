@@ -107,7 +107,7 @@ public class RetryRuleTests
         var web = new ThrowingWebClient(new HttpRequestException("Ошибка Unauthorized: {}", null, HttpStatusCode.Unauthorized));
         var api = new ChatLLMApi(web, "model-test") { Retry = Fast };
 
-        var error = await Assert.ThrowsAsync<LlmRequestException>(() => api.SendWithContextAsync([LLMMessage.CreateMessage(Roles.User, "вопрос")]));
+        var error = await Assert.ThrowsAsync<LlmRequestException>(() => api.SendWithContextAsync([new LLMMessage("user", "вопрос")]));
 
         Assert.Equal(HttpStatusCode.Unauthorized, error.StatusCode);
         Assert.Equal(1, web.Calls);

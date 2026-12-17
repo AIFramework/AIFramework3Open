@@ -261,7 +261,7 @@ public sealed class SseStreamTests
         var error = await Assert.ThrowsAsync<LlmRequestException>(async () =>
         {
             await foreach (LLMStreamChunk chunk in new SseWire().Then(body).Api().SendWithContextStreamAsync(
-                [AI.LLM.Core.Models.Common.Messages.LLMMessage.CreateMessage(AI.LLM.Core.Models.Common.Messages.Roles.User, "вопрос")]))
+                [new AI.LLM.Core.Models.Common.Messages.LLMMessage("user", "вопрос")]))
                 chunks.Add(chunk.Content);
         });
 

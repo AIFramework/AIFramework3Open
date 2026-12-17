@@ -95,6 +95,42 @@ public static partial class ModelTranslation
         };
     }
 
+    /// <summary>Роль старой формы в роль контракта.</summary>
+    /// <param name="role">Роль.</param>
+    /// <returns>Роль контракта.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Значение вне перечисления.</exception>
+    [Obsolete("Перевод для перехода с Roles; уходит вместе с Roles в 5.0.")]
+    public static MessageRole ToMessageRole(this Roles role) => role switch
+    {
+        Roles.System => MessageRole.System,
+        Roles.User => MessageRole.User,
+        Roles.Assistant => MessageRole.Assistant,
+        Roles.Tool => MessageRole.Tool,
+        _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Роль вне перечисления Roles."),
+    };
+
+    /// <summary>Кадр потока старой формы в кадры контракта: размышление, затем текст; пустое не переводится.</summary>
+    /// <param name="chunk">Кадр.</param>
+    /// <returns>Ноль, один или два кадра.</returns>
+    public static IEnumerable<LlmChunk> ToChunks(this LLMStreamChunk chunk)
+    {
+        ArgumentNullException.ThrowIfNull(chunk);
+        if (!string.IsNullOrEmpty(chunk.Reasoning))
+            yield return new LlmChunk.Reasoning { Chunk = chunk.Reasoning };
+        if (!string.IsNullOrEmpty(chunk.Content))
+            yield return new LlmChunk.Text { Chunk = chunk.Content };
+    }
+
+    /// <summary>Кадр контракта в кадр потока старой формы.</summary>
+    /// <param name="chunk">Кадр.</param>
+    /// <returns>Кадр; <see langword="null"/> для итогового кадра — старая форма отдает итог ответом, а не кадром.</returns>
+    public static LLMStreamChunk? ToStreamChunk(this LlmChunk chunk) => chunk switch
+    {
+        LlmChunk.Text text => new LLMStreamChunk { Content = text.Chunk },
+        LlmChunk.Reasoning reasoning => new LLMStreamChunk { Reasoning = reasoning.Chunk },
+        _ => null,
+    };
+
     /// <summary>Сообщение старой формы в сообщение контракта.</summary>
     /// <param name="message">Сообщение старой формы.</param>
     /// <param name="lost">Куда сложить ключи непереведенных полей; <see langword="null"/>: не собирать.</param>

@@ -127,10 +127,10 @@ public static partial class LlmDemoRunner
 
         var messages = new List<LLMMessage>
         {
-            LLMMessage.CreateMessage(Roles.System,
+            new LLMMessage("system",
                 "Ты — ассистент с доступом к функции get_weather. " +
                 "Используй её для ответов о погоде."),
-            LLMMessage.CreateMessage(Roles.User, message),
+            new LLMMessage("user", message),
         };
 
         sb.AppendLine("- Запрос к модели (с tools)");

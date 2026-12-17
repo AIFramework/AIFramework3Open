@@ -128,7 +128,7 @@ public sealed class ProviderParametersTests
     public async Task Port_SendsNothingUnset_AndLengthStopReachesCallerAsTruncated(bool streaming)
     {
         var web = new RecordingWeb { FinishReason = "length" };
-        IModelPort port = ModelPort.Fixed(new LLMBase(new ChatLLMApi(web, "m")), ModelKit.Capabilities(streaming));
+        IModelPort port = ModelPort.Fixed(new ChatLLMApi(web, "m"), ModelKit.Capabilities(streaming));
 
         LlmAnswer answer = streaming ? await FinalOf(port.StreamAsync(Ask())) : await port.AskAsync(Ask());
 
@@ -142,7 +142,7 @@ public sealed class ProviderParametersTests
     {
         var web = new RecordingWeb { FinishReason = "stop" };
 
-        LlmAnswer answer = await ModelPort.Fixed(new LLMBase(new ChatLLMApi(web, "m")), ModelKit.Capabilities()).AskAsync(Ask());
+        LlmAnswer answer = await ModelPort.Fixed(new ChatLLMApi(web, "m"), ModelKit.Capabilities()).AskAsync(Ask());
 
         Assert.Equal(LlmStatus.Ok, answer.Status);
     }

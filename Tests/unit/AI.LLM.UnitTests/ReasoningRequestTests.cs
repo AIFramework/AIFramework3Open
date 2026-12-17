@@ -147,7 +147,7 @@ public sealed class ReasoningRequestTests
     private static JsonElement Body(GenerateSettings settings)
     {
         var data = new SendDataLLM("model", settings);
-        data.SetMessages([LLMMessage.CreateMessage(Roles.User, "q")]);
+        data.SetMessages([new LLMMessage("user", "q")]);
         return JsonDocument.Parse(data.GetJson()).RootElement.Clone();
     }
 

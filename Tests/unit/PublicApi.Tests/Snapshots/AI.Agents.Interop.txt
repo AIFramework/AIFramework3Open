@@ -141,6 +141,7 @@ namespace AI.Agents.Interop.Models
     {
         public static AI.LLM.Core.Abstractions.ILLMClient AsLlmClient(this AI.Agents.Contracts.Models.IModelPort port, AI.Agents.Contracts.Models.ModelRole role, Serilog.ILogger? log = null) { }
         public static AI.Agents.Contracts.Models.IModelPort AsModelPort(this AI.LLM.Core.Abstractions.ILLMClient client, AI.Agents.Contracts.Models.ModelCapabilities capabilities, AI.LLM.Core.Models.Common.Requests.GenerateSettings? settings = null, Serilog.ILogger? log = null) { }
+        public static AI.Agents.Contracts.Models.IModelPort Fixed(AI.LLM.Clients.Base.ChatLLMApi api, AI.Agents.Contracts.Models.ModelCapabilities capabilities, AI.LLM.Core.Models.Common.Requests.GenerateSettings? settings = null, Serilog.ILogger? log = null) { }
         public static AI.Agents.Contracts.Models.IModelPort Fixed(AI.LLM.Core.Abstractions.ILLMClient client, AI.Agents.Contracts.Models.ModelCapabilities capabilities, AI.LLM.Core.Models.Common.Requests.GenerateSettings? settings = null, Serilog.ILogger? log = null) { }
         [System.Obsolete("Цепочки моделей — частный случай матрицы: ModelPort.Routed(ModelMatrix, portOf, o" +
             "ptions). Этот вызов строит матрицу из цепочек (реестр № 191).")]
@@ -165,16 +166,20 @@ namespace AI.Agents.Interop.Models
         public static AI.Agents.Contracts.Models.LlmAnswer ToAnswer(System.Exception error) { }
         public static AI.Agents.Contracts.Models.LlmAnswer ToAnswer(this AI.LLM.Core.Models.Common.Responses.ChatCompletionsResponse response, System.Collections.Generic.ICollection<string>? lost = null) { }
         public static AI.Agents.Contracts.Models.ModelAsk ToAsk(System.Collections.Generic.IEnumerable<AI.LLM.Core.Models.Common.Messages.LLMMessage> messages, AI.LLM.Core.Models.Common.Requests.GenerateSettings? settings, AI.Agents.Contracts.Models.ModelRole role, System.Collections.Generic.ICollection<string>? lost = null) { }
+        public static System.Collections.Generic.IEnumerable<AI.Agents.Contracts.Models.LlmChunk> ToChunks(this AI.LLM.Core.Models.Common.Responses.LLMStreamChunk chunk) { }
         public static AI.LLM.Core.Models.Common.ToolCalling.ToolDefinition ToDefinition(this AI.Agents.Contracts.Tools.ToolSpec spec) { }
         public static System.Exception? ToException(this AI.Agents.Contracts.Models.LlmAnswer answer) { }
         public static AI.LLM.Core.Models.Common.Messages.LLMMessage ToLlmMessage(this AI.Agents.Contracts.Models.ModelMessage message) { }
         public static System.Collections.Generic.List<AI.LLM.Core.Models.Common.Messages.LLMMessage> ToLlmMessages(System.Collections.Generic.IEnumerable<AI.Agents.Contracts.Models.ModelMessage> messages) { }
         public static AI.LLM.Core.Models.Common.ToolCalling.ToolCall ToLlmToolCall(this AI.Agents.Contracts.Tools.ToolCall call) { }
         public static AI.LLM.Core.Models.Common.Responses.Usage ToLlmUsage(this AI.Agents.Contracts.Models.ModelUsage? usage) { }
+        [System.Obsolete("Перевод для перехода с Roles; уходит вместе с Roles в 5.0.")]
+        public static AI.Agents.Contracts.Models.MessageRole ToMessageRole(this AI.LLM.Core.Models.Common.Messages.Roles role) { }
         public static AI.Agents.Contracts.Models.ModelMessage ToModelMessage(this AI.LLM.Core.Models.Common.Messages.LLMMessage message, System.Collections.Generic.ICollection<string>? lost = null) { }
         public static AI.LLM.Core.Models.Common.Responses.ChatCompletionsResponse ToResponse(this AI.Agents.Contracts.Models.LlmAnswer answer) { }
         public static AI.LLM.Core.Models.Common.Requests.GenerateSettings ToSettings(this AI.Agents.Contracts.Models.ModelAsk ask, AI.LLM.Core.Models.Common.Requests.GenerateSettings? baseSettings = null) { }
         public static AI.Agents.Contracts.Tools.ToolSpec ToSpec(this AI.LLM.Core.Models.Common.ToolCalling.ToolDefinition definition) { }
+        public static AI.LLM.Core.Models.Common.Responses.LLMStreamChunk? ToStreamChunk(this AI.Agents.Contracts.Models.LlmChunk chunk) { }
         public static AI.Agents.Contracts.Tools.ToolCall ToToolCall(this AI.LLM.Core.Models.Common.ToolCalling.ToolCall call) { }
         public static AI.Agents.Contracts.Models.ModelUsage? ToUsage(this AI.LLM.Agents.AgentUsage? usage) { }
         public static AI.Agents.Contracts.Models.ModelUsage? ToUsage(this AI.LLM.Core.Models.Common.Responses.Usage? usage) { }

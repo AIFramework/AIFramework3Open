@@ -224,8 +224,8 @@ public sealed class StructuredJsonPolicy : IReActPolicy
 
             var messages = new List<LLMMessage>
             {
-                LLMMessage.CreateMessage(Roles.System, system),
-                LLMMessage.CreateMessage(Roles.User, user),
+                new LLMMessage("system", system),
+                new LLMMessage("user", user),
             };
 
             return await llm.SendAsync(messages, effective, ct).ConfigureAwait(false);

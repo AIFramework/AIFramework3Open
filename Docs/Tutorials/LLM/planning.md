@@ -31,7 +31,7 @@ using AI.LLM.Agents.Planning;
 using AI.LLM.Clients.OpenRouter;
 using AI.LLM.Services.LLM;
 
-var llm = new LLMBase(new OpenRouterModelApi("sk-...", "openai/gpt-4.1-mini"));
+var llm = new OpenRouterModelApi("sk-...", "openai/gpt-4.1-mini"); // ChatLLMApi реализует ILLMClient
 
 var planner = PlanGeneratorBuilder.Create()
     .WithLLM(llm)

@@ -1,4 +1,5 @@
 using AI.LLM.Core.Abstractions;
+using AI.LLM.Core.Models.Common.Requests;
 using System.Text;
 using System.Text.Json;
 
@@ -24,6 +25,9 @@ public sealed record LlmAnswer(IReadOnlyList<LlmPick> Picks, string Missing, int
 /// </remarks>
 public sealed class LlmSelector(ILLMClient client)
 {
+    /// <summary>Ответ без случайности: температура 0 (прежде её задавали LLMOptions клиента Атласа).</summary>
+    private static GenerateSettings Deterministic => GenerateSettings.With(temperature: 0);
+
     private const int MaxCandidates = 20;
 
     /// <summary>Спрашивает модель.</summary>
@@ -32,7 +36,7 @@ public sealed class LlmSelector(ILLMClient client)
         ArgumentNullException.ThrowIfNull(candidates);
 
         List<SearchHit> shown = [.. candidates.Take(MaxCandidates)];
-        string reply = await client.SendAsync(Prompt(query, shown), cancellationToken: cancellation);
+        string reply = await client.SendAsync(Prompt(query, shown), Deterministic, cancellation);
 
         return Parse(reply, shown, candidates);
     }

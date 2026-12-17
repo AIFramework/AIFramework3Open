@@ -148,7 +148,7 @@ public class NativeToolCallPolicyTests
 
         var query = new ReActQuery(
             "что там с погодой",
-            history: [LLMMessage.CreateMessage(Roles.User, "привет")]);
+            history: [new LLMMessage("user", "привет")]);
 
         await policy.DecideAsync(new ReActPolicyContext
         {

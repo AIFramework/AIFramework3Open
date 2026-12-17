@@ -172,8 +172,8 @@ public partial class ChatLLMApi
     public async Task<ChatCompletionsResponse> SendWithoutContextAsync(string text, GenerateSettings generateSettings = null, CancellationToken cancellationToken = default)
     {
         List<LLMMessage> context = [
-            LLMMessage.CreateMessage(Roles.System, _prompt),
-            LLMMessage.CreateMessage(Roles.User, text)
+            new LLMMessage("system", _prompt),
+            new LLMMessage("user", text)
             ];
 
         return await SendWithContextAsync(context, generateSettings, cancellationToken);
@@ -190,9 +190,9 @@ public partial class ChatLLMApi
     public async Task<ChatCompletionsResponse> SendWithoutContextWithStartAsync(string text, string answerStart, GenerateSettings generateSettings = null, CancellationToken cancellationToken = default)
     {
         List<LLMMessage> context = [
-            LLMMessage.CreateMessage(Roles.System, _prompt),
-            LLMMessage.CreateMessage(Roles.User, text),
-            LLMMessage.CreateMessage(Roles.Assistant, answerStart)
+            new LLMMessage("system", _prompt),
+            new LLMMessage("user", text),
+            new LLMMessage("assistant", answerStart)
             ];
 
         return await SendWithContextAsync(context, generateSettings, cancellationToken);

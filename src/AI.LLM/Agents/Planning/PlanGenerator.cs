@@ -164,8 +164,8 @@ public sealed class PlanGenerator
             new(LLMMessage.SystemRole, new MessageContent { new TextContentItem(BuildRules(strict)) { CacheControl = CacheControl.Ephemeral } }),
         };
         if (BuildCatalog(skills, tools) is { } catalog)
-            messages.Add(LLMMessage.CreateMessage(Roles.System, catalog));
-        messages.Add(LLMMessage.CreateMessage(Roles.User, goal));
+            messages.Add(new LLMMessage("system", catalog));
+        messages.Add(new LLMMessage("user", goal));
         return messages;
     }
 

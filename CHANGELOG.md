@@ -6,6 +6,23 @@
 
 ## 2026-12-17 — после версии 4.1.0
 
+### Формы обмена с моделью: входы AI.LLM — устаревшие адаптеры, канон в Contracts (Р-1 (а), Ш2, реестр № 193)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `ChatLLMApi` | клиент провода; агентам и порту нужен был `LLMBase` поверх него | реализует `ILLMClient` (явно, добавлением): `WithLLM(api)`, `api.AsModelPort(…)`, `ModelPort.Fixed(api, capabilities)` без прослойки; тело запроса то же | `PortEntryBodyTests` (вход «ChatLLMApi как ILLMClient», «контракт над ChatLLMApi»), `Client_SendFullAsync_PassesStreamChunksWhileCollectingAnswer` (ChatLLMApi и LLMBase) |
+| `LLMBase`, `LLMOptions`, `LLMWithOpenRouterClient`, `LLMWithVLLMClient`, `WithLLM(LLMBase)` у трёх построителей | обычные публичные типы | `[Obsolete]` (CS0618), поведение прежнее; сообщение называет форму контракта (`IModelPort`, `ModelAsk`) и переход (`ModelPort.Fixed`, `ModelTranslation.ToSettings`) | `ObsoleteFormsTests` (каждое сообщение называет существующие тип Contracts и метод перевода) |
+| `Roles`, `LLMMessage.CreateMessage(Roles, …)` | перечисление ролей AI.LLM | `[Obsolete]`: роль контракта — `MessageRole`, перевод `ModelTranslation.ToMessageRole`; внутри библиотеки вызовы заменены на `new LLMMessage("user", …)` (то же значение роли) | `Role_TranslatesToContractRole`, `EveryRole_Translates` |
+| `UsageCost` | не используется | `[Obsolete]`: стоимость — `ModelUsage.Cost` | `ObsoleteFormsTests` |
+| перевод кадра потока | дважды вписан на месте: `ClientModelPort` (кадр провода → кадры контракта) и `PortLlmClient` (обратно) | один перевод в `ModelTranslation`: `ToChunks(LLMStreamChunk)` и `ToStreamChunk(LlmChunk)` | `StreamChunk_TranslatesToContractChunks` (5 случаев), `ContractChunk_TranslatesBack` |
+| Атлас: `DupJudge`, `LlmSelector` | клиент `LLMWithOpenRouterClient` с `LLMOptions { Temperature = 0 }` | `OpenRouterModelApi` и `GenerateSettings.With(temperature: 0)` в запросе; тело то же | Atlas.UnitTests |
+
+Проводные DTO `LLMMessage`, `ChatCompletionsResponse`, `Usage`, `LLMStreamChunk`, `SendDataLLM`, `GenerateSettings` не помечены: ими пользуется сам `ChatLLMApi`, и пометка дала бы 585 обращений при храповике устаревшего API 0. Форма контракта и перевод для каждого — в `ModelTranslation` (`ToModelMessage`/`ToLlmMessage`, `ToAnswer`/`ToResponse`, `ToUsage`/`ToLlmUsage`, `ToChunks`/`ToStreamChunk`, `ToSettings`). Храповик форм обмена (`ExchangeFormsRatchetTests`): роль 4 → 3, настройки 5 → 4, расход 11 → 10; сообщение 3, кадр 3, ответ 2 — без изменений.
+
+Как перейти (одна строка): `new LLMBase(api)` → `api` (как `ILLMClient`) или `ModelPort.Fixed(api, capabilities)`; `new LLMWithOpenRouterClient(new LLMOptions { ApiKey = k, ModelName = m })` → `new OpenRouterModelApi(k, m, prompt: null)`; `LLMOptions.Temperature` → `GenerateSettings.With(temperature: …)` в запросе или `ModelAsk.Temperature`; `LLMMessage.CreateMessage(Roles.User, t)` → `new LLMMessage("user", t)`.
+
+Что изменится в MAS: поведение — ничего; при сборке — CS0618 на `LLMBase`, `LLMOptions`, `Roles`, `LLMWithOpenRouterClient`. Что изменится в «Коконе» (`TreatWarningsAsErrors`): `new LLMBase(api)` станет ошибкой сборки при сдвиге закрепа — замена `api` или `ModelPort.Fixed(api, capabilities)`. FAIRouter: `OpenAiCompatibleLlm : LLMBase` получит CS0618 (предупреждение).
+
 ### GenerateSettings: конструктор с умолчаниями устарел, создание — с явным выбором (Р-9, реестр № 193)
 
 | Место | Было | Стало | Эталон |

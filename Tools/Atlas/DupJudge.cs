@@ -1,4 +1,5 @@
 using AI.LLM.Core.Abstractions;
+using AI.LLM.Core.Models.Common.Requests;
 using System.Text;
 using System.Text.Json;
 
@@ -21,6 +22,9 @@ public sealed record DupJudgement(string Verdict, string Why);
 /// </remarks>
 public sealed class DupJudge(ILLMClient client, string? journal = null)
 {
+    /// <summary>Ответ без случайности: температура 0 (прежде её задавали LLMOptions клиента Атласа).</summary>
+    private static GenerateSettings Deterministic => GenerateSettings.With(temperature: 0);
+
     private const int MaxBodyLines = 60;
 
     // Журнал читает человек: кириллица остаётся кириллицей, а не \u0422.
@@ -54,7 +58,7 @@ public sealed class DupJudge(ILLMClient client, string? journal = null)
             await File.AppendAllTextAsync(journal, JsonSerializer.Serialize(new { at = DateTimeOffset.UtcNow, kind = "вердикт дубля", prompt }, Readable) + "\n", cancellation);
         }
 
-        return Parse(await client.SendAsync(prompt, cancellationToken: cancellation));
+        return Parse(await client.SendAsync(prompt, Deterministic, cancellation));
     }
 
     /// <summary>Разбор ответа: JSON с полями verdict и why.</summary>

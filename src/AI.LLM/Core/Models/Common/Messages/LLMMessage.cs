@@ -143,6 +143,7 @@ public class LLMMessage
     /// <param name="content">The message content (can be null).</param>
     /// <returns>A new <see cref="LLMMessage"/> instance.</returns>
     /// <exception cref="ArgumentException">Thrown when <paramref name="role"/> is invalid.</exception>
+    [Obsolete("Роль перечислением Roles. Форма контракта — ModelMessage с MessageRole (AI.Agents.Contracts.Models); перевод роли — ModelTranslation.ToMessageRole (AI.Agents.Interop.Models); здесь — new LLMMessage(\"user\", content). Удаление в 5.0.")]
     public static LLMMessage CreateMessage(Roles role, string content)
     {
         var senderRole = role.ToString().ToLower();

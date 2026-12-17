@@ -6,6 +6,7 @@ namespace AI.LLM.Services.LLM;
 /// <summary>
 /// LLM на базе vLLM клиента
 /// </summary>
+[Obsolete("LLMBase с адресом vLLM. Форма контракта — IModelPort (AI.Agents.Contracts.Models); порт над клиентом — ModelPort.Fixed(new VLLMClient(…), capabilities) (AI.Agents.Interop.Models). Удаление в 5.0.")]
 public class LLMWithVLLMClient : LLMBase
 {
     /// <summary>

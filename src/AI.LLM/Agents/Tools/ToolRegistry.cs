@@ -216,7 +216,7 @@ public sealed class ToolRegistry
         var text = sb.ToString().TrimEnd();
 
         if (images.Count == 0)
-            return [LLMMessage.CreateMessage(Roles.User, text)];
+            return [new LLMMessage("user", text)];
 
         var content = new MessageContent(text);
         foreach (var img in images)

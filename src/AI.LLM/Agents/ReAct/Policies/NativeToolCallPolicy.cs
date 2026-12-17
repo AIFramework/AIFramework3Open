@@ -152,7 +152,7 @@ public sealed class NativeToolCallPolicy : IReActPolicy
         // префикс каждого шага, и поставщик дальше считает его по цене чтения кеша.
         LLMMessage system = cacheSystemPrompt
             ? new LLMMessage(LLMMessage.SystemRole, new MessageContent { new TextContentItem(context.SystemPrompt) { CacheControl = CacheControl.Ephemeral } })
-            : LLMMessage.CreateMessage(Roles.System, context.SystemPrompt);
+            : new LLMMessage("system", context.SystemPrompt);
         var messages = new List<LLMMessage> { system };
 
         foreach (LLMMessage message in context.Query?.History ?? [])
@@ -226,11 +226,11 @@ public sealed class NativeToolCallPolicy : IReActPolicy
             }
 
             if (!string.IsNullOrWhiteSpace(step.Note))
-                messages.Add(LLMMessage.CreateMessage(Roles.User, step.Note));
+                messages.Add(new LLMMessage("user", step.Note));
         }
 
         if (!string.IsNullOrWhiteSpace(context.CorrectiveNote))
-            messages.Add(LLMMessage.CreateMessage(Roles.User, context.CorrectiveNote));
+            messages.Add(new LLMMessage("user", context.CorrectiveNote));
 
         return messages;
     }

@@ -162,7 +162,7 @@ public class AgentMemoryTests
         }
 
         public Task<List<LLMMessage>> BuildContextAsync(string query, string systemPrompt) =>
-            Task.FromResult(new List<LLMMessage> { LLMMessage.CreateMessage(Roles.System, systemPrompt) });
+            Task.FromResult(new List<LLMMessage> { new LLMMessage("system", systemPrompt) });
 
         public Task SaveInteractionAsync(string query, string answer, List<LLMMessage> fullHistory) =>
             Task.CompletedTask;
@@ -232,8 +232,8 @@ public class AgentMemoryTests
         public Task<List<LLMMessage>> BuildContextAsync(string query, string systemPrompt) =>
             Task.FromResult(new List<LLMMessage>
             {
-                LLMMessage.CreateMessage(Roles.System, systemPrompt + "\n\nдописано долгосрочной памятью"),
-                LLMMessage.CreateMessage(Roles.User, query),
+                new LLMMessage("system", systemPrompt + "\n\nдописано долгосрочной памятью"),
+                new LLMMessage("user", query),
             });
 
         public Task SaveInteractionAsync(string query, string answer, List<LLMMessage> fullHistory) =>

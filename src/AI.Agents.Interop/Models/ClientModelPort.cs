@@ -67,10 +67,8 @@ internal sealed class ClientModelPort : IModelPort
 
         void OnChunk(LLMStreamChunk chunk)
         {
-            if (!string.IsNullOrEmpty(chunk.Reasoning))
-                frames.Writer.TryWrite(new LlmChunk.Reasoning { Chunk = chunk.Reasoning });
-            if (!string.IsNullOrEmpty(chunk.Content))
-                frames.Writer.TryWrite(new LlmChunk.Text { Chunk = chunk.Content });
+            foreach (LlmChunk frame in chunk.ToChunks())
+                frames.Writer.TryWrite(frame);
         }
 
         Task<LlmAnswer> call = CompleteAfter(CallAsync(messages, settings, OnChunk, json, cancellationToken), frames.Writer);

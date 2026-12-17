@@ -59,7 +59,7 @@ public sealed class ReplicateClient : ILLMClient, IDisposable
 
     /// <inheritdoc/>
     public Task<string> SendAsync(string text, GenerateSettings generateSettings = null, CancellationToken cancellationToken = default) =>
-        SendAsync([LLMMessage.CreateMessage(Roles.User, text)], generateSettings, cancellationToken);
+        SendAsync([new LLMMessage("user", text)], generateSettings, cancellationToken);
 
     /// <inheritdoc/>
     public async Task<string> SendAsync(IEnumerable<LLMMessage> messages, GenerateSettings generateSettings = null, CancellationToken cancellationToken = default) =>

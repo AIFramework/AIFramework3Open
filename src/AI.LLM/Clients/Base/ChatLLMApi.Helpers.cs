@@ -143,8 +143,8 @@ public partial class ChatLLMApi
     public SendDataLLM GetSendDataAsync(string text, GenerateSettings generateSettings = null, CancellationToken cancellationToken = default)
     {
         List<LLMMessage> context = [
-            LLMMessage.CreateMessage(Roles.System, _prompt),
-            LLMMessage.CreateMessage(Roles.User, text)
+            new LLMMessage("system", _prompt),
+            new LLMMessage("user", text)
             ];
 
         generateSettings = Validate(generateSettings);

@@ -42,7 +42,7 @@ public class ReplicateClientTests
         var client = new ReplicateClient("r8_test", "meta/meta-llama-3-70b-instruct", new HttpClient(handler));
 
         var response = await client.SendFullAsync(
-            [LLMMessage.CreateMessage(Roles.System, "Отвечай кратко"), LLMMessage.CreateMessage(Roles.User, "Скажи привет")],
+            [new LLMMessage("system", "Отвечай кратко"), new LLMMessage("user", "Скажи привет")],
             new GenerateSettings(GenerateSettings.Unset) { MaxTokens = 32, Temperature = 0 });
 
         Assert.Equal("Привет", response.Choices[0].Message.Content.ToString());
@@ -66,9 +66,9 @@ public class ReplicateClientTests
         var client = new ReplicateClient("r8_test", "owner/model", new HttpClient(handler)) { PollInterval = TimeSpan.Zero };
 
         string answer = await client.SendAsync([
-            LLMMessage.CreateMessage(Roles.User, "вопрос"),
-            LLMMessage.CreateMessage(Roles.Assistant, "ответ"),
-            LLMMessage.CreateMessage(Roles.User, "ещё вопрос")]);
+            new LLMMessage("user", "вопрос"),
+            new LLMMessage("assistant", "ответ"),
+            new LLMMessage("user", "ещё вопрос")]);
 
         Assert.Equal("готово", answer);
         Assert.Equal(3, handler.Requests.Count);
