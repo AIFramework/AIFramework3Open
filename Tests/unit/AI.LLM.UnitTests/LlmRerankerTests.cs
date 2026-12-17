@@ -24,6 +24,27 @@ public class LlmRerankerTests
         Assert.Contains("[3]\nDiscount(t…", prompt);
     }
 
+    /// <summary>
+    /// E31 (волна 8), класс случаев: в выдачу попадают только номера документов, а не номера пунктов списка,
+    /// порядковые («2-й») и номера из пояснений в скобках. Прежде брались все числа подряд: на
+    /// «1. [3]\n2. [1]\n(2-й не подходит)» выдача была [1, 3, 2] — отвергнутый документ 2 попадал в нее.
+    /// </summary>
+    [Theory]
+    [InlineData("1. [3]\n2. [1]\n(2-й не подходит)", new[] { 3, 1 })]
+    [InlineData("1. 3\n2. 1", new[] { 3, 1 })]
+    [InlineData("1) 3\n2) 1", new[] { 3, 1 })]
+    [InlineData("3, 1 (документ 2 не подходит)", new[] { 3, 1 })]
+    [InlineData("3, 1. 2-й не подходит", new[] { 3, 1 })]
+    [InlineData("[2], [3]", new[] { 2, 3 })]
+    [InlineData("Документы: 3, 1", new[] { 3, 1 })]
+    [InlineData("3, 1, 3, 9 — остальные не о том", new[] { 3, 1 })]
+    [InlineData("2", new[] { 2 })]
+    [InlineData("ни один не подходит", new int[0])]
+    public void Ranking_TakesDocumentNumbersOnly(string answer, int[] expected)
+    {
+        Assert.Equal(expected.Select(n => n - 1), LlmReranker.Ranking(answer, 3));
+    }
+
     [Fact]
     public async Task LlmReranker_TopKSimsAsync_ReturnsNamedFirst()
     {

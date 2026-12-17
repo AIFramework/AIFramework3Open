@@ -20,7 +20,17 @@ public sealed class LlmReranker : RerankerBase<string, string>
     /// <summary>Сколько знаков документа видит модель: длиннее — начало, по нему обычно ясно, о чём документ.</summary>
     public int MaxDocumentChars { get; set; } = 800;
 
-    private static readonly Regex Numbers = new(@"\d+", RegexOptions.Compiled);
+    /// <summary>Номер документа в той метке, которой документы подписаны в запросе: <c>[3]</c>.</summary>
+    private static readonly Regex Labels = new(@"\[(\d+)\]", RegexOptions.Compiled);
+
+    /// <summary>Отдельное число: не часть слова и не порядковое («2-й»).</summary>
+    private static readonly Regex Numbers = new(@"(?<![\w-])\d+(?![\w-])", RegexOptions.Compiled);
+
+    /// <summary>
+    /// Не номера документов: пояснение в скобках («(2-й не подходит)») и номер пункта списка в начале строки
+    /// («1. », «2) »), за которым идет сам номер документа.
+    /// </summary>
+    private static readonly Regex NotNumbers = new(@"\([^)]*\)|^\s*\d+[.)]\s+(?=\S)", RegexOptions.Compiled | RegexOptions.Multiline);
 
     private readonly ILLMClient _llm;
     private readonly GenerateSettings _settings;
@@ -59,12 +69,22 @@ public sealed class LlmReranker : RerankerBase<string, string>
         return new Vector(scores);
     }
 
-    /// <summary>Номера документов из ответа модели (с единицы), по порядку и без повторов; вне диапазона — пропускаются.</summary>
+    /// <summary>
+    /// Номера документов из ответа модели (с единицы), по порядку и без повторов; вне диапазона — пропускаются.
+    /// Если модель повторила метки запроса (<c>[3]</c>), берутся только они; иначе — отдельные числа вне пояснений в
+    /// скобках и без номеров пунктов списка. Порядковые («2-й») номерами документов не считаются.
+    /// </summary>
     internal static List<int> Ranking(string answer, int count)
     {
+        string text = answer ?? "";
+        MatchCollection labels = Labels.Matches(text);
+        IEnumerable<string> numbers = labels.Count > 0
+            ? labels.Select(m => m.Groups[1].Value)
+            : Numbers.Matches(NotNumbers.Replace(text, " ")).Select(m => m.Value);
+
         var order = new List<int>();
-        foreach (Match match in Numbers.Matches(answer ?? ""))
-            if (int.TryParse(match.Value, out int number) && number >= 1 && number <= count && !order.Contains(number - 1))
+        foreach (string value in numbers)
+            if (int.TryParse(value, out int number) && number >= 1 && number <= count && !order.Contains(number - 1))
                 order.Add(number - 1);
         return order;
     }
