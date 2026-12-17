@@ -21,10 +21,17 @@ public sealed class HallucinationGuard : IAgentGuard
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Проверка, которая не состоялась, — отказ с причиной, а не «пройдено»: пустой запрос (не с чем сверять),
+    /// пустой ответ, сбой проверки. Отмена — исключение, не вердикт.
+    /// </remarks>
     public Task<GuardResult> CheckAsync(string query, string answer, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(query) || string.IsNullOrWhiteSpace(answer))
-            return Task.FromResult(GuardResult.Pass());
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(answer))
+            return Task.FromResult(GuardResult.Fail("Проверка галлюцинаций не выполнена: пустой ответ."));
+        if (string.IsNullOrWhiteSpace(query))
+            return Task.FromResult(GuardResult.Fail("Проверка галлюцинаций не выполнена: пустой запрос, ответ не с чем сверить."));
 
         try
         {
@@ -45,7 +52,7 @@ public sealed class HallucinationGuard : IAgentGuard
         catch (Exception ex)
         {
             Log.Error(ex, "HallucinationGuard: ошибка при проверке ответа");
-            return Task.FromResult(GuardResult.Pass(0.5));
+            return Task.FromResult(GuardResult.Fail($"Проверка галлюцинаций не выполнена: {ex.Message}"));
         }
     }
 }
