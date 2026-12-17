@@ -117,10 +117,10 @@ dotnet run --project Tools/DocsLint -- --fix
 
 - **Проекты вне решения.** Каждый `.csproj` репозитория входит в `AIFramework.Full.sln`, собирается отдельным шагом CI или записан с причиной в `Tools/Verify/outside-full-sln.txt` (проекты, которые не собираются: старые целевые платформы, старый формат). Новый проект вне решения роняет тест `SolutionCoverageTests`.
 
-Повторить прогон CI локально одной командой — `Tools/Verify/verify.ps1`: пересборка решения (`--no-incremental`) с подсчётом предупреждений, `AI.ML.Integration`, все тестовые проекты из списка в `build-and-test.yml` (список читается оттуда же), DocsLint и компиляция примеров документации. С `-Isolated` проверка идёт в отдельном git worktree: HEAD плюс изменённые файлы (или только `-Files`), — так незаконченные соседние правки не попадают в результат.
+Повторить прогон CI локально одной командой — `Tools/Verify/verify.ps1`: пересборка решения (`--no-incremental`) с подсчётом предупреждений, `AI.ML.Integration`, все тестовые проекты из списка в `build-and-test.yml` (список читается оттуда же), DocsLint и компиляция примеров документации. Число предупреждений сверяется с храповиком `Tools/Verify/max-warnings.txt`: больше — новые предупреждения, меньше — порог надо опустить в том же коммите. С `-Isolated` проверка идёт в отдельном git worktree: HEAD плюс изменённые файлы (или только `-Files`), — так незаконченные соседние правки не попадают в результат.
 
 ```powershell
-powershell -File Tools/Verify/verify.ps1 -MaxWarnings 233
+powershell -File Tools/Verify/verify.ps1
 powershell -File Tools/Verify/verify.ps1 -Isolated -Files "src/AI/Foo.cs,Tests/unit/AIFramework.UnitTests/FooTests.cs"
 ```
 

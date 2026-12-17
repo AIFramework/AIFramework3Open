@@ -14,7 +14,9 @@
     в рабочем дереве (или только перечисленные в -Files). Так соседние незаконченные правки
     (свои или чужих сессий) не попадают в результат.
 
-    Итог — таблица шагов; код выхода 1, если какой-то шаг упал или предупреждений больше -MaxWarnings.
+    Итог — таблица шагов; код выхода 1, если какой-то шаг упал или число предупреждений не равно порогу.
+    Порог — храповик: Tools/Verify/max-warnings.txt. Больше порога — новые предупреждения; меньше —
+    порог не опущен (опустите его в том же коммите, что убрал предупреждения).
 
 .PARAMETER Isolated
     Проверять в отдельном worktree (HEAD + изменённые файлы).
@@ -29,7 +31,8 @@
     Куда класть журналы шагов. По умолчанию — подкаталог verify-logs во временном каталоге.
 
 .PARAMETER MaxWarnings
-    Порог предупреждений сборки; больше — проверка не пройдена. По умолчанию без порога (-1).
+    Порог предупреждений сборки вместо записанного в Tools/Verify/max-warnings.txt (для разового прогона).
+    Число не равно порогу — проверка не пройдена.
 
 .PARAMETER SkipTests
     Не запускать тесты (только сборка и документация).
@@ -37,7 +40,7 @@
     Работает в Windows PowerShell 5.1 и в pwsh 7.
 
 .EXAMPLE
-    powershell -File Tools/Verify/verify.ps1 -MaxWarnings 169
+    powershell -File Tools/Verify/verify.ps1
 
 .EXAMPLE
     powershell -File Tools/Verify/verify.ps1 -Isolated -Files src/AI/Foo.cs,Tests/unit/Bar.cs
@@ -112,8 +115,14 @@ try {
         ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
     $results['warnings'] = "$($warnings.Count)"
 
-    if ($MaxWarnings -ge 0 -and $warnings.Count -gt $MaxWarnings) {
-        $results['warnings'] += " — больше порога $MaxWarnings"
+    $limitFile = 'Tools/Verify/max-warnings.txt'
+    $limit = if ($MaxWarnings -ge 0) { $MaxWarnings }
+             else { [int](Get-Content -LiteralPath $limitFile | Where-Object { $_ -match '^\s*\d+\s*$' } | Select-Object -First 1) }
+    if ($warnings.Count -gt $limit) {
+        $results['warnings'] += " — больше порога ${limit}: новые предупреждения"
+    }
+    elseif ($warnings.Count -lt $limit) {
+        $results['warnings'] += " — меньше порога ${limit}: опустите порог в $limitFile"
     }
 
     Invoke-Step 'build-ml-integration' { dotnet build Tests/AI.ML.Integration/AI.ML.Integration.csproj -c Release --nologo }
