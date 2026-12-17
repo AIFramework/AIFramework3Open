@@ -165,6 +165,28 @@ public class GenerateSettings
         ReasoningEffort = reasoningEffort;
     }
 
+    /// <summary>
+    /// Настройки, в которых ничего не задано: провайдеру не уходит ни температура, ни пределы длины, ни параметры
+    /// выборки, и он применяет свои умолчания.
+    /// </summary>
+    /// <returns>Новый экземпляр; все параметры выборки и длины — <see langword="null"/>.</returns>
+    /// <remarks>
+    /// Конструктор без аргументов заполняет поля значениями прежнего клиента (<c>temperature 0.1</c>,
+    /// <c>max_tokens 3012</c>, <c>top_k 20</c>, <c>min_tokens 8</c>, <c>repetition_penalty 1.05</c>,
+    /// <c>top_p 0.95</c>), и они уходят провайдеру, хотя их никто не задавал: ответ обрезается на 3012 токенах.
+    /// Конструктор оставлен как был ради прямых пользователей, а путь через контракт (<c>ModelAsk</c>) и движки
+    /// начинают с этих пустых настроек.
+    /// </remarks>
+    public static GenerateSettings ProviderDefaults() => new()
+    {
+        Temperature = null,
+        RepetitionPenalty = null,
+        TopP = null,
+        TopK = null,
+        MinTokens = null,
+        MaxTokens = null,
+    };
+
     #endregion
 
     #region Копирование

@@ -131,12 +131,13 @@ public sealed class PlanningEngineAdapter : IEngine
 
             PlanningAgentBuilder builder = PlanningAgentBuilder.Create()
                 .WithLLM(EngineModels.Decision(input, log))
+                .WithPlannerSettings(EngineModels.Settings())
                 .WithSystemPrompt(input.Context?.Instructions)
                 .WithStepExecutor((step, query, token) => ExecuteStepAsync(step, query, linked, token));
 
             // Приемка шага моделью — служебный вызов: своя роль (Judge), а не клиент решения хода.
             if (options.Acceptance == EngineOptions.Model)
-                builder.WithLlmStepValidator(EngineModels.Acceptance(input, log));
+                builder.WithLlmStepValidator(EngineModels.Acceptance(input, log), EngineModels.Settings());
 
             PlanningAgent agent = builder.Build();
 

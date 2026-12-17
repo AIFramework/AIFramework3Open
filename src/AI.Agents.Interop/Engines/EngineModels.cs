@@ -2,6 +2,7 @@ using AI.Agents.Contracts.Engines;
 using AI.Agents.Contracts.Models;
 using AI.Agents.Interop.Models;
 using AI.LLM.Core.Abstractions;
+using AI.LLM.Core.Models.Common.Requests;
 using Serilog;
 
 namespace AI.Agents.Interop.Engines;
@@ -64,4 +65,12 @@ internal static class EngineModels
 
     /// <summary>Клиент приемки шага.</summary>
     public static ILLMClient Acceptance(EngineInput input, ILogger? log) => input.Model.AsLlmClient(AcceptanceRole, log);
+
+    /// <summary>
+    /// Настройки каждого вызова модели движком (шаг ReAct, план, приемка): ничего не задано. Предел ответа,
+    /// температура и выборка — дело порта и провайдера, а не движка: старые части (<c>NativeToolCallPolicy</c>,
+    /// <c>StructuredJsonPolicy</c>, <c>PlanGenerator</c>, <c>LlmStepValidator</c>) без настроек подставили бы свои
+    /// (1200, 800, 4096 и 16 токенов), и ответ обрезался бы там, где его никто не ограничивал.
+    /// </summary>
+    public static GenerateSettings Settings() => GenerateSettings.ProviderDefaults();
 }

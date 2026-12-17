@@ -140,7 +140,9 @@ internal static class ReActRun
         };
 
         ReActAgentBuilder builder = ReActAgentBuilder.Create();
-        builder = native ? builder.WithNativeToolCalling(llm) : builder.WithStructuredJson(llm);
+        builder = native
+            ? builder.WithNativeToolCalling(llm, EngineModels.Settings())
+            : builder.WithStructuredJson(llm, EngineModels.Settings());
         builder.WithToolSource(tools.AsToolSource(log));
 
         if (input.Context?.Instructions is { } instructions)

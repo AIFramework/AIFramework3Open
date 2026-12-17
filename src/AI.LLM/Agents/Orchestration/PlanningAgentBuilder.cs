@@ -38,6 +38,7 @@ public sealed class PlanningAgentBuilder
     private bool _llmValidator;
     private ILLMClient _judge;
     private GenerateSettings _llmValidatorSettings;
+    private GenerateSettings _plannerSettings;
     private IAgentGuard _guard;
     private IObservationProvider _observer;
     private Func<PlanStep, string, CancellationToken, Task<AgentResult>> _stepExecutor;
@@ -57,6 +58,12 @@ public sealed class PlanningAgentBuilder
 
     /// <summary>LLM-клиент через <see cref="ChatLLMApi"/>, оборачивается в <see cref="LLMBase"/>.</summary>
     public PlanningAgentBuilder WithLLM(ChatLLMApi chatApi) { _llm = new LLMBase(chatApi); return this; }
+
+    /// <summary>
+    /// Начальные настройки запроса плана; без вызова — прежние температура и предел токенов генератора планов
+    /// (см. <see cref="PlanGeneratorConfig.Settings"/>).
+    /// </summary>
+    public PlanningAgentBuilder WithPlannerSettings(GenerateSettings settings) { _plannerSettings = settings; return this; }
 
     /// <summary>Регистрирует экземпляр с [AgentTool] методами.</summary>
     public PlanningAgentBuilder WithTools(object instance) { _toolInstances.Add(instance); return this; }
@@ -164,7 +171,7 @@ public sealed class PlanningAgentBuilder
             _toolInstances.Count > 0 ? ToolRegistry.FromObjects([.. _toolInstances]) : null,
             memory);
 
-        var plannerBuilder = PlanGeneratorBuilder.Create().WithLLM(_llm);
+        var plannerBuilder = PlanGeneratorBuilder.Create().WithLLM(_llm).WithSettings(_plannerSettings);
         foreach (var t in _toolInstances) plannerBuilder.WithTools(t);
         foreach (var s in _skills)        plannerBuilder.WithSkill(s);
         var planner = plannerBuilder.Build();

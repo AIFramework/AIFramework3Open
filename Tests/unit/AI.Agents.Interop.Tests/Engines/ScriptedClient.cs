@@ -18,6 +18,9 @@ internal sealed class ScriptedClient : ILLMClient
     /// <summary>Сообщения каждого обращения в порядке вызовов.</summary>
     public List<List<LLMMessage>> Sent { get; } = [];
 
+    /// <summary>Настройки каждого обращения в порядке вызовов.</summary>
+    public List<GenerateSettings> Settings { get; } = [];
+
     /// <summary>Ответы, которые отдаются, когда очередь пуста.</summary>
     public Func<ChatCompletionsResponse> Fallback { get; set; } = () => Text("готово");
 
@@ -71,7 +74,10 @@ internal sealed class ScriptedClient : ILLMClient
     {
         cancellationToken.ThrowIfCancellationRequested();
         lock (Sent)
+        {
             Sent.Add([.. messages]);
+            Settings.Add(generateSettings);
+        }
         return Task.FromResult(_responses.Count > 0 ? _responses.Dequeue() : Fallback());
     }
 

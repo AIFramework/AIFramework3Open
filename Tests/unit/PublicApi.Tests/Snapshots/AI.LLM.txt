@@ -324,6 +324,7 @@ namespace AI.LLM.Agents.Orchestration
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithObserver(AI.LLM.Agents.Multimodal.IObservationProvider observer) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithParallelTiers(bool enable = true) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithPlanApproval(System.Func<AI.LLM.Agents.Planning.PlanTree, System.Threading.CancellationToken, System.Threading.Tasks.Task<AI.LLM.Agents.Planning.PlanTree>> approve) { }
+        public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithPlannerSettings(AI.LLM.Core.Models.Common.Requests.GenerateSettings settings) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithSkill(AI.LLM.Agents.Planning.Skill skill) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithSkills(System.Collections.Generic.IEnumerable<AI.LLM.Agents.Planning.Skill> skills) { }
         public AI.LLM.Agents.Orchestration.PlanningAgentBuilder WithStepExecutor(System.Func<AI.LLM.Agents.Planning.PlanStep, string, System.Threading.CancellationToken, System.Threading.Tasks.Task<AI.LLM.Agents.AgentResult>> executor) { }
@@ -399,6 +400,7 @@ namespace AI.LLM.Agents.Planning
         public AI.LLM.Agents.Planning.PlanGeneratorBuilder WithMaxSteps(int n) { }
         public AI.LLM.Agents.Planning.PlanGeneratorBuilder WithMaxTokens(int n) { }
         public AI.LLM.Agents.Planning.PlanGeneratorBuilder WithPortsPrompt(string prompt) { }
+        public AI.LLM.Agents.Planning.PlanGeneratorBuilder WithSettings(AI.LLM.Core.Models.Common.Requests.GenerateSettings settings) { }
         public AI.LLM.Agents.Planning.PlanGeneratorBuilder WithSkill(AI.LLM.Agents.Planning.Skill skill) { }
         public AI.LLM.Agents.Planning.PlanGeneratorBuilder WithSkills(System.Collections.Generic.IEnumerable<AI.LLM.Agents.Planning.Skill> skills) { }
         public AI.LLM.Agents.Planning.PlanGeneratorBuilder WithStrictSchema(bool on = true) { }
@@ -412,6 +414,7 @@ namespace AI.LLM.Agents.Planning
         public int MaxSteps { get; set; }
         public int? MaxTokens { get; set; }
         public string PortsPrompt { get; set; }
+        public AI.LLM.Core.Models.Common.Requests.GenerateSettings Settings { get; set; }
         public bool StrictSchema { get; set; }
         public double Temperature { get; set; }
     }
@@ -2088,6 +2091,7 @@ namespace AI.LLM.Core.Models.Common.Requests
         public double? TopP { get; set; }
         public AI.LLM.Core.Models.Common.Requests.GenerateSettings Clone() { }
         public AI.LLM.Core.Models.Common.Requests.GenerateSettings CloneWithStream(string streamId, string streamMethod = null) { }
+        public static AI.LLM.Core.Models.Common.Requests.GenerateSettings ProviderDefaults() { }
     }
     public class JsonSchemaDefinition
     {

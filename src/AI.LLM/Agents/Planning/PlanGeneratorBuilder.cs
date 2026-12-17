@@ -1,6 +1,7 @@
 using AI.LLM.Agents.Tools;
 using AI.LLM.Clients.Base;
 using AI.LLM.Core.Abstractions;
+using AI.LLM.Core.Models.Common.Requests;
 using AI.LLM.Services.LLM;
 
 namespace AI.LLM.Agents.Planning;
@@ -58,6 +59,9 @@ public sealed class PlanGeneratorBuilder
 
     /// <summary>Максимальное число токенов в ответе LLM.</summary>
     public PlanGeneratorBuilder WithMaxTokens(int n) { _config.MaxTokens = n; return this; }
+
+    /// <summary>Начальные настройки запроса плана (см. <see cref="PlanGeneratorConfig.Settings"/>).</summary>
+    public PlanGeneratorBuilder WithSettings(GenerateSettings settings) { _config.Settings = settings; return this; }
 
     /// <summary>
     /// Справочник портов инструментов и правил соединения (см. <see cref="PlanGeneratorConfig.PortsPrompt"/>).

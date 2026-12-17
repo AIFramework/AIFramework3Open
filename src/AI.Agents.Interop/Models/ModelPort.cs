@@ -28,7 +28,7 @@ public static class ModelPort
     /// </param>
     /// <param name="settings">
     /// Настройки, с которых начинается каждый запрос (температура, рассуждение, <c>IncludeUsage</c> для стоимости у
-    /// OpenRouter); копируются при создании. <see langword="null"/>: <c>new GenerateSettings()</c>. Инструменты, режим
+    /// OpenRouter); копируются при создании. <see langword="null"/>: <see cref="GenerateSettings.ProviderDefaults"/> (ничего не задано). Инструменты, режим
     /// инструментов и схему ответа задает запрос.
     /// </param>
     /// <param name="log">Журнал; <see langword="null"/>: <see cref="Log.Logger"/>.</param>
@@ -44,7 +44,7 @@ public static class ModelPort
     /// <summary>То же, что <see cref="Fixed"/>, в виде расширения клиента.</summary>
     /// <param name="client">Клиент модели.</param>
     /// <param name="capabilities">Что умеет модель клиента.</param>
-    /// <param name="settings">Начальные настройки запроса; <see langword="null"/>: <c>new GenerateSettings()</c>.</param>
+    /// <param name="settings">Начальные настройки запроса; <see langword="null"/>: <see cref="GenerateSettings.ProviderDefaults"/>.</param>
     /// <param name="log">Журнал; <see langword="null"/>: <see cref="Log.Logger"/>.</param>
     /// <returns>Порт.</returns>
     public static IModelPort AsModelPort(

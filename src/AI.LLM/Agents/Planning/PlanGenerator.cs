@@ -114,14 +114,11 @@ public sealed class PlanGenerator
         string goal, List<Skill> skills, ToolRegistry tools, bool strict, AgentUsage usage, CancellationToken ct)
     {
         var messages = BuildMessages(goal, skills, tools, strict);
-        var settings = new GenerateSettings(
-            temperature: _config.Temperature,
-            maxTokens: _config.MaxTokens)
-        {
-            ResponseFormat = strict
-                ? ResponseFormat.CreateJsonSchema(PlanSchema.Name, PlanSchema.Build(tools.ToolNames))
-                : ResponseFormat.CreateJsonObject()
-        };
+        var settings = _config.Settings?.Clone()
+            ?? new GenerateSettings(temperature: _config.Temperature, maxTokens: _config.MaxTokens);
+        settings.ResponseFormat = strict
+            ? ResponseFormat.CreateJsonSchema(PlanSchema.Name, PlanSchema.Build(tools.ToolNames))
+            : ResponseFormat.CreateJsonObject();
 
         ChatCompletionsResponse response;
         try
@@ -493,4 +490,15 @@ public sealed class PlanGeneratorConfig
     /// до модели, а маппинг вернулся распарсенным (<see cref="PlanStep.InputMapping"/>).
     /// </remarks>
     public string PortsPrompt { get; set; }
+
+    /// <summary>
+    /// Начальные настройки запроса плана; <c>null</c> — прежние: <see cref="Temperature"/> и <see cref="MaxTokens"/>
+    /// поверх умолчаний конструктора <see cref="GenerateSettings"/>.
+    /// </summary>
+    /// <remarks>
+    /// Заданные настройки берутся как есть (копией), <see cref="Temperature"/> и <see cref="MaxTokens"/> тогда не
+    /// применяются: так вызывающий, который ничего не задаёт (<see cref="GenerateSettings.ProviderDefaults"/>),
+    /// получает умолчания провайдера, а не зашитые здесь значения.
+    /// </remarks>
+    public GenerateSettings Settings { get; set; }
 }

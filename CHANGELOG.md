@@ -4,6 +4,20 @@
 формула, другое значение по умолчанию, отказ там, где раньше был ответ. Новые функции без
 изменения старых сюда не попадают. Свежие записи сверху.
 
+## 2026-12-17
+
+### Запрос через контракт: провайдеру уходят только заданные параметры (E1, реестр № 193)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `ModelAsk.ToSettings()` без начальных настроек, `ModelPort.Fixed(client, caps)` без `settings` | провайдеру уходили `temperature 0.1`, `max_tokens 3012`, `top_k 20`, `min_tokens 8`, `repetition_penalty 1.05`, `top_p 0.95` из конструктора `GenerateSettings`; длинный ответ молча обрывался на 3012 токенах | уходит только заданное в `ModelAsk` (`Temperature`, `MaxTokens`); остальное провайдер берёт по своим умолчаниям. Начало — новое `GenerateSettings.ProviderDefaults()` | `ProviderParametersTests` (каждый клиент провайдера, тело запроса) |
+| Движки `react` (нативно и текстом) и `plan` с приёмкой `acceptance=model` через порт | шаг ReAct — `max_tokens 1200`, `temperature 0.1` (текстом — 800 и 0), план — 4096 и 0.2, приёмка — 16 и 0 | ни температуры, ни предела: всё задают порт и провайдер (`EngineModels.Settings`) | `EngineSettingsTests` |
+| `new GenerateSettings()` у прямых пользователей AI.LLM | значения выше | без изменений; для пустых настроек — `GenerateSettings.ProviderDefaults()` | `ProviderParametersTests.OldConstructor_KeepsItsValues` |
+
+Новое: `PlanGeneratorConfig.Settings`, `PlanGeneratorBuilder.WithSettings`, `PlanningAgentBuilder.WithPlannerSettings` — начальные настройки запроса плана; без них план идёт с прежними `Temperature` и `MaxTokens`.
+
+Что изменится у потребителя (MAS, «Кокон»): ответы через порт больше не обрываются на 3012 токенах и не идут с температурой 0.1 — длина и стиль ответов станут умолчаниями провайдера. Кто хочет прежнего, задаёт `ModelAsk.MaxTokens`/`Temperature` или начальные настройки порта. Обрыв по пределу по-прежнему доходит до вызывающего полем: `LlmAnswer.Status = Truncated` (`finish_reason length`, `MAX_TOKENS`). Начальные настройки, собранные `new GenerateSettings { … }`, несут старые значения конструктора — собирайте их от `ProviderDefaults()`.
+
 ## 2026-12-09
 
 ### Разбивка на предложения: знаменатель составной единицы — не сокращение

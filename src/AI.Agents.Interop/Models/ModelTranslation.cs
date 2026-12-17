@@ -129,8 +129,9 @@ public static partial class ModelTranslation
     /// <param name="ask">Запрос.</param>
     /// <param name="baseSettings">
     /// Настройки, с которых начинается запрос (температура, рассуждение и прочее, чего в контракте нет); копируются,
-    /// исходные не меняются. <see langword="null"/>: <c>new GenerateSettings()</c>. Инструменты, выбор инструмента и
-    /// формат ответа всегда берутся из запроса; предел токенов — из запроса, если он там задан.
+    /// исходные не меняются. <see langword="null"/>: <see cref="GenerateSettings.ProviderDefaults"/> — провайдеру уходит
+    /// только то, что задано в запросе. Инструменты, выбор инструмента и формат ответа всегда берутся из запроса;
+    /// предел токенов и температура — из запроса, если они там заданы.
     /// </param>
     /// <returns>Настройки для <c>ILLMClient.SendFullAsync</c>.</returns>
     /// <exception cref="ArgumentException">
@@ -141,7 +142,7 @@ public static partial class ModelTranslation
     {
         ArgumentNullException.ThrowIfNull(ask);
 
-        GenerateSettings settings = baseSettings?.Clone() ?? new GenerateSettings();
+        GenerateSettings settings = baseSettings?.Clone() ?? GenerateSettings.ProviderDefaults();
         settings.Tools = ask.Tools is { Count: > 0 } tools ? [.. tools.Select(ToDefinition)] : null;
 
         if (ask.ToolName != null && ask.ToolMode != ToolMode.Named)
