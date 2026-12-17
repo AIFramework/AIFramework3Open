@@ -357,31 +357,45 @@ public partial class ChatLLMApi
             Log.Debug($"ChatLLMApi ReadStreamChunksAsync: Stream получен, начинаем читать строки...");
 
             int linesRead = 0;
-            string line;
+            var eventData = new StringBuilder();
+            bool hasData = false;
+            bool ended = false;
             // НЕ используем reader.EndOfStream - это синхронное свойство которое может заблокироваться!
             // Вместо этого читаем до null (конец stream)
-            while ((line = await ReadLineWithTimeoutAsync(reader, LineIdleLimit, methodLinkedCts.Token)) != null)
+            while (!ended)
             {
+                string line = await ReadLineWithTimeoutAsync(reader, LineIdleLimit, methodLinkedCts.Token);
                 methodLinkedCts.Token.ThrowIfCancellationRequested();
-                linesRead++;
+                ended = line == null;
+                if (!ended)
+                    linesRead++;
 
-                // Пустая строка в SSE — штатный разделитель событий, то есть приходит после
-                // КАЖДОГО кадра. Задержки здесь быть не должно: на Windows Task.Delay(1) ждёт
-                // около 15 мс, и на ответе в тысячу токенов это пятнадцать секунд на ровном
-                // месте. Busy-loop она и не предотвращала — ReadLineAsync ждёт ввод-вывод.
-                if (line.Length == 0)
+                // Событие SSE — все строки "data:" до пустой строки, склеенные через "\n" (спецификация
+                // SSE, HTML Living Standard 9.2.6); последнее событие может закончиться вместе с потоком.
+                // Прежде каждая строка разбиралась отдельным JSON, и событие из нескольких строк терялось.
+                if (!ended && line.Length > 0)
+                {
+                    // Комментарий (":"), id, event, retry — не данные и событие не рвут.
+                    if (line.StartsWith("data:"))
+                    {
+                        if (hasData)
+                            eventData.Append('\n');
+                        eventData.Append(line.AsSpan(line.Length > 5 && line[5] == ' ' ? 6 : 5));
+                        hasData = true;
+                    }
+
+                    continue;
+                }
+
+                // Пустая строка или конец потока — конец события. Задержки здесь быть не должно: на
+                // Windows Task.Delay(1) ждёт около 15 мс, и на ответе в тысячу токенов это пятнадцать
+                // секунд на ровном месте.
+                if (!hasData)
                     continue;
 
-                // Пропускаем SSE комментарии (начинаются с :)
-                if (line.StartsWith(":"))
-                    continue;
-
-                // Обрабатываем SSE строки с данными
-                // Спецификация SSE допускает "data:" без пробела после двоеточия
-                if (!line.StartsWith("data:"))
-                    continue;
-
-                string jsonData = line.Substring(5).TrimStart(); // Убираем "data:" и ведущие пробелы
+                string jsonData = eventData.ToString().Trim();
+                eventData.Clear();
+                hasData = false;
 
                 // Маркер завершения - дочитываем оставшиеся данные
                 if (jsonData == "[DONE]")

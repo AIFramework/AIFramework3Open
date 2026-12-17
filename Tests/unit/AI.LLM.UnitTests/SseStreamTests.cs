@@ -53,4 +53,38 @@ public sealed class SseStreamTests
         Assert.Null(error.StatusCode);
         Assert.Contains("1", error.Message, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// E11: событие SSE — все строки <c>data:</c> до пустой строки, склеенные через перевод строки (спецификация
+    /// SSE, HTML Living Standard, 9.2.6). Прежде каждая строка разбиралась отдельным JSON, и событие из
+    /// нескольких строк терялось молча.
+    /// </summary>
+    public static TheoryData<string> MultiLineEvents() => new()
+    {
+        // JSON разбит на две строки data:
+        "data: {\"choices\":[{\"delta\":\n" + "data: {\"content\":\"Привет\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n",
+        // три строки, без пробела после двоеточия, перевод строки \r\n
+        "data:{\"choices\":\r\ndata:[{\"delta\":{\"content\":\"Привет\"},\r\ndata:\"finish_reason\":\"stop\"}]}\r\n\r\ndata:[DONE]\r\n\r\n",
+        // между строками события — комментарий и поле id, они событие не рвут
+        "data: {\"choices\":[{\"delta\":\n: keep-alive\nid: 7\ndata: {\"content\":\"Привет\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n",
+        // последнее событие без пустой строки в конце потока
+        "data: {\"choices\":[{\"delta\":\ndata: {\"content\":\"Привет\"},\"finish_reason\":\"stop\"}]}",
+    };
+
+    [Theory]
+    [MemberData(nameof(MultiLineEvents))]
+    public async Task MultiLineEvent_IsOneFrame(string body)
+    {
+        ChatCompletionsResponse response = await SseWire.Ask(new SseWire().Then(body).Api());
+
+        Assert.Equal("Привет", response.Choices[0].Message.Content?.ToString());
+    }
+
+    [Fact]
+    public async Task OneLineEvents_StayOneFramePerEvent()
+    {
+        List<LLMStreamChunk> chunks = await SseWire.Stream(new SseWire().Then(SseWire.Frames(SseWire.Content("При"), SseWire.Content("вет", "stop"))).Api());
+
+        Assert.Equal(["При", "вет"], chunks.Select(c => c.Content));
+    }
 }
