@@ -4,7 +4,16 @@
 формула, другое значение по умолчанию, отказ там, где раньше был ответ. Новые функции без
 изменения старых сюда не попадают. Свежие записи сверху.
 
-## 2026-12-17 — после версии 4.1.0
+## 2026-12-17 — версия 4.2.0
+
+### Версия пакетов
+
+| Пакеты | Было | Стало |
+|---|---|---|
+| все обычные пакеты AIF (`Directory.Build.props`) | 4.1.0 | 4.2.0 |
+| `AI.Agents.Contracts`, `AI.Agents.Interop` (предварительные) | 0.2.0-preview.1 | 0.3.0-preview.1 |
+
+Минорная версия: публичный API только добавлен (`GenerateSettings.With`, `GenerateSettings.Unset`, `ChatLLMApi : ILLMClient`, `ModelPort.Fixed(ChatLLMApi, …)`, `ModelTranslation.ToChunks`/`ToStreamChunk`/`ToMessageRole`, `HttpStatusTable.StatusOf`/`StatusOfFinish`), прежнее помечено `[Obsolete]` с адаптером, удалений нет. Interop требует точную версию `AI.LLM` — `[4.2.0]`. В версию вошли записи этого дня ниже: хвосты № 195 и № 196, Ш2 (Р-1, Р-9, AsLlmClient). Пакеты на nuget.org не выкладывались.
 
 ### Формы обмена с моделью: входы AI.LLM — устаревшие адаптеры, канон в Contracts (Р-1 (а), Ш2, реестр № 193)
 
