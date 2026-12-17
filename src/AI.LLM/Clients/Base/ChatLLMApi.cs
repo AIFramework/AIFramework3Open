@@ -43,9 +43,12 @@ public partial class ChatLLMApi
     public IdleTimeoutSettings IdleTimeoutSettings { get; set; } = IdleTimeoutSettings.Default;
 
     /// <summary>
-    /// Таймаут на одну операцию ReadLineAsync (по умолчанию 60 секунд)
+    /// Сколько ждать следующей строки потока: срок простоя из <see cref="IdleTimeoutSettings"/>, а при выключенном
+    /// надзоре простоя — без срока (остается срок всего запроса). Срок молчания сервера один: прежде поверх
+    /// настройки стоял свой неизменяемый срок 60 с, и настройка дольше 60 с не действовала.
     /// </summary>
-    private static readonly TimeSpan ReadLineTimeout = TimeSpan.FromSeconds(60);
+    internal TimeSpan LineIdleLimit =>
+        IdleTimeoutSettings is { Enabled: true } idle ? idle.IdleTimeout : Timeout.InfiniteTimeSpan;
 
     public event Action<string> ProxyInfo;
 

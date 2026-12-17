@@ -360,7 +360,7 @@ public partial class ChatLLMApi
             string line;
             // НЕ используем reader.EndOfStream - это синхронное свойство которое может заблокироваться!
             // Вместо этого читаем до null (конец stream)
-            while ((line = await ReadLineWithTimeoutAsync(reader, methodLinkedCts.Token)) != null)
+            while ((line = await ReadLineWithTimeoutAsync(reader, LineIdleLimit, methodLinkedCts.Token)) != null)
             {
                 methodLinkedCts.Token.ThrowIfCancellationRequested();
                 linesRead++;
@@ -388,7 +388,7 @@ public partial class ChatLLMApi
                 {
                     // Дочитываем оставшиеся данные (могут быть usage, метаданные)
                     string remainingLine;
-                    while ((remainingLine = await ReadLineWithTimeoutAsync(reader, methodLinkedCts.Token)) != null)
+                    while ((remainingLine = await ReadLineWithTimeoutAsync(reader, LineIdleLimit, methodLinkedCts.Token)) != null)
                     {
                         if (remainingLine.Length > 0)
                         {
@@ -429,7 +429,7 @@ public partial class ChatLLMApi
 
             // Дочитываем любые оставшиеся данные после выхода из цикла
             string finalLine;
-            while ((finalLine = await ReadLineWithTimeoutAsync(reader, methodLinkedCts.Token)) != null)
+            while ((finalLine = await ReadLineWithTimeoutAsync(reader, LineIdleLimit, methodLinkedCts.Token)) != null)
             {
                 if (!string.IsNullOrEmpty(finalLine))
                 {
@@ -651,14 +651,18 @@ public partial class ChatLLMApi
     }
 
     /// <summary>
-    /// Читает строку из StreamReader с таймаутом.
+    /// Читает строку из StreamReader со сроком молчания сервера.
     /// Защита от зависания если сервер перестал отвечать.
     /// </summary>
+    /// <param name="reader">Поток.</param>
+    /// <param name="limit">Срок (<see cref="LineIdleLimit"/>); <see cref="Timeout.InfiniteTimeSpan"/> — без срока.</param>
+    /// <param name="cancellationToken">Токен отмены.</param>
     private static async Task<string> ReadLineWithTimeoutAsync(
-        StreamReader reader, 
+        StreamReader reader,
+        TimeSpan limit,
         CancellationToken cancellationToken)
     {
-        using var timeoutCts = new CancellationTokenSource(ReadLineTimeout);
+        using var timeoutCts = new CancellationTokenSource(limit);
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
         
         try
@@ -667,7 +671,7 @@ public partial class ChatLLMApi
         }
         catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"ReadLineAsync таймаут ({ReadLineTimeout.TotalSeconds} сек). Сервер не отвечает.");
+            throw new TimeoutException($"Сервер молчит дольше срока простоя ({limit.TotalSeconds:0.#} с).");
         }
     }
 }
