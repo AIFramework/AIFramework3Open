@@ -70,6 +70,28 @@ public static class ModelPort
     }
 
     /// <summary>
+    /// Старый порядок провайдеров одной модели (<see cref="ProviderPreference"/>) как матрица: одна модель, по ячейке на
+    /// провайдера из <see cref="ProviderPreference.Order"/> без <see cref="ProviderPreference.Ignore"/>, один режим
+    /// <see cref="ModelMatrix.DefaultMode"/>. Провайдеры вызываются по порядку списка, при сбое — следующий.
+    /// </summary>
+    /// <param name="role">Роль, для которой строится цепочка.</param>
+    /// <param name="model">Имя модели у провайдеров.</param>
+    /// <param name="preference">Порядок провайдеров; <see cref="ProviderPreference.AllowFallbacks"/> на порядок не влияет.</param>
+    /// <param name="portOf">Порт одного провайдера по его имени из списка.</param>
+    /// <param name="log">Журнал переходов; <see langword="null"/>: <see cref="Log.Logger"/>.</param>
+    /// <exception cref="ArgumentException">Список провайдеров пуст (после исключений) или в нем повтор.</exception>
+    /// <exception cref="NotSupportedException">
+    /// Заданы сортировка, квантование или требование параметров: это выбор на стороне OpenRouter, матрицей он не
+    /// выражается и молча не отбрасывается.
+    /// </exception>
+    [Obsolete("Порядок провайдеров — частный случай матрицы: ModelPort.Routed(ModelMatrix, portOf, options). Этот вызов строит матрицу из ProviderPreference (волна 8).")]
+    public static IModelPort Routed(ModelRole role, string model, ProviderPreference preference, Func<string, IModelPort> portOf, ILogger? log = null)
+    {
+        (ModelMatrix matrix, Func<ModelCell, IModelPort> cellPort) = ChainMatrix.FromProviders(role, model, preference, portOf);
+        return new MatrixModelPort(matrix, cellPort, new RoutingOptions { CheckSubstitution = false }, log);
+    }
+
+    /// <summary>
     /// Порт по матрице «модель × провайдер»: роль → модели по цепочке → допустимые ячейки → порядок от политики →
     /// вызов → при сбое следующая ячейка, затем следующая модель. Переход после сбоя — правило
     /// <see cref="ModelFallback"/>; выключение ячейки — N сбоев подряд, срок T, проба.

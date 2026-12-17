@@ -204,6 +204,16 @@ internal static class ContractSamples
             () => new CellAdmission { MaxCostPerCall = 0.05m, Roles = ["decide"], TaskKinds = ["extract"] },
             () => new CellAdmission { Roles = [], TaskKinds = [] },
         ],
+        [typeof(MatrixMode)] =
+        [
+            () => new MatrixMode { Name = "work", OutboundAllowed = true },
+            () => new MatrixMode { Name = "contour", OutboundAllowed = false },
+        ],
+        [typeof(MatrixProvider)] =
+        [
+            () => new MatrixProvider { Name = "beta", Outbound = true, Modes = ["personal", "work"] },
+            () => new MatrixProvider { Name = "local", Outbound = false, Modes = ["work", "contour"] },
+        ],
         [typeof(CellCooldown)] = [() => new CellCooldown { FailuresBeforeCooldown = 3, Cooldown = TimeSpan.FromMinutes(2) }],
         [typeof(MatrixIssue)] = [() => FullIssue()],
         [typeof(MatrixValidation)] = [() => new MatrixValidation { Errors = [FullIssue()], Warnings = [FullIssue() with { Kind = MatrixIssueKind.MixedCurrency }] }],
@@ -658,6 +668,7 @@ internal static class ContractSamples
         Schema = Json("""{"type":"object"}"""),
         MaxTokens = 512,
         TaskKind = "extract",
+        Mode = "work",
         Temperature = 0.2,
         Reasoning = ReasoningLevel.Low,
     };

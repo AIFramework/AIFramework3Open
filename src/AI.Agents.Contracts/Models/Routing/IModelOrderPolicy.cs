@@ -29,6 +29,13 @@ public sealed record OrderRequest
     /// <summary>Вид задачи; <see langword="null"/> — не задан.</summary>
     public string? TaskKind { get; init; }
 
+    /// <summary>
+    /// Режим вызова (<see cref="ModelMatrix.Modes"/>); маршрутизатор AIF задает его всегда, <see langword="null"/> —
+    /// запрос собран не им. Ячейки запроса уже допустимы в режиме: ячейку, которой в режиме нет, политика вернуть не
+    /// может — это отказ <see cref="PolicyRefusal.ForeignCell"/>.
+    /// </summary>
+    public string? Mode { get; init; }
+
     /// <summary>Ожидаемый вход, токены (оценка маршрутизатора).</summary>
     public required long InputTokens { get; init; }
 

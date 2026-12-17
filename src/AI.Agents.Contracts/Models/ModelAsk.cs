@@ -50,6 +50,13 @@ public sealed record ModelAsk
     public string? TaskKind { get; init; }
 
     /// <summary>
+    /// Режим вызова для матрицы моделей (<c>Routing.ModelMatrix.Modes</c>), например <c>personal</c>, <c>work</c>,
+    /// <c>contour</c>; <see langword="null"/>: <c>work</c>. Режим решает, какие провайдеры допустимы; режима нет в
+    /// матрице — вызов кончается кодом <see cref="LlmFailure.UnknownMode"/>, а не идет в другой режим.
+    /// </summary>
+    public string? Mode { get; init; }
+
+    /// <summary>
     /// Температура выборки, от 0 (самый вероятный ответ: классификация, ответ по схеме); <see langword="null"/>:
     /// выбирает реализация порта.
     /// </summary>

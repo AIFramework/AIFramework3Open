@@ -10,7 +10,7 @@ public sealed class ModelCell
 {
     internal ModelCell(
         string modelId, string provider, string providerModel, CellPrice? price, int contextWindow, int maxOutputTokens,
-        bool supportsTools, bool enabled, CellAdmission admission, CellCooldown cooldown)
+        bool supportsTools, bool enabled, CellAdmission admission, CellCooldown cooldown, IReadOnlyList<string> modes, bool outbound)
     {
         ModelId = modelId;
         Provider = provider;
@@ -22,6 +22,8 @@ public sealed class ModelCell
         Enabled = enabled;
         Admission = admission;
         Cooldown = cooldown;
+        Modes = modes;
+        Outbound = outbound;
         Name = modelId + "@" + provider;
     }
 
@@ -62,6 +64,19 @@ public sealed class ModelCell
 
     /// <summary>Выключение: N сбоев подряд — выключить на срок T, вернуть после пробного вызова.</summary>
     public CellCooldown Cooldown { get; }
+
+    /// <summary>
+    /// Режимы, в которых ячейка допустима: режимы ее провайдера, суженные полем <c>modes</c> ячейки. У матрицы
+    /// схемы 1 — один <see cref="ModelMatrix.DefaultMode"/>.
+    /// </summary>
+    public IReadOnlyList<string> Modes { get; }
+
+    /// <summary>Провайдер ячейки выводит данные наружу (<see cref="MatrixProvider.Outbound"/>).</summary>
+    public bool Outbound { get; }
+
+    /// <summary>Допустима ли ячейка в режиме.</summary>
+    /// <param name="mode">Имя режима.</param>
+    public bool AllowedIn(string mode) => Modes.Contains(mode, StringComparer.Ordinal);
 
     /// <summary>Стоимость вызова по цене ячейки.</summary>
     /// <param name="usage">Расход вызова; <see langword="null"/>: провайдер его не сообщил.</param>

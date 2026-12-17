@@ -6,6 +6,20 @@
 
 ## 2026-12-17
 
+### Матрица моделей: ось «режим» (схема 2, реестр № 191)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| схема раздела `aif` | версия 1: цепочка на роль, провайдеры — только строки в ячейках | версия 2: `modes` (режим с полем `outboundAllowed`), `providers` (`outbound` и допустимые `modes` — одно место допуска провайдера), цепочки на пару «роль × режим». Ячейка поле `modes` может сузить, не расширить. Версия 1 читается как один режим `work`. `ModelMatrix.CurrentSchemaVersion` 1 → 2 | `MatrixModeTests.SchemaV1_ReadAsSingleWorkMode` |
+| `ModelAsk.Mode` (новое) | режима не было | `null` — `work`; незнакомый режим — итог `LlmFailure.UnknownMode`, модель не вызывается; пустая цепочка пары — `LlmFailure.RoleUnavailable` | `UnknownMode_RefusedByCode_NothingCalled`, `EmptyChain_RoleUnavailable_RefusedByCode_NothingCalled` |
+| выбор ячеек (`ModelPort.Routed(matrix, …)`) | роль → цепочка → допуск ячеек | режим → цепочка пары → допуск (режим, условия, выключение) → политика. Режим решается в одном месте до политики; в запросе политики (`OrderRequest.Mode`) только ячейки режима, чужую ячейка она вернуть не может (`PolicyRefusal.ForeignCell`) | `EachMode_CallsOnlyItsCells_InFileOrder`, `Contour_PolicyPutsOutboundCellFirst_Refused_OutboundNeverCalled` |
+| проверка при загрузке | — | ошибки `UnknownMode`, `UnknownProvider`, `UndeclaredPair` (пара не объявлена; недоступность — пустая цепочка `[]`), `OutboundInClosedMode` (внешний провайдер в режиме без выхода наружу) | `Validator_BrokenModeData_LoadError` (12 случаев) |
+| старые `ModelPort.Routed(chains)` и `ProviderPreference` | — | матрица с одним режимом `work`, порядок вызовов прежний. Новый `[Obsolete]`-адаптер `ModelPort.Routed(role, model, ProviderPreference, portOf)`: ячейка на провайдера из `Order` без `Ignore`; `Sort`, `Quantizations`, `RequireParameters` — `NotSupportedException` (выбор на стороне OpenRouter) | `OldChains_OneWorkMode_SameCallOrder`, `OldProviderPreference_*` |
+
+Живая проверка — `Demo/ModelMatrix` (`modes`): три режима на заглушках, журнал вызовов, в `contour` внешних вызовов 0 при политике, которая ставит внешние ячейки первыми.
+
+Что изменится у потребителя: файлы схемы 1 читаются как прежде. Кто писал `schemaVersion` через `ModelMatrix.CurrentSchemaVersion` с разделом схемы 1, должен писать `1` (константа теперь 2). Новые коды `LlmFailure.UnknownMode`, `RoleUnavailable` в старой форме (`ToException`) — HTTP 500, обратно — `Other`. В AIF не переносится: ключи и пулы, наценка, биллинг, данные и обученный выбор роутера, правила провайдеров продукта — они остаются за `IModelOrderPolicy`.
+
 ### Стоп-слова: отрицания больше не выбрасываются (E40, реестр № 211)
 
 | Место | Было | Стало | Эталон |

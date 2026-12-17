@@ -2,13 +2,15 @@ using System.Text;
 using System.Text.Json;
 using AI.Agents.Contracts.Models;
 using AI.Agents.Contracts.Models.Routing;
+using AI.LLM.Core.Models.Common.Requests;
 
 namespace AI.Agents.Interop.Models.Routing;
 
 /// <summary>
 /// Старые цепочки «роль → модели» как матрица: на каждую модель цепочки — своя строка с одной ячейкой провайдера
 /// <c>default</c>, без цены (стоимость — та, что сообщил порт), без условий и без выключения. Порядок вызовов тот
-/// же, что был у старого порта по ролям.
+/// же, что был у старого порта по ролям. Матрица пишется схемой 1 и потому читается с одним режимом
+/// <see cref="ModelMatrix.DefaultMode"/>.
 /// </summary>
 internal static class ChainMatrix
 {
@@ -28,7 +30,7 @@ internal static class ChainMatrix
         {
             json.WriteStartObject();
             json.WriteStartObject("aif");
-            json.WriteNumber("schemaVersion", ModelMatrix.CurrentSchemaVersion);
+            json.WriteNumber("schemaVersion", 1);
             json.WriteStartObject("models");
             var order = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             foreach ((ModelRole role, IReadOnlyList<ModelSlot> slots) in chains)
@@ -68,12 +70,64 @@ internal static class ChainMatrix
         return (matrix, cell => ports[cell.Name]);
     }
 
+    /// <summary>Матрица одной модели у провайдеров по старому порядку <see cref="ProviderPreference"/>.</summary>
+    public static (ModelMatrix Matrix, Func<ModelCell, IModelPort> PortOf) FromProviders(
+        ModelRole role, string model, ProviderPreference preference, Func<string, IModelPort> portOf)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(role.Name, nameof(role));
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        ArgumentNullException.ThrowIfNull(preference);
+        ArgumentNullException.ThrowIfNull(portOf);
+        if (preference.Sort != null || preference.Quantizations is { Count: > 0 } || preference.RequireParameters == true)
+            throw new NotSupportedException("Сортировка, квантование и требование параметров — выбор на стороне OpenRouter; матрицей они не выражаются.");
+
+        string[] providers = [.. (preference.Order ?? []).Where(p => preference.Ignore?.Contains(p, StringComparer.Ordinal) != true)];
+        if (providers.Length == 0 || providers.Any(string.IsNullOrWhiteSpace))
+            throw new ArgumentException("В порядке провайдеров нет ни одного провайдера (или есть пустой).", nameof(preference));
+        if (providers.Distinct(StringComparer.Ordinal).Count() != providers.Length)
+            throw new ArgumentException("Провайдер повторяется в порядке.", nameof(preference));
+
+        var ports = providers.ToDictionary(p => p, p => portOf(p) ?? throw new ArgumentException($"Для провайдера {p} не дан порт.", nameof(portOf)), StringComparer.Ordinal);
+        using var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            json.WriteStartObject("aif");
+            json.WriteNumber("schemaVersion", 1);
+            json.WriteStartObject("models");
+            json.WriteStartObject(model);
+            json.WriteStartArray("cells");
+            foreach (string provider in providers)
+                WriteCell(json, provider, model, role.Name);
+            json.WriteEndArray();
+            json.WriteEndObject();
+            json.WriteEndObject();
+            json.WriteStartObject("chains");
+            json.WriteStartArray(role.Name);
+            json.WriteStringValue(model);
+            json.WriteEndArray();
+            json.WriteEndObject();
+            json.WriteEndObject();
+            json.WriteEndObject();
+        }
+
+        ModelMatrix matrix = ModelMatrix.Load(Encoding.UTF8.GetString(buffer.ToArray()));
+        return (matrix, cell => ports[cell.Provider]);
+    }
+
     private static void WriteModel(Utf8JsonWriter json, string id, string model, string role)
     {
         json.WriteStartObject(id);
         json.WriteStartArray("cells");
+        WriteCell(json, Provider, model, role);
+        json.WriteEndArray();
+        json.WriteEndObject();
+    }
+
+    private static void WriteCell(Utf8JsonWriter json, string provider, string model, string role)
+    {
         json.WriteStartObject();
-        json.WriteString("provider", Provider);
+        json.WriteString("provider", provider);
         json.WriteString("providerModel", model);
         json.WriteNumber("contextWindow", int.MaxValue);
         json.WriteNumber("maxOutputTokens", int.MaxValue);
@@ -87,8 +141,6 @@ internal static class ChainMatrix
         json.WriteNumber("failures", int.MaxValue);
         json.WriteNumber("seconds", 1);
         json.WriteEndObject();
-        json.WriteEndObject();
-        json.WriteEndArray();
         json.WriteEndObject();
     }
 }

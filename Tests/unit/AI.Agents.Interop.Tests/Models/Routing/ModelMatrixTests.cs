@@ -44,7 +44,7 @@ public sealed class ModelMatrixTests
 
     public static TheoryData<string, MatrixIssueKind, string> Errors() => new()
     {
-        { """{"aif":{"schemaVersion":2,"models":{},"chains":{}}}""", MatrixIssueKind.SchemaVersion, "$.aif.schemaVersion" },
+        { """{"aif":{"schemaVersion":3,"models":{},"chains":{}}}""", MatrixIssueKind.SchemaVersion, "$.aif.schemaVersion" },
         { """{"other":{}}""", MatrixIssueKind.Missing, "$.aif" },
         { "не json", MatrixIssueKind.Missing, "$" },
     };

@@ -124,6 +124,9 @@ public sealed class ModelFailureTests
             // Молчание модели в старой форме — ответа нет (тайм-аут); ответ не по схеме — прочий сбой.
             [LlmFailure.Stalled] = LlmFailure.Network,
             [LlmFailure.InvalidOutput] = LlmFailure.Other,
+            // Отказа маршрутизатора по режиму в старой форме нет: модель не вызывалась — прочий сбой (500).
+            [LlmFailure.UnknownMode] = LlmFailure.Other,
+            [LlmFailure.RoleUnavailable] = LlmFailure.Other,
         };
 
         Assert.Equal(Enum.GetValues<LlmFailure>().Order(), expected.Keys.Order());

@@ -146,6 +146,9 @@ namespace AI.Agents.Interop.Models
             "ptions). Этот вызов строит матрицу из цепочек (реестр № 191).")]
         public static AI.Agents.Contracts.Models.IModelPort Routed(System.Collections.Generic.IReadOnlyDictionary<AI.Agents.Contracts.Models.ModelRole, System.Collections.Generic.IReadOnlyList<AI.Agents.Interop.Models.ModelSlot>> chains, Serilog.ILogger? log = null) { }
         public static AI.Agents.Contracts.Models.IModelPort Routed(AI.Agents.Contracts.Models.Routing.ModelMatrix matrix, System.Func<AI.Agents.Contracts.Models.Routing.ModelCell, AI.Agents.Contracts.Models.IModelPort> portOf, AI.Agents.Interop.Models.Routing.RoutingOptions? options = null, Serilog.ILogger? log = null) { }
+        [System.Obsolete("Порядок провайдеров — частный случай матрицы: ModelPort.Routed(ModelMatrix, portO" +
+            "f, options). Этот вызов строит матрицу из ProviderPreference (волна 8).")]
+        public static AI.Agents.Contracts.Models.IModelPort Routed(AI.Agents.Contracts.Models.ModelRole role, string model, AI.LLM.Core.Models.Common.Requests.ProviderPreference preference, System.Func<string, AI.Agents.Contracts.Models.IModelPort> portOf, Serilog.ILogger? log = null) { }
         public static AI.Agents.Contracts.Models.IModelPort Watched(this AI.Agents.Contracts.Models.IModelPort port, AI.Agents.Contracts.Models.StreamWatch watch, System.TimeProvider? time = null, Serilog.ILogger? log = null) { }
     }
     public sealed record ModelSlot : System.IEquatable<AI.Agents.Interop.Models.ModelSlot>

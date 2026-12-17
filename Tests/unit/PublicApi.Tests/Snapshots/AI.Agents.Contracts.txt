@@ -551,6 +551,8 @@ namespace AI.Agents.Contracts.Models
         Other = 7,
         InvalidOutput = 8,
         Stalled = 9,
+        UnknownMode = 10,
+        RoleUnavailable = 11,
     }
     [System.Text.Json.Serialization.JsonConverter(typeof(AI.Agents.Contracts.StrictEnumConverter<AI.Agents.Contracts.Models.LlmStatus>))]
     public enum LlmStatus
@@ -603,6 +605,7 @@ namespace AI.Agents.Contracts.Models
         public ModelAsk() { }
         public int? MaxTokens { get; init; }
         public required System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.ModelMessage> Messages { get; init; }
+        public string? Mode { get; init; }
         public AI.Agents.Contracts.Models.ReasoningLevel? Reasoning { get; init; }
         public required AI.Agents.Contracts.Models.ModelRole Role { get; init; }
         public System.Text.Json.JsonElement? Schema { get; init; }
@@ -795,6 +798,25 @@ namespace AI.Agents.Contracts.Models.Routing
         UnknownModel = 6,
         NoAdmissibleCells = 7,
         MixedCurrency = 8,
+        UnknownMode = 9,
+        UnknownProvider = 10,
+        UndeclaredPair = 11,
+        OutboundInClosedMode = 12,
+    }
+    public sealed record MatrixMode : System.IEquatable<AI.Agents.Contracts.Models.Routing.MatrixMode>
+    {
+        public MatrixMode() { }
+        public required string Name { get; init; }
+        public required bool OutboundAllowed { get; init; }
+        public override string ToString() { }
+    }
+    public sealed record MatrixProvider : System.IEquatable<AI.Agents.Contracts.Models.Routing.MatrixProvider>
+    {
+        public MatrixProvider() { }
+        public required System.Collections.Generic.IReadOnlyList<string> Modes { get; init; }
+        public required string Name { get; init; }
+        public required bool Outbound { get; init; }
+        public override string ToString() { }
     }
     public sealed record MatrixValidation : System.IEquatable<AI.Agents.Contracts.Models.Routing.MatrixValidation>
     {
@@ -811,24 +833,32 @@ namespace AI.Agents.Contracts.Models.Routing
         public bool Enabled { get; }
         public int MaxOutputTokens { get; }
         public string ModelId { get; }
+        public System.Collections.Generic.IReadOnlyList<string> Modes { get; }
         public string Name { get; }
+        public bool Outbound { get; }
         public AI.Agents.Contracts.Models.Routing.CellPrice? Price { get; }
         public string Provider { get; }
         public string ProviderModel { get; }
         public bool SupportsTools { get; }
+        public bool AllowedIn(string mode) { }
         public decimal? CostOf(AI.Agents.Contracts.Models.ModelUsage? usage) { }
         public override string ToString() { }
     }
     public sealed class ModelMatrix
     {
-        public const int CurrentSchemaVersion = 1;
+        public const int CurrentSchemaVersion = 2;
+        public const string DefaultMode = "work";
         public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.ModelCell> Cells { get; }
+        public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.MatrixMode> Modes { get; }
+        public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.MatrixProvider> Providers { get; }
         public System.Collections.Generic.IReadOnlyCollection<string> Roles { get; }
         public int SchemaVersion { get; }
         public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.MatrixIssue> Warnings { get; }
         public AI.Agents.Contracts.Models.Routing.ModelCell Cell(string name) { }
         public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.ModelCell> CellsOf(string modelId) { }
         public System.Collections.Generic.IReadOnlyList<string> ChainOf(AI.Agents.Contracts.Models.ModelRole role) { }
+        public System.Collections.Generic.IReadOnlyList<string> ChainOf(AI.Agents.Contracts.Models.ModelRole role, string mode) { }
+        public AI.Agents.Contracts.Models.Routing.MatrixMode? FindMode(string? name) { }
         public static AI.Agents.Contracts.Models.Routing.ModelMatrix Load(string json) { }
         public static AI.Agents.Contracts.Models.Routing.MatrixValidation Validate(string json) { }
     }
@@ -839,6 +869,7 @@ namespace AI.Agents.Contracts.Models.Routing
         public required double ExpectedCacheShare { get; init; }
         public long? ExpectedOutputTokens { get; init; }
         public required long InputTokens { get; init; }
+        public string? Mode { get; init; }
         public required AI.Agents.Contracts.Models.ModelRole Role { get; init; }
         public string? TaskKind { get; init; }
     }

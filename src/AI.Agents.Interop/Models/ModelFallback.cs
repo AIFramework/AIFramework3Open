@@ -33,7 +33,7 @@ public static class ModelFallback
     {
         LlmFailure.RateLimit or LlmFailure.ProviderRefusal or LlmFailure.Access or LlmFailure.Network
             or LlmFailure.Stalled or LlmFailure.InvalidOutput or LlmFailure.Other => true,
-        LlmFailure.ContextOverflow or LlmFailure.Cancelled => false,
+        LlmFailure.ContextOverflow or LlmFailure.Cancelled or LlmFailure.UnknownMode or LlmFailure.RoleUnavailable => false,
         _ => throw new ArgumentOutOfRangeException(nameof(failure), failure, "Код сбоя модели не задан или незнаком."),
     };
 

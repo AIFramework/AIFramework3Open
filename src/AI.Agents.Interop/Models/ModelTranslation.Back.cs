@@ -219,7 +219,7 @@ public static partial class ModelTranslation
     /// <c>ChatLLMApi</c> (<c>IsEmptyAnswer</c>). <see cref="LlmStatus.Failed"/> — <c>LlmRequestException</c> с
     /// условным кодом HTTP, по которому <see cref="FailureOf(Exception)"/> вернет тот же код сбоя: переполнение —
     /// 400 с признаком переполнения, частота — 429, доступ — 403, отказ — 400, сеть и отмена не вызывающим — без
-    /// ответа, прочее и незаданный код — 500. <see cref="LlmStatus.Unknown"/> — <see cref="InvalidOperationException"/>.
+    /// ответа, прочее, незаданный код и отказ маршрутизатора по режиму (модель не вызывалась) — 500. <see cref="LlmStatus.Unknown"/> — <see cref="InvalidOperationException"/>.
     /// </returns>
     public static Exception? ToException(this LlmAnswer answer)
     {

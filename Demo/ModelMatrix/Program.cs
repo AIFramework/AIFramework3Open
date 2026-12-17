@@ -4,13 +4,16 @@ using AI.Agents.Interop.Models.Routing;
 using ModelMatrixDemo;
 
 // Матрица «модель × провайдер»: примеры правил, весь конвейер (живая проверка на заглушках) и команда редактора.
-//   ModelMatrixDemo                         — все правила и конвейер
+//   ModelMatrixDemo                         — все правила, конвейер и режимы
+//   ModelMatrixDemo modes                   — только режимы: журнал вызовов, contour без внешних вызовов
 //   ModelMatrixDemo matrix check <файл>     — проверка файла продукта
 //   ModelMatrixDemo matrix show <файл>      — ячейки, цены, условия, цепочки
 //   ModelMatrixDemo matrix enable|disable <файл> <модель@провайдер>
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 if (args is ["matrix", ..])
     return MatrixCommand.Run(args[1..]);
+if (args is ["modes"])
+    return await Modes.Run() ? 0 : 1;
 
 (string Name, Func<Task> Run)[] rules =
 [
@@ -30,7 +33,8 @@ foreach ((string name, Func<Task> run) in rules)
     Console.WriteLine();
 }
 
-return 0;
+Console.WriteLine("— режимы personal, work, contour");
+return await Modes.Run() ? 0 : 1;
 
 namespace ModelMatrixDemo
 {

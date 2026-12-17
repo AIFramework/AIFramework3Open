@@ -28,8 +28,23 @@ public static class MatrixEditor
             text.Append(CultureInfo.InvariantCulture, $"    выключение: {cell.Cooldown.FailuresBeforeCooldown} сбоев подряд → {cell.Cooldown.Cooldown.TotalSeconds} с, затем проба").AppendLine();
         }
 
+        bool modes = matrix.SchemaVersion >= 2;
+        if (modes)
+        {
+            foreach (MatrixMode mode in matrix.Modes)
+                text.Append("режим ").Append(mode.Name).Append(mode.OutboundAllowed ? ": выход наружу разрешен" : ": без выхода наружу").AppendLine();
+            foreach (MatrixProvider provider in matrix.Providers)
+                text.Append("провайдер ").Append(provider.Name).Append(provider.Outbound ? " (наружу)" : " (свой контур)")
+                    .Append(": ").AppendJoin(", ", provider.Modes).AppendLine();
+        }
+
         foreach (string role in matrix.Roles)
-            text.Append("цепочка ").Append(role).Append(": ").AppendJoin(" → ", matrix.ChainOf(new ModelRole(role))).AppendLine();
+            foreach (MatrixMode mode in matrix.Modes)
+            {
+                IReadOnlyList<string> chain = matrix.ChainOf(new ModelRole(role), mode.Name);
+                text.Append("цепочка ").Append(role).Append(modes ? " [" + mode.Name + "]" : "").Append(": ");
+                (chain.Count == 0 ? text.Append("роль недоступна") : text.AppendJoin(" → ", chain)).AppendLine();
+            }
         foreach (MatrixIssue warning in matrix.Warnings)
             text.Append("предупреждение ").Append(warning).AppendLine();
         return text.ToString();

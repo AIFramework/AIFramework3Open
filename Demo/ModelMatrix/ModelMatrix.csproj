@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <None Update="matrix.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="modes.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
