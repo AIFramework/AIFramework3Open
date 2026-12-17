@@ -21,7 +21,8 @@ public partial class SendDataLLM
             throw new ArgumentNullException(nameof(modelName),
                 "Название модели не может быть null или пустой строкой.");
 
-        generateSettings ??= new();
+        // Без настроек не задано ничего: провайдер применяет свои умолчания (прежде — умолчания GenerateSettings).
+        generateSettings ??= GenerateSettings.ProviderDefaults();
 
         // Инициализация всех свойств
         ModelName = modelName;

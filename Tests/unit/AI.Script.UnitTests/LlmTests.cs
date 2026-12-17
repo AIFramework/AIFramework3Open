@@ -1,3 +1,4 @@
+using AI.LLM.Core.Models.Common.Requests;
 using AI.Script.Hosting;
 using AI.Script.Llm;
 using AI.Script.Runtime;
@@ -23,6 +24,33 @@ public sealed class LlmTests
         options.Limits.ExternalCost = cost;
 
         return options;
+    }
+
+    // --- только заданное (Ш2, AsLlmClient (а)) ---
+
+    /// <summary>
+    /// Незаданное пользователем скрипта модели не уходит. Прежде модуль начинал с <c>new GenerateSettings()</c>, и
+    /// через мост к порту уходили <c>temperature 0.1</c> и <c>max_tokens 3012</c>, которых никто не задавал.
+    /// </summary>
+    [Theory]
+    [InlineData("emit r = llm.ask(\"привет\")", null, null)]
+    [InlineData("emit r = llm.ask(\"привет\", temperature: 0.5)", 0.5, null)]
+    [InlineData("emit r = llm.ask(\"привет\", max_tokens: 50)", null, 50)]
+    [InlineData("emit r = llm.chat([{ role: \"user\", text: \"привет\" }])", null, null)]
+    public void Ask_SendsOnlyWhatScriptSet(string code, double? temperature, int? maxTokens)
+    {
+        var llm = new FakeLlm("ответ");
+
+        RunResult result = Script.RunWith(Host(llm), code, Online());
+
+        Assert.True(result.Success, result.Error?.Message);
+        GenerateSettings settings = llm.LastSettings!;
+        Assert.Equal(temperature, settings.Temperature);
+        Assert.Equal(maxTokens, settings.MaxTokens);
+        Assert.Null(settings.TopP);
+        Assert.Null(settings.TopK);
+        Assert.Null(settings.MinTokens);
+        Assert.Null(settings.RepetitionPenalty);
     }
 
     // --- политика сети ---

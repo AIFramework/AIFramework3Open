@@ -78,7 +78,8 @@ public partial class ChatLLMApi
     /// </remarks>
     public GenerateSettings Validate(GenerateSettings generateSettings)
     {
-        var settings = generateSettings?.Clone() ?? new GenerateSettings();
+        // null — ничего не задано: на провод уходит только заданное (прежде — умолчания GenerateSettings).
+        var settings = generateSettings?.Clone() ?? GenerateSettings.ProviderDefaults();
 
         settings.Temperature = ValidateTemperature(settings.Temperature);
         settings.MaxTokens = ValidateMaxTokens(settings.MaxTokens);

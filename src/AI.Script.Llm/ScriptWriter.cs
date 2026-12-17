@@ -93,7 +93,7 @@ public sealed class ScriptWriter
             new(LLMMessage.UserRole, task),
         };
 
-        var settings = new GenerateSettings();
+        var settings = GenerateSettings.ProviderDefaults();
 
         if (_options.Temperature > 0) settings.Temperature = _options.Temperature;
 

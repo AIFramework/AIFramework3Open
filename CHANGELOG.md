@@ -6,6 +6,27 @@
 
 ## 2026-12-17 — после версии 4.1.0
 
+### Без настроек — ничего не задано: каждый вход в модель шлёт одно тело (AsLlmClient (а), Ш2)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `ChatLLMApi` с `generateSettings: null` (все `Send…`), `LLMBase` с `null`, `new SendDataLLM(model)` (в том числе тело `TokenizeAsync`) | `null` заменялся умолчаниями `GenerateSettings`: `temperature 0.1, repetition_penalty 1.05, top_p 0.95, top_k 20, min_tokens 8, max_tokens 3012` | `null` — `GenerateSettings.ProviderDefaults()`: ничего не задано, провайдер применяет свои умолчания | `PortEntryBodyTests.EveryEntryWithoutSettings_SendsOnlyModelAndMessages` (8 входов: путь контракта, начальные настройки порта, `AsLlmClient`, `LLMBase`, `ChatLLMApi`), `SendDataWithoutSettings_HasNoGenerationFields` |
+| модуль `llm` скрипта (`llm.ask`, `llm.chat`, `llm.json`, `llm.classify`) и `ScriptWriter` | начинали с `new GenerateSettings()`: через `AsLlmClient` уходили `temperature 0.1` и `max_tokens 3012`, которых пользователь скрипта не задавал | начинают с `ProviderDefaults()`: уходят только `temperature` и `max_tokens`, заданные в скрипте | `LlmTests.Ask_SendsOnlyWhatScriptSet` (4 вызова), `ScriptToolTests.Writer_SendsNoUnsetGenerationFields` |
+| `AsLlmClient` над матрицей | — (мост уже переводил только заданное) | закреплено тестом: мост и путь контракта шлют одно тело; незаданный предел ответа занимает предел ячейки при допуске (решение 2 этапа 1) и провайдеру не уходит | `PortEntryBodyTests.OverMatrix_BridgeAndContract_SendOneBody` |
+
+Было → стало в теле запроса `api.SendWithContextAsync(messages)` без настроек:
+
+```
+было   {"model":"m","messages":[…],"temperature":0.1,"repetition_penalty":1.05,"top_p":0.95,"top_k":20,"min_tokens":8,"max_tokens":3012,"stream":true}
+стало  {"model":"m","messages":[…],"stream":true}
+```
+
+Явный `new GenerateSettings()` по-прежнему шлёт прежние значения: `null` и «пустой конструктор» больше не одно и то же.
+
+Что изменится в MAS: прямые вызовы `ChatLLMApi`/`LLMBase` без настроек (`settings` не передан или `null`) перестают ограничивать ответ 3012 токенами и задавать `temperature 0.1`, `top_k 20`, `top_p 0.95`, `min_tokens 8`, `repetition_penalty 1.05`: длину и стиль задаёт провайдер. Ответы могут стать длиннее и разнообразнее. Где MAS нужен прежний предел — задать его явно: `MaxTokens = 3012`, `Temperature = 0.1`.
+
+Где MAS проверить вызовы `AsLlmClient`: сам мост поведение не меняет (уходит то, что задано в переданных настройках). Проверить места, где в мост передаются настройки из `new GenerateSettings(...)`: устаревший конструктор вносит `temperature 0.1` и `max_tokens 3012`, даже если задано другое поле, и мост их передаст (остальные поля — `top_k`, `top_p`, `min_tokens`, `repetition_penalty` — мост не передаёт и пишет об этом предупреждение). Такие места — на `GenerateSettings.ProviderDefaults()` с нужными полями или `null`. Агенты AIF над мостом (`Agent`, `PlanGenerator`, политики ReAct, приёмка шага) задают свои `temperature` и `max_tokens` явно и не меняются.
+
 ### Один перевод расхода в расход контракта (Ш2)
 
 | Место | Было | Стало | Эталон |

@@ -35,7 +35,7 @@ public class LLMBase : ILLMClient
         // Копия, а не объект вызывающего: один и тот же экземпляр настроек может быть общим на
         // несколько клиентов с разными LLMOptions, и подмешивать свои значения в чужой объект
         // значит переписать его последнему вызвавшему.
-        var settings = baseSettings?.Clone() ?? new GenerateSettings();
+        var settings = baseSettings?.Clone() ?? GenerateSettings.ProviderDefaults();
 
         if (_llmOptions == null)
             return settings;

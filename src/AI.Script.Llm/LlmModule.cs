@@ -349,7 +349,7 @@ public sealed partial class LlmModule
 
         context.BeginExternalCall();
 
-        var settings = new GenerateSettings();
+        var settings = GenerateSettings.ProviderDefaults();
 
         if (temperature > 0) settings.Temperature = temperature;
         if (maxTokens > 0) settings.MaxTokens = maxTokens;

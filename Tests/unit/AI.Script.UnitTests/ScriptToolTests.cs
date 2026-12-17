@@ -130,6 +130,23 @@ public sealed class ScriptToolTests
 
     // --- цикл исправления ---
 
+    /// <summary>Писатель скриптов без заданной температуры ничего из настроек генерации модели не шлет (Ш2).</summary>
+    [Fact]
+    public async Task Writer_SendsNoUnsetGenerationFields()
+    {
+        var llm = new FakeLlm("emit r = 6 * 7");
+
+        await new ScriptWriter(llm, Host(), Trusted()).SolveAsync("Умножь 6 на 7");
+
+        AI.LLM.Core.Models.Common.Requests.GenerateSettings settings = llm.LastSettings!;
+        Assert.Null(settings.Temperature);
+        Assert.Null(settings.MaxTokens);
+        Assert.Null(settings.TopP);
+        Assert.Null(settings.TopK);
+        Assert.Null(settings.MinTokens);
+        Assert.Null(settings.RepetitionPenalty);
+    }
+
     [Fact]
     public async Task Writer_ReturnsResultOnFirstTry()
     {

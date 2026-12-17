@@ -31,6 +31,9 @@ internal sealed class FakeLlm : ILLMClient
     /// <summary>Сколько запросов сделано.</summary>
     public int Requests { get; private set; }
 
+    /// <summary>Настройки последнего запроса.</summary>
+    public GenerateSettings? LastSettings { get; private set; }
+
     /// <summary>Сообщения последнего запроса.</summary>
     public IReadOnlyList<LLMMessage> LastMessages { get; private set; } = [];
 
@@ -53,6 +56,7 @@ internal sealed class FakeLlm : ILLMClient
         cancellationToken.ThrowIfCancellationRequested();
 
         Requests++;
+        LastSettings = generateSettings;
         LastMessages = [.. messages];
 
         string answer = _answers.Count > 0 ? _answers.Dequeue() : string.Empty;
