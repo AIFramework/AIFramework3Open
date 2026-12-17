@@ -203,6 +203,55 @@ public sealed class SseStreamTests
         Assert.Equal(503, (int?)error?.StatusCode);
     }
 
+    /// <summary>
+    /// Хвост № 195: <c>finish_reason</c> «error» или «content_filter» без поля <c>error</c> — отказ поставщика со своим
+    /// кодом. Прежде оба считались обрывом связи: запрос повторялся, порт видел <c>Network</c>, а повтор отказа
+    /// фильтра содержимого ничего не дает.
+    /// </summary>
+    [Theory]
+    [InlineData("error", 502, true)]
+    [InlineData("ERROR", 502, true)]
+    [InlineData("content_filter", 451, false)]
+    public async Task FinishReasonFailure_IsProviderFailureWithItsCode(string reason, int code, bool retryable)
+    {
+        var wire = new SseWire().Then(SseWire.Frames(SseWire.Content("Нача"), SseWire.Content("", reason)));
+
+        var error = await Assert.ThrowsAsync<LlmRequestException>(() => SseWire.Ask(wire.Api()));
+
+        Assert.Equal(code, (int?)error.StatusCode);
+        Assert.Equal(retryable, error.IsRetryable);
+        Assert.Contains(reason, error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("error", 2)]
+    [InlineData("content_filter", 1)]
+    public async Task FinishReasonFailure_IsRetriedOnlyWhenRetryCanHelp(string reason, int calls)
+    {
+        var wire = new SseWire()
+            .Then(SseWire.Frames(SseWire.Content("Нача"), SseWire.Content("", reason)))
+            .Then(SseWire.Frames(SseWire.Content("Готово", "stop")));
+        ChatLLMApi api = wire.Api();
+        api.Retry = AI.LLM.Infrastructure.Resilience.RetryPolicy.Default with { MaxAttempts = 2, InitialDelay = TimeSpan.Zero };
+
+        Exception? error = await Record.ExceptionAsync(() => SseWire.Ask(api));
+
+        Assert.Equal(calls, wire.Calls);
+        Assert.Equal(calls == 1, error is LlmRequestException);
+    }
+
+    /// <summary>Обычные причины конца отказом не становятся.</summary>
+    [Theory]
+    [InlineData("stop")]
+    [InlineData("length")]
+    [InlineData("tool_calls")]
+    [InlineData(null)]
+    [InlineData("")]
+    public void OrdinaryFinishReason_IsNoFailure(string? reason)
+    {
+        Assert.Null(AI.LLM.Infrastructure.Resilience.HttpStatusTable.StatusOfFinish(reason));
+    }
+
     [Fact]
     public async Task ErrorInsideStream_ReachesStreamConsumerAfterReceivedFrames()
     {

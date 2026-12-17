@@ -6,6 +6,14 @@
 
 ## 2026-12-17 — после версии 4.1.0
 
+### Поток SSE: finish_reason «error» и «content_filter» — отказ поставщика, а не обрыв связи (хвост № 195)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `ChatLLMApi` (собранный ответ) | `finish_reason: "error"` или `"content_filter"` без поля `error` — `InvalidOperationException`, клиент заворачивал его в «нет ответа» (`LlmRequestException` без кода): повтор как при обрыве связи, порт — `Network` | `LlmRequestException` с кодом по новой таблице `HttpStatusTable.StatusOfFinish`: `error` — 502 (сбой за посредником, повтор), `content_filter` — 451 (отказ, без повтора) | `SseStreamTests.FinishReasonFailure_IsProviderFailureWithItsCode`, `FinishReasonFailure_IsRetriedOnlyWhenRetryCanHelp`, `OrdinaryFinishReason_IsNoFailure` |
+
+Что изменится в MAS: ответ, остановленный фильтром содержимого, больше не повторяется и приходит в порт как `ProviderRefusal`, а не `Network`; сорвавшаяся генерация (`error`) повторяется, как прежде, но после последней попытки приходит как `Other` с кодом 502, а не `Network`.
+
 ### Поток SSE: ошибка, названная словом, получает свой код (хвост № 195)
 
 | Место | Было | Стало | Эталон |

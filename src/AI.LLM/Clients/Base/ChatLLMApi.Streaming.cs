@@ -10,6 +10,7 @@ using AI.LLM.Core.Models.Common.Responses;
 using AI.LLM.Core.Models.Common.ToolCalling;
 using AI.LLM.Infrastructure.Extensions;
 using AI.LLM.Infrastructure.Http;
+using AI.LLM.Infrastructure.Resilience;
 using Serilog;
 
 namespace AI.LLM.Clients.Base;
@@ -182,6 +183,12 @@ public partial class ChatLLMApi
         // Некоторые провайдеры могут не возвращать finish_reason в промежуточных или финальных чанках
         bool hasAnyData = fullContent.Length > 0 || fullReasoning.Length > 0 || collectedImages.Count > 0;
         bool hasFinishReason = !string.IsNullOrEmpty(nativeFinishReason) || !string.IsNullOrEmpty(finishReason);
+
+        // Причина конца, которая сама значит отказ (error, content_filter), — отказ поставщика со своим кодом, а не
+        // обрыв связи: повтор решает таблица кодов.
+        if (HttpStatusTable.StatusOfFinish(finishReason) is { } refused)
+            throw LlmRequestException.FromResponse(
+                refused, $"finish_reason: {finishReason}", null, "поставщик закончил ответ отказом", Retry ?? RetryPolicy.Default);
 
         if (hasFinishReason)
         {

@@ -3038,6 +3038,7 @@ namespace AI.LLM.Infrastructure.Resilience
     {
         public static AI.LLM.Infrastructure.Resilience.StatusRule Of(System.Net.HttpStatusCode status) { }
         public static System.Net.HttpStatusCode? StatusOf(string? name) { }
+        public static System.Net.HttpStatusCode? StatusOfFinish(string? finishReason) { }
     }
     public sealed record KeyCooldowns : System.IEquatable<AI.LLM.Infrastructure.Resilience.KeyCooldowns>
     {

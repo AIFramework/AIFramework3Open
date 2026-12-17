@@ -96,6 +96,18 @@ public static class HttpStatusTable
         ["DEADLINE_EXCEEDED"] = 504,
     };
 
+    /// <summary>
+    /// Причины конца ответа (<c>finish_reason</c>), которые значат отказ: код, которым такой отказ сообщается. Новая
+    /// причина — новая строка.
+    /// </summary>
+    private static readonly Dictionary<string, int> FinishFailures = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // Генерация у поставщика сорвалась на полпути (OpenRouter): как сбой сервера за посредником, повтор может помочь.
+        ["error"] = 502,
+        // Фильтр содержимого остановил ответ: отказ, повтор того же запроса не поможет.
+        ["content_filter"] = 451,
+    };
+
     /// <summary>Любой код 5xx: сбой сервера, временный.</summary>
     private static readonly StatusRule ServerFailure = new(StatusMeaning.Other, true, null, "Сервер модели не справился с запросом");
 
@@ -126,4 +138,10 @@ public static class HttpStatusTable
             return number is >= 400 and <= 599 ? (HttpStatusCode)number : null;
         return Names.TryGetValue(trimmed, out int code) ? (HttpStatusCode)code : null;
     }
+
+    /// <summary>Код отказа по причине конца ответа.</summary>
+    /// <param name="finishReason">Причина конца (<c>finish_reason</c>).</param>
+    /// <returns>Код отказа; <see langword="null"/>: причина — обычный конец ответа или незнакома.</returns>
+    public static HttpStatusCode? StatusOfFinish(string? finishReason) =>
+        finishReason != null && FinishFailures.TryGetValue(finishReason.Trim(), out int code) ? (HttpStatusCode)code : null;
 }
