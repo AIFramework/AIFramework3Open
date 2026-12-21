@@ -273,12 +273,15 @@ public static partial class ModelTranslation
                 return LlmRequestException.NoResponse(new EmptyModelAnswerException());
             case LlmStatus.Failed:
                 LlmFailure failure = answer.Failure ?? LlmFailure.Unknown;
+                LlmRequestException error;
                 if (failure == LlmFailure.Unknown)
-                    return Refused(HttpStatusCode.InternalServerError, "сбой порта модели (код не задан)", answer); // нечего нести: прочий сбой
-                if (!FailureRows.TryGetValue(failure, out Func<LlmAnswer, LlmRequestException>? row))
+                    error = Refused(HttpStatusCode.InternalServerError, "сбой порта модели (код не задан)", answer); // кода нет: прочий сбой
+                else if (FailureRows.TryGetValue(failure, out Func<LlmAnswer, LlmRequestException>? row))
+                    (error = row(answer)).Data[FailureKey] = failure;
+                else
                     throw new ArgumentOutOfRangeException(nameof(answer), failure, "Кода сбоя нет в таблице перевода ModelTranslation.FailureRows.");
-                LlmRequestException error = row(answer);
-                error.Data[FailureKey] = failure;
+                if (answer.FailureDetail != null)
+                    error.Data[DetailKey] = answer.FailureDetail; // служебное: в текст исключения не идет
                 return error;
             default:
                 return new InvalidOperationException($"Порт модели вернул итог без статуса ({answer.Status}).");
@@ -287,6 +290,12 @@ public static partial class ModelTranslation
 
     /// <summary>Ключ <see cref="Exception.Data"/>: код сбоя контракта, переживший перевод в исключение старой формы.</summary>
     public const string FailureKey = "LlmFailure";
+
+    /// <summary>
+    /// Ключ <see cref="Exception.Data"/>: служебный текст сбоя (<see cref="LlmAnswer.FailureDetail"/>). Текст исключения
+    /// несет только показной <see cref="LlmAnswer.FailureText"/>.
+    /// </summary>
+    public const string DetailKey = "LlmFailureDetail";
 
     /// <summary>
     /// Код сбоя контракта → исключение старой формы: условный код HTTP (его различают старые вызывающие и

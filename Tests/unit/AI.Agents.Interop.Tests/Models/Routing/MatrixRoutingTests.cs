@@ -209,7 +209,8 @@ public sealed class MatrixRoutingTests
         LlmAnswer answer = await Port().AskAsync(MatrixKit.Ask());
 
         Assert.Equal(LlmStatus.Failed, answer.Status);
-        Assert.Contains("ответила модель z", answer.FailureText);
+        Assert.Contains("ответила модель z", answer.FailureDetail);
+        Assert.DoesNotContain("ответила модель z", answer.FailureText);
         Assert.Equal("z", answer.Model);
     }
 

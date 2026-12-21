@@ -217,6 +217,11 @@ public interface IRoutingJournal
     /// <param name="decision">Решение.</param>
     /// <param name="cancellationToken">Отмена.</param>
     ValueTask WriteAsync(RoutingDecision decision, CancellationToken cancellationToken);
+
+    /// <summary>Записать итог вызова. По умолчанию не пишется: журнал, написанный до 4.3, итоги не принимает.</summary>
+    /// <param name="record">Итог вызова.</param>
+    /// <param name="cancellationToken">Отмена.</param>
+    ValueTask WriteAsync(CallRecord record, CancellationToken cancellationToken) => ValueTask.CompletedTask;
 }
 
 /// <summary>Решение порядка для одной модели одного вызова.</summary>

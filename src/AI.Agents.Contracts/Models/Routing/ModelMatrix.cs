@@ -17,7 +17,8 @@ namespace AI.Agents.Contracts.Models.Routing;
 /// Схема раздела, версия 2:
 /// <c>{ "schemaVersion": 2, "modes": { "&lt;режим&gt;": { "outboundAllowed": bool } }, "providers": { "&lt;провайдер&gt;":
 /// { "outbound": bool, "modes": [ "&lt;режим&gt;", … ] } }, "models": { "&lt;id&gt;": { "cells": [ ячейка… ] } },
-/// "chains": { "&lt;роль&gt;": { "&lt;режим&gt;": [ "&lt;id&gt;", … ] } } }</c>.
+/// "chains": { "&lt;роль&gt;": { "&lt;режим&gt;": [ "&lt;id&gt;", … ] } } }</c>. У модели необязательно <c>publicName</c> и
+/// <c>publicId</c> — как ее показывать человеку (<see cref="ShownOf"/>); id модели живет только в книге.
 /// Каждая пара «роль × режим» объявляется явно; пустая цепочка — роль в режиме недоступна (вызов кончается кодом
 /// <see cref="LlmFailure.RoleUnavailable"/>). Провайдер с выходом наружу не может быть допущен в режим, где выход
 /// запрещен.
@@ -184,6 +185,11 @@ public sealed class ModelMatrix
         _cellsByModel.TryGetValue(modelId, out ModelCell[]? cells)
             ? cells
             : throw new ArgumentException($"Модели «{modelId}» нет в матрице.", nameof(modelId));
+
+    /// <summary>Модель для показа: публичные id и имя (<c>publicId</c>, <c>publicName</c>); не заданы — id модели.</summary>
+    /// <param name="modelId">Идентификатор модели.</param>
+    /// <exception cref="ArgumentException">Модели нет в матрице.</exception>
+    public ShownModel ShownOf(string modelId) => CellsOf(modelId)[0].Shown;
 
     /// <summary>Ячейка по имени <c>модель@провайдер</c>.</summary>
     /// <param name="name">Имя ячейки.</param>

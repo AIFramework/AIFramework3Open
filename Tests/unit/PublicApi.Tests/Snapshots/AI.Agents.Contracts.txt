@@ -506,11 +506,13 @@ namespace AI.Agents.Contracts.Models
     {
         public LlmAnswer() { }
         public AI.Agents.Contracts.Models.LlmFailure? Failure { get; init; }
+        public string? FailureDetail { get; init; }
         public string? FailureText { get; init; }
         public string? Model { get; init; }
         public string? Reasoning { get; init; }
         public System.TimeSpan? RetryAfter { get; init; }
         public AI.Agents.Contracts.Models.Routing.RoutingOutcome? Routing { get; init; }
+        public AI.Agents.Contracts.Models.ShownModel? Shown { get; init; }
         public required AI.Agents.Contracts.Models.LlmStatus Status { get; init; }
         public AI.Agents.Contracts.Models.StructuredOutcome? Structured { get; init; }
         public string? Text { get; init; }
@@ -563,6 +565,10 @@ namespace AI.Agents.Contracts.Models
         RoleUnavailable = 11,
         SchemaViolation = 12,
         UndeclaredTaskKind = 13,
+    }
+    public static class LlmFailureTexts
+    {
+        public static string For(AI.Agents.Contracts.Models.LlmFailure failure, AI.Agents.Contracts.Models.ShownModel? model) { }
     }
     [System.Text.Json.Serialization.JsonConverter(typeof(AI.Agents.Contracts.StrictEnumConverter<AI.Agents.Contracts.Models.LlmStatus>))]
     public enum LlmStatus
@@ -708,6 +714,12 @@ namespace AI.Agents.Contracts.Models
         public required string Path { get; init; }
         public override string ToString() { }
     }
+    public sealed record ShownModel : System.IEquatable<AI.Agents.Contracts.Models.ShownModel>
+    {
+        public ShownModel() { }
+        public required string Id { get; init; }
+        public required string Name { get; init; }
+    }
     public sealed record StreamWatch : System.IEquatable<AI.Agents.Contracts.Models.StreamWatch>
     {
         public StreamWatch() { }
@@ -734,6 +746,43 @@ namespace AI.Agents.Contracts.Models
 }
 namespace AI.Agents.Contracts.Models.Routing
 {
+    public sealed record CallAttempt : System.IEquatable<AI.Agents.Contracts.Models.Routing.CallAttempt>
+    {
+        public CallAttempt() { }
+        public required string Cell { get; init; }
+        public string? Detail { get; init; }
+        public AI.Agents.Contracts.Models.LlmFailure? Failure { get; init; }
+        public required AI.Agents.Contracts.Models.LlmStatus Status { get; init; }
+        public AI.Agents.Contracts.Models.StructuredOutcome? Structured { get; init; }
+    }
+    public sealed record CallRecord : System.IEquatable<AI.Agents.Contracts.Models.Routing.CallRecord>
+    {
+        public CallRecord() { }
+        public required System.DateTimeOffset At { get; init; }
+        public string? ChainTaskKind { get; init; }
+        public AI.Agents.Contracts.Models.LlmFailure? Failure { get; init; }
+        public required string Mode { get; init; }
+        public required AI.Agents.Contracts.Models.ModelRole Role { get; init; }
+        public required AI.Agents.Contracts.Models.Routing.CallService Service { get; init; }
+        public required AI.Agents.Contracts.Models.Routing.CallShown Shown { get; init; }
+        public required AI.Agents.Contracts.Models.LlmStatus Status { get; init; }
+        public AI.Agents.Contracts.Models.StructuredOutcome? Structured { get; init; }
+        public string? TaskKind { get; init; }
+    }
+    public sealed record CallService : System.IEquatable<AI.Agents.Contracts.Models.Routing.CallService>
+    {
+        public CallService() { }
+        public required System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.CallAttempt> Attempts { get; init; }
+        public string? Cell { get; init; }
+        public string? Detail { get; init; }
+        public string? ProviderModel { get; init; }
+    }
+    public sealed record CallShown : System.IEquatable<AI.Agents.Contracts.Models.Routing.CallShown>
+    {
+        public CallShown() { }
+        public AI.Agents.Contracts.Models.ShownModel? Model { get; init; }
+        public string? Text { get; init; }
+    }
     public sealed record CellAdmission : System.IEquatable<AI.Agents.Contracts.Models.Routing.CellAdmission>
     {
         public CellAdmission() { }
@@ -836,6 +885,7 @@ namespace AI.Agents.Contracts.Models.Routing
     }
     public interface IRoutingJournal
     {
+        System.Threading.Tasks.ValueTask WriteAsync(AI.Agents.Contracts.Models.Routing.CallRecord record, System.Threading.CancellationToken cancellationToken);
         System.Threading.Tasks.ValueTask WriteAsync(AI.Agents.Contracts.Models.Routing.RoutingDecision decision, System.Threading.CancellationToken cancellationToken);
     }
     public static class MatrixEditor
@@ -913,6 +963,7 @@ namespace AI.Agents.Contracts.Models.Routing
         public string Provider { get; }
         public string ProviderModel { get; }
         public AI.Agents.Contracts.Models.SchemaDelivery SchemaDelivery { get; }
+        public AI.Agents.Contracts.Models.ShownModel Shown { get; }
         public bool SupportsTools { get; }
         public bool AllowedIn(string mode) { }
         public decimal? CostOf(AI.Agents.Contracts.Models.ModelUsage? usage) { }
@@ -935,6 +986,7 @@ namespace AI.Agents.Contracts.Models.Routing
         public System.Collections.Generic.IReadOnlyList<string> ChainOf(AI.Agents.Contracts.Models.ModelRole role) { }
         public System.Collections.Generic.IReadOnlyList<string> ChainOf(AI.Agents.Contracts.Models.ModelRole role, string mode) { }
         public AI.Agents.Contracts.Models.Routing.MatrixMode? FindMode(string? name) { }
+        public AI.Agents.Contracts.Models.ShownModel ShownOf(string modelId) { }
         public static AI.Agents.Contracts.Models.Routing.ModelMatrix Load(string json) { }
         public static AI.Agents.Contracts.Models.Routing.MatrixValidation Validate(string json) { }
     }

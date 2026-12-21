@@ -251,6 +251,28 @@ internal static class ContractSamples
             },
         ],
         [typeof(RoutingOutcome)] = [() => FullRouting()],
+        [typeof(ShownModel)] = [() => FullShown()],
+        [typeof(CallRecord)] =
+        [
+            () => new CallRecord
+            {
+                At = Moment, Role = ModelRole.Decide, Mode = "work", TaskKind = "extract", ChainTaskKind = "extract",
+                Status = LlmStatus.Failed, Failure = LlmFailure.SchemaViolation, Structured = FullStructured(),
+                Shown = FullCallShown(), Service = FullCallService(),
+            },
+            () => new CallRecord
+            {
+                At = Moment, Role = ModelRole.Decide, Mode = "work", Status = LlmStatus.Failed,
+                Shown = new CallShown(), Service = new CallService { Attempts = [] },
+            },
+        ],
+        [typeof(CallShown)] = [() => FullCallShown(), () => new CallShown()],
+        [typeof(CallService)] = [() => FullCallService(), () => new CallService { Attempts = [] }],
+        [typeof(CallAttempt)] =
+        [
+            () => FullAttempt(),
+            () => new CallAttempt { Cell = "m-small@alpha", Status = LlmStatus.Ok },
+        ],
         [typeof(LlmAnswer)] =
         [
             () => FullAnswerOfModel(),
@@ -697,12 +719,29 @@ internal static class ContractSamples
         Reasoning = "Думаю",
         ToolCalls = [FullCall()],
         Failure = LlmFailure.RateLimit,
-        FailureText = "429: слишком часто",
+        FailureText = "Модель Small: превышен предел частоты запросов",
+        FailureDetail = "429: слишком часто",
+        Shown = FullShown(),
         RetryAfter = TimeSpan.FromSeconds(20),
         Model = "provider/model-1",
         Usage = FullUsage(),
         Routing = FullRouting(),
         Structured = FullStructured(),
+    };
+
+    private static ShownModel FullShown() => new() { Id = "small", Name = "Small" };
+
+    private static CallShown FullCallShown() => new() { Model = FullShown(), Text = "Модель Small: ответ не подошел схеме" };
+
+    private static CallService FullCallService() => new()
+    {
+        Cell = "m-small@alpha", ProviderModel = "provider/model-1", Detail = "ответ не подошел схеме: $.code", Attempts = [FullAttempt()],
+    };
+
+    private static CallAttempt FullAttempt() => new()
+    {
+        Cell = "m-small@alpha", Status = LlmStatus.Failed, Failure = LlmFailure.SchemaViolation, Structured = FullStructured(),
+        Detail = "ответ не подошел схеме: $.code",
     };
 
     private static StructuredOutcome FullStructured() => new()

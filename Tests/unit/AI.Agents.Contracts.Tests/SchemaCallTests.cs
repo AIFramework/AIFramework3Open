@@ -67,7 +67,8 @@ public sealed class SchemaCallTests
         Assert.Null(answer.Text);
         Assert.Contains(answer.Structured!.Issues!, i => i.Path == "$.extra" && i.Keyword == "additionalProperties");
         Assert.Contains(answer.Structured.Issues!, i => i.Path == "$.style" && i.Keyword == "anyOf");
-        Assert.Contains("$.extra", answer.FailureText, StringComparison.Ordinal);
+        Assert.Contains("$.extra", answer.FailureDetail, StringComparison.Ordinal);
+        Assert.Equal(LlmFailureTexts.For(LlmFailure.SchemaViolation, null), answer.FailureText);
         Assert.Equal(2, port.Asks.Count);
     }
 

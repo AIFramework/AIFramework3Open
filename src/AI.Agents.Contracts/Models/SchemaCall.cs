@@ -103,7 +103,8 @@ public static class SchemaCall
                 {
                     Status = LlmStatus.Failed,
                     Failure = LlmFailure.SchemaViolation,
-                    FailureText = "ответ не подошел схеме: " + string.Join("; ", issues.Take(3)),
+                    FailureText = LlmFailureTexts.For(LlmFailure.SchemaViolation, answer.Shown),
+                    FailureDetail = "ответ не подошел схеме: " + string.Join("; ", issues.Take(3)),
                     Text = null,
                     ToolCalls = null,
                     Usage = spent,

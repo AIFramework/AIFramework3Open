@@ -8,6 +8,7 @@
     },
     "models": {
       "m-small": {
+        "publicName": "Small",
         "cells": [
           { "provider": "alpha", "providerModel": "alpha/m-small", "contextWindow": 32768, "maxOutputTokens": 4096, "cooldown": { "failures": 3, "seconds": 60 } },
           { "provider": "local", "providerModel": "m-small-q4", "contextWindow": 32768, "maxOutputTokens": 4096, "cooldown": { "failures": 3, "seconds": 60 } }

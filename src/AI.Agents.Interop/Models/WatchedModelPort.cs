@@ -52,7 +52,8 @@ internal sealed class WatchedModelPort : IModelPort
         {
             Status = LlmStatus.Failed,
             Failure = LlmFailure.Other,
-            FailureText = "поток модели кончился без итогового кадра",
+            FailureText = LlmFailureTexts.For(LlmFailure.Other, null),
+            FailureDetail = "поток модели кончился без итогового кадра",
         };
     }
 
@@ -111,7 +112,10 @@ internal sealed class WatchedModelPort : IModelPort
             Logger.Warning("Сторож потока модели: {Reason} (роль {Role}, получено кадров {Count})", text, ask.Role.Name, received);
             yield return new LlmChunk.Final
             {
-                Answer = new LlmAnswer { Status = LlmStatus.Failed, Failure = LlmFailure.Stalled, FailureText = text },
+                Answer = new LlmAnswer
+                {
+                    Status = LlmStatus.Failed, Failure = LlmFailure.Stalled, FailureText = LlmFailureTexts.For(LlmFailure.Stalled, null), FailureDetail = text,
+                },
             };
         }
         finally

@@ -18,6 +18,25 @@
 | `DecisionSchema.Read<T>` (разбор, 12 мест) | свой разбор и проверка | `SchemaCall.AskAsync(…)` дает проверенный `Text`, дальше `JsonSerializer.Deserialize<T>(answer.Text)` |
 | `ProviderBook.ChainFor` (`Admits(role, kind)` по ячейкам) | свой обход цепочки и допуска | `book.Matrix.ChainFor(role, mode, kind)`: `.Refusal` — отказ без вызова, иначе `.Cells` — ячейки, уже допущенные в режиме |
 | книга `models.json`: `admission.taskKinds` у ячеек | сужение ячейки по виду | `taskKinds` раздела + точные строки `taskChains`; перевод с тем же выбором посчитан скриптом по книге (в отчете сессии). Виды, которые MAS передает, но в `taskKinds` нет, станут отказом `UndeclaredTaskKind` — объявите их |
+| публичное имя модели (свое поле и подмена id в тексте) | MAS прятал настоящий id сам | `publicName`/`publicId` у модели книги; `LlmAnswer.Shown`, `ModelMatrix.ShownOf(id)`; текст для человека — `answer.FailureText` как есть |
+| показ текста сбоя пользователю | `FailureText` (сырой текст провайдера, с настоящими id) | `FailureText` — фраза кода и публичное имя; сырой — `FailureDetail` (в журнал, не в показ); у исключения `AsLlmClient` — `Data[ModelTranslation.DetailKey]` |
+| своя запись итога вызова (учет, разбор) | собирал из нескольких мест | `IRoutingJournal.WriteAsync(CallRecord)`: одна запись на каждый итог, в том числе отказ без вызова; `Shown` — показное, `Service` — ячейка, имя у провайдера, сырой текст, попытки по ячейкам с итогом схемы |
+
+### Публичное имя модели и одна запись итога вызова (записка MAS, работа 3)
+
+Задача: человек видит модель и сбой, не видя настоящих id; учет видит все. Инвариант: на границе маршрутизатора `FailureText` = фраза кода (`LlmFailureTexts.For`) и публичное имя ячейки, сырой текст — только `FailureDetail` и запись итога. Книга без новых полей: показное имя — id модели книги, выбор ячеек прежний (эталон `ChainChoiceSnapshotTests` совпал).
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| `LlmAnswer.FailureText` во всех портах AIF (перевод ответа и исключения клиента, сторож потока, маршрутизатор, автомат схемы, `RequireJson`) | сырой текст: `429 …`, «ответила модель alpha/x», «Режима «v» нет…» | фраза кода; у маршрутизатора — «Модель {publicName}: …», у отказа без вызова — фраза без модели | `ShownModelTests`, храповик `raw-failure-text` (было 5 файлов, порог 0) |
+| сырой текст | в `FailureText` | `LlmAnswer.FailureDetail`; у чужого порта, который пишет сырой текст в `FailureText`, маршрутизатор переносит его в `FailureDetail` | `ChainExhausted_ShownTextHasPublicNameOnly_DetailKeepsRaw`, `Substitution_ProviderModelOnlyInDetail` |
+| исключение `AsLlmClient` | текст исключения нес сырой текст провайдера | текст исключения — показной; сырой — `Exception.Data[ModelTranslation.DetailKey]`, `ToAnswer` возвращает его в `FailureDetail` | `OldClient_ExceptionMessageHasNoRealIds_DetailInData` |
+| книга: `publicName`, `publicId` у модели | неизвестное поле — ошибка | необязательные; пустая строка — ошибка загрузки | `BookWithoutPublicFields_ShownIsModelId`, `EmptyPublicField_IsLoadError` |
+| запись итога | только решения порядка (`RoutingDecision`) | `CallRecord` на каждый итог (успех, сбой, отказ без вызова); `Service.Attempts` — каждая ячейка со своим `Structured` (В4) | `Record_WrittenOnSuccess…`, `Record_WrittenOnRefusal…`, `Record_SchemaViolation_ShowsEveryCell` |
+
+Новое добавлением: `ShownModel`, `LlmFailureTexts.For`, `LlmAnswer.FailureDetail` и `Shown`, `ModelCell.Shown`, `ModelMatrix.ShownOf`, `CallRecord`, `CallShown`, `CallService`, `CallAttempt`, `ModelTranslation.DetailKey`; `IRoutingJournal.WriteAsync(CallRecord)` — метод с телом по умолчанию (журнал, написанный до 4.3, собирается и итоги не получает). Пример: `ModelMatrixDemo` → «публичное имя модели и запись итога».
+
+Что изменится в MAS: кто показывает `FailureText` пользователю — увидит фразу и публичное имя вместо текста провайдера; кто разбирал `FailureText` (или текст исключения `AsLlmClient`) ради подробностей — читать `FailureDetail` (или `Data[DetailKey]`). Решения по тексту не принимаются и прежде: код в `Failure`.
 
 ### Точная цепочка по виду задачи (записка MAS, работа 1)
 

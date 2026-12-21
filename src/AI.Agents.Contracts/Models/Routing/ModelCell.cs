@@ -13,9 +13,10 @@ public sealed class ModelCell
     internal ModelCell(
         string modelId, string provider, string providerModel, CellPrice? price, int contextWindow, int maxOutputTokens,
         bool supportsTools, bool enabled, CellAdmission admission, CellCooldown cooldown, IReadOnlyList<string> modes, bool outbound,
-        SchemaDelivery schemaDelivery)
+        SchemaDelivery schemaDelivery, ShownModel shown)
     {
         SchemaDelivery = schemaDelivery;
+        Shown = shown;
         ModelId = modelId;
         Provider = provider;
         ProviderModel = providerModel;
@@ -36,6 +37,9 @@ public sealed class ModelCell
 
     /// <summary>Идентификатор модели: строка матрицы. Определяется только в разделе AIF.</summary>
     public string ModelId { get; }
+
+    /// <summary>Модель для показа: <c>publicId</c> и <c>publicName</c> модели книги (не заданы — id модели).</summary>
+    public ShownModel Shown { get; }
 
     /// <summary>Ключ провайдера; по нему продукт выбирает клиент и пул ключей.</summary>
     public string Provider { get; }

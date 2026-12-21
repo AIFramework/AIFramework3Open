@@ -91,7 +91,7 @@ public sealed class TaskChainTests
         LlmAnswer answer = await ModelPort.Routed(matrix, cells.Recording).AskAsync(Ask("work", "doc-txt"));
 
         Assert.Equal(LlmFailure.UndeclaredTaskKind, answer.Failure);
-        Assert.Contains("doc-txt", answer.FailureText);
+        Assert.Contains("doc-txt", answer.FailureDetail);
         Assert.Empty(cells.Calls);
         Assert.False(ModelFallback.Cures(LlmFailure.UndeclaredTaskKind));
         Assert.Equal(LlmFailure.UndeclaredTaskKind, matrix.ChainFor(Write, "work", "doc-txt").Refusal);

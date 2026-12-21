@@ -136,9 +136,17 @@ internal sealed class ListJournal : IRoutingJournal
 {
     public List<RoutingDecision> Decisions { get; } = [];
 
+    public List<CallRecord> Records { get; } = [];
+
     public ValueTask WriteAsync(RoutingDecision decision, CancellationToken cancellationToken)
     {
         Decisions.Add(decision);
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask WriteAsync(CallRecord record, CancellationToken cancellationToken)
+    {
+        Records.Add(record);
         return ValueTask.CompletedTask;
     }
 }

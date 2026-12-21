@@ -30,7 +30,7 @@ public sealed class StreamWatchTests
         LlmAnswer answer = Assert.IsType<LlmChunk.Final>(Assert.Single(frames)).Answer;
         Assert.Equal(LlmStatus.Failed, answer.Status);
         Assert.Equal(LlmFailure.Stalled, answer.Failure);
-        Assert.Contains("не начала", answer.FailureText, StringComparison.Ordinal);
+        Assert.Contains("не начала", answer.FailureDetail, StringComparison.Ordinal);
         Assert.True(inner.Cancelled);
     }
 
@@ -45,7 +45,7 @@ public sealed class StreamWatchTests
         Assert.Equal(2, frames.Count(f => f is LlmChunk.Text));
         LlmAnswer answer = Assert.IsType<LlmChunk.Final>(frames[^1]).Answer;
         Assert.Equal(LlmFailure.Stalled, answer.Failure);
-        Assert.Contains("посреди", answer.FailureText, StringComparison.Ordinal);
+        Assert.Contains("посреди", answer.FailureDetail, StringComparison.Ordinal);
     }
 
     [Fact]

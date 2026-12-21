@@ -176,8 +176,9 @@ public sealed class ModelAnswerTests
         LlmAnswer answer = Response(null, refusal: "не могу помочь").ToAnswer(lost);
 
         Assert.Equal(LlmFailure.ProviderRefusal, answer.Failure);
-        // Текст отказа едет рядом с кодом, а не теряется.
-        Assert.Equal("не могу помочь", answer.FailureText);
+        // Текст отказа едет рядом с кодом служебным текстом, а не теряется; показной — фраза кода.
+        Assert.Equal("не могу помочь", answer.FailureDetail);
+        Assert.Equal(LlmFailureTexts.For(LlmFailure.ProviderRefusal, null), answer.FailureText);
         Assert.DoesNotContain("LLMMessage.Refusal", lost);
     }
 

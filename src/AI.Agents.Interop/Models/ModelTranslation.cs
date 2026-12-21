@@ -288,7 +288,8 @@ public static partial class ModelTranslation
             Reasoning = reasoning,
             ToolCalls = calls,
             Failure = failure,
-            FailureText = failureText,
+            FailureText = failure is { } code ? LlmFailureTexts.For(code, null) : null,
+            FailureDetail = failureText,
             Model = NullIfEmpty(response.Model),
             Usage = response.Usage.ToUsage(),
         };
@@ -299,7 +300,8 @@ public static partial class ModelTranslation
     /// <returns>
     /// <see cref="LlmStatus.Empty"/> для пустого ответа (<c>EmptyModelAnswerException</c>, в том числе внутри
     /// <c>LlmRequestException</c>); иначе <see cref="LlmStatus.Failed"/> с кодом из <see cref="FailureOf(Exception)"/>
-    /// и текстом исключения в <see cref="LlmAnswer.FailureText"/>.
+    /// фразой кода в <see cref="LlmAnswer.FailureText"/> и текстом исключения (или служебным текстом из
+    /// <c>Data[</c><see cref="DetailKey"/><c>]</c>) в <see cref="LlmAnswer.FailureDetail"/>.
     /// </returns>
     public static LlmAnswer ToAnswer(Exception error)
     {
@@ -308,11 +310,13 @@ public static partial class ModelTranslation
         if (error is EmptyModelAnswerException or LlmRequestException { IsEmptyAnswer: true })
             return new LlmAnswer { Status = LlmStatus.Empty };
 
+        LlmFailure failure = FailureOf(error);
         return new LlmAnswer
         {
             Status = LlmStatus.Failed,
-            Failure = FailureOf(error),
-            FailureText = NullIfEmpty(error.Message),
+            Failure = failure,
+            FailureText = LlmFailureTexts.For(failure, null),
+            FailureDetail = error.Data[DetailKey] as string ?? NullIfEmpty(error.Message),
             RetryAfter = RetryPolicy.RetryAfterOf(error),
         };
     }

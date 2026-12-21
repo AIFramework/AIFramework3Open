@@ -35,7 +35,8 @@ public static class LlmAnswers
             {
                 Status = LlmStatus.Failed,
                 Failure = LlmFailure.InvalidOutput,
-                FailureText = "ответ по схеме не разбирается как JSON: " + Shorten(answer.Text),
+                FailureText = LlmFailureTexts.For(LlmFailure.InvalidOutput, answer.Shown),
+                FailureDetail = "ответ по схеме не разбирается как JSON: " + Shorten(answer.Text),
                 Text = null,
             };
         }

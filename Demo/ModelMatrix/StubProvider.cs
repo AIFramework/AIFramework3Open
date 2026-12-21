@@ -31,7 +31,10 @@ public sealed class StubProvider(string model) : IModelPort
         Calls++;
         await Task.Delay(Delay, cancellationToken);
         return Failure is { } failure
-            ? new LlmAnswer { Status = LlmStatus.Failed, Failure = failure, FailureText = "заглушка: " + failure }
+            ? new LlmAnswer
+            {
+                Status = LlmStatus.Failed, Failure = failure, FailureText = LlmFailureTexts.For(failure, null), FailureDetail = $"заглушка {_model}: {failure}",
+            }
             : new LlmAnswer
             {
                 Status = LlmStatus.Ok,

@@ -88,6 +88,12 @@ public sealed class CallMechanicsRatchetTests
             @"\b(ReasoningSettings|ReasoningEffort|MaxReasoningTokens|Effort|Exclude)\s*=(?![=>])(?!\s*reasoningEffort[;,])|new ReasoningSettings\s*\{",
             Threshold: 0, Home: "src/AI.LLM/Core/Models/Common/Requests/ReasoningSendData.cs",
             Scope: ["src/AI.LLM", "src/AI.Agents.Interop"]),
+
+        // Показной текст сбоя (записка MAS 21.12, работа 3, В7): LlmAnswer.FailureText — только фраза LlmFailureTexts.For,
+        // сырой текст провайдера и маршрутизатора — в FailureDetail. Было 5 файлов (перевод ответа и исключения, сторож
+        // потока, маршрутизатор, разбор JSON, автомат схемы).
+        new("raw-failure-text", @"FailureText\s*=(?!=)(?!\s*(LlmFailureTexts\.For\(|null\b|[\w.]+ is \{ \} code \? LlmFailureTexts\.For\())",
+            Threshold: 0, Scope: ["src/AI.Agents.Contracts", "src/AI.Agents.Interop"]),
     ];
 
     public static TheoryData<Mechanism> All()

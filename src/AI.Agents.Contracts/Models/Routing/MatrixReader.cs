@@ -12,7 +12,7 @@ internal sealed partial class MatrixReader
     private static readonly string[] SectionFieldsV2 = ["schemaVersion", "modes", "providers", "models", "chains", "taskKinds", "taskChains"];
     private static readonly string[] ModeFields = ["outboundAllowed"];
     private static readonly string[] ProviderFields = ["outbound", "modes"];
-    private static readonly string[] ModelFields = ["cells"];
+    private static readonly string[] ModelFields = ["cells", "publicName", "publicId"];
     private static readonly string[] CellFieldsV1 =
         ["provider", "providerModel", "price", "contextWindow", "maxOutputTokens", "supportsTools", "enabled", "admission", "cooldown"];
     private static readonly string[] CellFieldsV2 = [.. CellFieldsV1, "modes", "schemaDelivery"];
@@ -142,6 +142,11 @@ internal sealed partial class MatrixReader
                 continue;
 
             Fields(model.Value, modelAt, ModelFields);
+            var shown = new ShownModel
+            {
+                Id = (Has(model.Value, "publicId") ? Text(model.Value, modelAt, "publicId") : null) ?? model.Name,
+                Name = (Has(model.Value, "publicName") ? Text(model.Value, modelAt, "publicName") : null) ?? model.Name,
+            };
             if (!Array(model.Value, modelAt, "cells", out JsonElement list))
                 continue;
             if (list.GetArrayLength() == 0)
@@ -151,7 +156,7 @@ internal sealed partial class MatrixReader
             foreach (JsonElement cell in list.EnumerateArray())
             {
                 string cellAt = $"{modelAt}.cells[{index++}]";
-                ModelCell? read = ReadCell(model.Name, cell, cellAt);
+                ModelCell? read = ReadCell(model.Name, shown, cell, cellAt);
                 if (read == null)
                     _brokenModels.Add(model.Name);
                 else if (cells.Any(c => c.Name == read.Name))
@@ -164,7 +169,7 @@ internal sealed partial class MatrixReader
         return cells;
     }
 
-    private ModelCell? ReadCell(string modelId, JsonElement cell, string at)
+    private ModelCell? ReadCell(string modelId, ShownModel shown, JsonElement cell, string at)
     {
         if (cell.ValueKind != JsonValueKind.Object)
         {
@@ -196,7 +201,7 @@ internal sealed partial class MatrixReader
         return _errors.Count > before || provider == null || providerModel == null || window == null || maxOutput == null || cooldown == null || access == null
             ? null
             : new ModelCell(modelId, provider, providerModel, price, window.Value, maxOutput.Value, supportsTools, enabled, admission, cooldown,
-                access.Value.Modes, access.Value.Outbound, delivery);
+                access.Value.Modes, access.Value.Outbound, delivery, shown);
     }
 
     /// <summary>Режимы ячейки и выход наружу — от провайдера; поле <c>modes</c> ячейки может их только сузить.</summary>

@@ -28,10 +28,20 @@ public sealed record LlmAnswer
     public LlmFailure? Failure { get; init; }
 
     /// <summary>
-    /// Текст сбоя для человека рядом с кодом <see cref="Failure"/>: что сказал провайдер или клиент (без ключей и
-    /// заголовков). <see langword="null"/>: сбоя нет или текста нет. Решения принимаются по коду, а не по тексту.
+    /// Текст сбоя для человека рядом с кодом <see cref="Failure"/>: фраза кода и публичное имя модели
+    /// (<see cref="LlmFailureTexts.For"/>), без настоящих id и имен у провайдера. <see langword="null"/>: сбоя нет.
+    /// Решения принимаются по коду, а не по тексту.
     /// </summary>
     public string? FailureText { get; init; }
+
+    /// <summary>
+    /// Служебный текст сбоя: что сказал провайдер, клиент или маршрутизатор (без ключей и заголовков; может содержать
+    /// настоящие id и имена у провайдера). Для журнала, не для показа. <see langword="null"/>: сбоя нет или текста нет.
+    /// </summary>
+    public string? FailureDetail { get; init; }
+
+    /// <summary>Модель для показа (публичные id и имя из книги); <see langword="null"/> — порт без книги моделей.</summary>
+    public ShownModel? Shown { get; init; }
 
     /// <summary>
     /// Срок, раньше которого провайдер просил не повторять (заголовок Retry-After при 429 или 503);

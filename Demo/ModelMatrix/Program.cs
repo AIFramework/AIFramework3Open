@@ -25,6 +25,7 @@ if (args is ["modes"])
     ("порядок по замерам", Rules.OrderByMeasurements),
     ("ответ по схеме", Schema.Run),
     ("точная цепочка по виду задачи", TaskChains.Run),
+    ("публичное имя модели и запись итога", ShownModels.Run),
     ("весь конвейер", Pipeline.Run),
 ];
 

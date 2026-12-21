@@ -115,8 +115,11 @@ public static class ModelTranslationTable
             "ответа, Other и InvalidOutput — 500, UnknownMode, RoleUnavailable, SchemaViolation и UndeclaredTaskKind — без HTTP и без повтора " +
             "(NotRetryable), null — 500 без кода",
         ["LlmAnswer.FailureText"] =
-            "дописывается к сообщению LlmRequestException после причины; вперед — текст исключения клиента, отказ " +
-            "модели (refusal) или причина content_filter",
+            "дописывается к сообщению LlmRequestException после причины; вперед — фраза кода LlmFailureTexts.For без модели",
+        ["LlmAnswer.FailureDetail"] =
+            "назад — Exception.Data[ModelTranslation.DetailKey], в сообщение исключения не идет; вперед — текст исключения " +
+            "клиента (или Data[DetailKey]), отказ модели (refusal) или причина content_filter",
+        ["LlmAnswer.Shown"] = "не переводится: модель для показа знает только порт над книгой моделей",
         ["LlmAnswer.Model"] = "ChatCompletionsResponse.Model",
         ["LlmAnswer.Usage"] = "ChatCompletionsResponse.Usage; null → нули, как у старого клиента",
 

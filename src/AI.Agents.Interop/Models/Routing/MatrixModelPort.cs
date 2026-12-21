@@ -61,7 +61,7 @@ internal sealed class MatrixModelPort : IModelPort
     {
         var call = new Call(this, ask);
         if (call.Refusal is { } refusal)
-            return refusal;
+            return await call.RecordAsync(refusal, cancellationToken).ConfigureAwait(false);
         await foreach (ModelCell cell in call.CellsAsync(cancellationToken).ConfigureAwait(false))
         {
             long started = _time.GetTimestamp();
@@ -69,10 +69,10 @@ internal sealed class MatrixModelPort : IModelPort
                 ? SchemaCall.AskAsync(_ports[cell], ask, cell.SchemaDelivery, cancellationToken)
                 : _ports[cell].AskAsync(ask, cancellationToken)).ConfigureAwait(false);
             if (await call.AttemptAsync(cell, answer, started, firstFrame: null, shown: false, cancellationToken).ConfigureAwait(false))
-                return call.Final();
+                break;
         }
 
-        return call.Final();
+        return await call.RecordAsync(call.Final(), cancellationToken).ConfigureAwait(false);
     }
 
     public async IAsyncEnumerable<LlmChunk> StreamAsync(ModelAsk ask, [EnumeratorCancellation] CancellationToken cancellationToken = default)
@@ -87,7 +87,7 @@ internal sealed class MatrixModelPort : IModelPort
         var call = new Call(this, ask);
         if (call.Refusal is { } refusal)
         {
-            yield return new LlmChunk.Final { Answer = refusal };
+            yield return new LlmChunk.Final { Answer = await call.RecordAsync(refusal, cancellationToken).ConfigureAwait(false) };
             yield break;
         }
 
@@ -108,16 +108,13 @@ internal sealed class MatrixModelPort : IModelPort
                 yield return frame;
             }
 
-            answer ??= new LlmAnswer { Status = LlmStatus.Failed, Failure = LlmFailure.Network, FailureText = $"Поток ячейки {cell.Name} кончился без итога." };
+            answer ??= new LlmAnswer { Status = LlmStatus.Failed, Failure = LlmFailure.Network, FailureDetail = $"Поток ячейки {cell.Name} кончился без итога." };
             bool done = await call.AttemptAsync(cell, answer, started, firstFrame, shown: firstFrame != null, cancellationToken).ConfigureAwait(false);
             if (done || firstFrame != null)
-            {
-                yield return new LlmChunk.Final { Answer = call.Final() };
-                yield break;
-            }
+                break;
         }
 
-        yield return new LlmChunk.Final { Answer = call.Final() };
+        yield return new LlmChunk.Final { Answer = await call.RecordAsync(call.Final(), cancellationToken).ConfigureAwait(false) };
     }
 
     /// <summary>Схема есть, способ выдачи не выбран: автомат по схеме идет на каждую ячейку со способом ячейки.</summary>
@@ -147,6 +144,7 @@ internal sealed class MatrixModelPort : IModelPort
         private ModelUsage? _spent;
         private LlmAnswer? _last;
         private ModelCell? _lastCell;
+        private readonly List<CallAttempt> _attempts = [];
 
         /// <summary>
         /// Итог без вызова модели (<see cref="ChainRow.Refusal"/>): режима нет, вид не объявлен, роль в режиме недоступна;
@@ -200,6 +198,10 @@ internal sealed class MatrixModelPort : IModelPort
             (CellFailure? failure, bool next, LlmAnswer result) = Judge(cell, answer, cost, shown);
             _last = result;
             _lastCell = cell;
+            _attempts.Add(new CallAttempt
+            {
+                Cell = cell.Name, Status = result.Status, Failure = result.Failure, Structured = result.Structured, Detail = DetailOf(result),
+            });
 
             if (failure != null || result.Status != LlmStatus.Failed)
                 await port._state.ReportAsync(cell, failure, cancellationToken).ConfigureAwait(false);
@@ -207,7 +209,7 @@ internal sealed class MatrixModelPort : IModelPort
 
             if (next)
                 port.Logger.Warning("Матрица моделей: роль {Role}, ячейка {Cell} — сбой {Failure}, переход дальше: {Text}",
-                    _ask.Role.Name, cell.Name, failure, result.FailureText);
+                    _ask.Role.Name, cell.Name, failure, DetailOf(result));
             return !next;
         }
 
@@ -222,13 +224,41 @@ internal sealed class MatrixModelPort : IModelPort
             else if (_costs.Any(c => c.Cost != null))
                 cost = _costs.Sum(c => c.Cost ?? 0);
 
+            ShownModel shown = _lastCell!.Shown;
             return last with
             {
-                Model = last.Model ?? _lastCell!.ProviderModel,
+                Model = last.Model ?? _lastCell.ProviderModel,
                 Usage = _spent == null ? null : _spent with { Cost = cost },
-                Routing = new RoutingOutcome { Cell = _lastCell!.Name, Marks = [.. _marks.Distinct()], ChainTaskKind = _row.TaskKind },
+                Routing = new RoutingOutcome { Cell = _lastCell.Name, Marks = [.. _marks.Distinct()], ChainTaskKind = _row.TaskKind },
+                Shown = shown,
+                // Показной текст — фраза кода и публичное имя; что сказала ячейка (любой порт, в том числе чужой), — служебное.
+                FailureText = last.Failure is { } code ? LlmFailureTexts.For(code, shown) : null,
+                FailureDetail = DetailOf(last),
             };
         }
+
+        /// <summary>Записать итог вызова в журнал (если он есть) и вернуть итог.</summary>
+        public async Task<LlmAnswer> RecordAsync(LlmAnswer answer, CancellationToken cancellationToken)
+        {
+            if (port._options.Journal is { } journal)
+                await journal.WriteAsync(new CallRecord
+                {
+                    At = port._time.GetUtcNow(),
+                    Role = _ask.Role,
+                    Mode = _row.Mode,
+                    TaskKind = _ask.TaskKind,
+                    ChainTaskKind = _row.TaskKind,
+                    Status = answer.Status,
+                    Failure = answer.Failure,
+                    Structured = answer.Structured,
+                    Shown = new CallShown { Model = answer.Shown, Text = answer.FailureText },
+                    Service = new CallService { Cell = _lastCell?.Name, ProviderModel = answer.Model, Detail = answer.FailureDetail, Attempts = _attempts },
+                }, cancellationToken).ConfigureAwait(false);
+            return answer;
+        }
+
+        /// <summary>Служебный текст сбоя: <c>FailureDetail</c>, а у чужого порта, который его не знает, — его <c>FailureText</c>.</summary>
+        private static string? DetailOf(LlmAnswer answer) => answer.FailureDetail ?? (answer.Failure == null ? null : answer.FailureText);
 
         /// <summary>Требования запроса к ячейке строки; допуск в режиме уже проверил <see cref="ModelMatrix.ChainFor"/>.</summary>
         private bool Fits(ModelCell cell) =>
@@ -263,11 +293,12 @@ internal sealed class MatrixModelPort : IModelPort
 
             // Ответ есть, но ячейка его не заслужила: показанный поток уже не заменить, иначе — следующая ячейка.
             (CellFailure?, bool, LlmAnswer) Refused(CellFailure failure, string text) =>
-                (failure, !shown, answer with { Status = LlmStatus.Failed, Failure = LlmFailure.Other, FailureText = text });
+                (failure, !shown, answer with { Status = LlmStatus.Failed, Failure = LlmFailure.Other, FailureText = null, FailureDetail = text });
         }
 
-        private static LlmAnswer Refused(LlmFailure failure, string text) =>
-            new() { Status = LlmStatus.Failed, Failure = failure, FailureText = text };
+        /// <summary>Отказ без вызова модели: модели нет, показной текст — одна фраза кода.</summary>
+        private static LlmAnswer Refused(LlmFailure failure, string detail) =>
+            new() { Status = LlmStatus.Failed, Failure = failure, FailureText = LlmFailureTexts.For(failure, null), FailureDetail = detail };
 
         private static CellFailure FailureOf(LlmFailure failure) => failure switch
         {

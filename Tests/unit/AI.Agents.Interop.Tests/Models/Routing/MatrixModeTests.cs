@@ -84,7 +84,7 @@ public sealed class MatrixModeTests
 
         Assert.Equal(LlmFailure.UnknownMode, answer.Failure);
         Assert.Equal(LlmStatus.Failed, answer.Status);
-        Assert.Contains("vacation", answer.FailureText, StringComparison.Ordinal);
+        Assert.Contains("vacation", answer.FailureDetail, StringComparison.Ordinal);
         Assert.Equal(LlmFailure.UnknownMode, streamed.Failure);
         Assert.Empty(_cells.Calls);
         Assert.False(ModelFallback.TryNext(answer));
