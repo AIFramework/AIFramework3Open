@@ -15,7 +15,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>AI.Agents.Contracts</RootNamespace>
     <PackageId>AI.Agents.Contracts</PackageId>
-    <Version>0.3.0-preview.1</Version>
+    <Version>0.4.0-preview.1</Version>
     <Description>Agent contracts for AIFramework: tool, engine, run, model port, human question. Preview: the API may change.</Description>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
