@@ -320,7 +320,8 @@ public static partial class ModelTranslation
     /// <summary>Код сбоя по исключению клиента.</summary>
     /// <param name="error">Исключение.</param>
     /// <returns>
-    /// Для <c>LlmRequestException</c>: переполнение окна — <see cref="LlmFailure.ContextOverflow"/>; ответа нет (сеть,
+    /// Код контракта из <c>Data[</c><see cref="FailureKey"/><c>]</c> исключения или его внутренних, если он там есть
+    /// (исключение сделал <see cref="ToException(LlmAnswer)"/>). Иначе для <c>LlmRequestException</c>: переполнение окна — <see cref="LlmFailure.ContextOverflow"/>; ответа нет (сеть,
     /// обрыв потока) или 408 — <see cref="LlmFailure.Network"/>; 429 — <see cref="LlmFailure.RateLimit"/>; 401, 402,
     /// 403 — <see cref="LlmFailure.Access"/>; 400, 404, 409, 413, 422, 451 — <see cref="LlmFailure.ProviderRefusal"/>;
     /// прочее — <see cref="LlmFailure.Other"/>. Сеть, тайм-аут и ввод-вывод вне <c>LlmRequestException</c> —
@@ -329,6 +330,10 @@ public static partial class ModelTranslation
     public static LlmFailure FailureOf(Exception error)
     {
         ArgumentNullException.ThrowIfNull(error);
+
+        for (Exception? e = error; e != null; e = e.InnerException)
+            if (e.Data[FailureKey] is LlmFailure carried)
+                return carried;
 
         return error switch
         {

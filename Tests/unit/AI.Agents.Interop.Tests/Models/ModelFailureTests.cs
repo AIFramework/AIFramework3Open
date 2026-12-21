@@ -118,16 +118,15 @@ public sealed class ModelFailureTests
             [LlmFailure.Access] = LlmFailure.Access,
             [LlmFailure.Network] = LlmFailure.Network,
             [LlmFailure.Other] = LlmFailure.Other,
-            // В старой форме отмена не вызывающим неотличима от сети, а незаданный код — от прочего сбоя.
-            [LlmFailure.Cancelled] = LlmFailure.Network,
+            // Код едет в Data исключения (работа 4 записки MAS): каждый заданный код возвращается собой.
+            [LlmFailure.Cancelled] = LlmFailure.Cancelled,
+            [LlmFailure.Stalled] = LlmFailure.Stalled,
+            [LlmFailure.InvalidOutput] = LlmFailure.InvalidOutput,
+            [LlmFailure.UnknownMode] = LlmFailure.UnknownMode,
+            [LlmFailure.RoleUnavailable] = LlmFailure.RoleUnavailable,
+            [LlmFailure.SchemaViolation] = LlmFailure.SchemaViolation,
+            // Незаданный код нести нечего: прочий сбой, как раньше.
             [LlmFailure.Unknown] = LlmFailure.Other,
-            // Молчание модели в старой форме — ответа нет (тайм-аут); ответ не по схеме — прочий сбой.
-            [LlmFailure.Stalled] = LlmFailure.Network,
-            [LlmFailure.InvalidOutput] = LlmFailure.Other,
-            // Отказа маршрутизатора по режиму в старой форме нет: модель не вызывалась — прочий сбой (500).
-            [LlmFailure.UnknownMode] = LlmFailure.Other,
-            [LlmFailure.RoleUnavailable] = LlmFailure.Other,
-            [LlmFailure.SchemaViolation] = LlmFailure.Other,
         };
 
         Assert.Equal(Enum.GetValues<LlmFailure>().Order(), expected.Keys.Order());

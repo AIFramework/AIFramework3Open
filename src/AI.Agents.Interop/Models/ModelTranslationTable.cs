@@ -110,8 +110,10 @@ public static class ModelTranslationTable
         ["LlmAnswer.Reasoning"] = "LLMMessage.Reasoning",
         ["LlmAnswer.ToolCalls"] = "LLMMessage.ToolCalls",
         ["LlmAnswer.Failure"] =
-            "условный код LlmRequestException: ContextOverflow — 400 с признаком переполнения, RateLimit — 429, " +
-            "Access — 403, ProviderRefusal — 400, Network и Cancelled — без ответа, Other и null — 500",
+            "LlmRequestException по таблице ModelTranslation.FailureRows, код — в Data[\"LlmFailure\"]: ContextOverflow — 400 с " +
+            "признаком переполнения, RateLimit — 429, Access — 403, ProviderRefusal — 400, Network, Cancelled и Stalled — без " +
+            "ответа, Other и InvalidOutput — 500, UnknownMode, RoleUnavailable и SchemaViolation — без HTTP и без повтора " +
+            "(NotRetryable), null — 500 без кода",
         ["LlmAnswer.FailureText"] =
             "дописывается к сообщению LlmRequestException после причины; вперед — текст исключения клиента, отказ " +
             "модели (refusal) или причина content_filter",

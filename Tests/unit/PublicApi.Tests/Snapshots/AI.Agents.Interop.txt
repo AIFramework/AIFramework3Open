@@ -160,6 +160,7 @@ namespace AI.Agents.Interop.Models
     }
     public static class ModelTranslation
     {
+        public const string FailureKey = "LlmFailure";
         public const string SchemaName = "response";
         public static AI.Agents.Contracts.Models.LlmFailure FailureOf(System.Exception error) { }
         public static System.Text.Json.JsonElement ParseArguments(string? arguments) { }

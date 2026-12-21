@@ -208,6 +208,15 @@ public sealed class LlmRequestException : Exception
     }
 
     /// <summary>
+    /// Отказ без ответа сервера, который повтором не лечится: модель не вызывалась (роль закрыта в режиме, режима нет)
+    /// или ответ не прошел проверку. <see cref="StatusCode"/> — <c>null</c>, <see cref="IsRetryable"/> — <c>false</c>:
+    /// <see cref="RetryPolicy"/> не повторяет.
+    /// </summary>
+    /// <param name="message">Причина для человека.</param>
+    public static LlmRequestException NotRetryable(string message) =>
+        new(message ?? "Отказ без ответа сервера.", null, false, null, false, null);
+
+    /// <summary>
     /// Клиент модели бросил то, что не является ответом сервера и не сетью (своя реализация <c>ILLMClient</c>,
     /// ошибка разбора потока): вызов модели не удался. Повтор не поможет; причина — во внутреннем исключении.
     /// </summary>

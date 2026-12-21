@@ -257,37 +257,57 @@ public static partial class ModelTranslation
     /// <see langword="null"/> для <see cref="LlmStatus.Ok"/> и <see cref="LlmStatus.Truncated"/>.
     /// <see cref="LlmStatus.Empty"/> — <c>LlmRequestException.NoResponse(EmptyModelAnswerException)</c>, как у
     /// <c>ChatLLMApi</c> (<c>IsEmptyAnswer</c>). <see cref="LlmStatus.Failed"/> — <c>LlmRequestException</c> с
-    /// условным кодом HTTP, по которому <see cref="FailureOf(Exception)"/> вернет тот же код сбоя: переполнение —
-    /// 400 с признаком переполнения, частота — 429, доступ — 403, отказ — 400, сеть и отмена не вызывающим — без
-    /// ответа, прочее, незаданный код и отказ маршрутизатора по режиму (модель не вызывалась) — 500. <see cref="LlmStatus.Unknown"/> — <see cref="InvalidOperationException"/>.
+    /// исключением из таблицы кодов <see cref="FailureRows"/>, код контракта едет в <c>Data[</c><see cref="FailureKey"/><c>]</c>,
+    /// и <see cref="FailureOf(Exception)"/> вернет его же. <see cref="LlmStatus.Unknown"/> — <see cref="InvalidOperationException"/>.
     /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException">Код сбоя, которого нет в таблице (новое значение без строки).</exception>
     public static Exception? ToException(this LlmAnswer answer)
     {
         ArgumentNullException.ThrowIfNull(answer);
 
-        return answer.Status switch
+        switch (answer.Status)
         {
-            LlmStatus.Ok or LlmStatus.Truncated => null,
-            LlmStatus.Empty => LlmRequestException.NoResponse(new EmptyModelAnswerException()),
-            LlmStatus.Failed => answer.Failure switch
-            {
-                LlmFailure.ContextOverflow =>
-                    Refused(HttpStatusCode.BadRequest, "context_length_exceeded: запрос не помещается в окно модели", answer),
-                LlmFailure.RateLimit => Refused(HttpStatusCode.TooManyRequests, "превышен предел частоты запросов", answer),
-                LlmFailure.Access => Refused(HttpStatusCode.Forbidden, "нет доступа: ключ, права или баланс", answer),
-                LlmFailure.ProviderRefusal => Refused(HttpStatusCode.BadRequest, "провайдер отклонил запрос", answer),
-                LlmFailure.Network => LlmRequestException.NoResponse(
-                    new HttpRequestException(WithText("порт модели: сбой сети", answer))),
-                LlmFailure.Cancelled => LlmRequestException.NoResponse(
-                    new OperationCanceledException(WithText("порт модели: запрос отменен не вызывающим", answer))),
-                LlmFailure.Stalled => LlmRequestException.NoResponse(
-                    new TimeoutException(WithText("порт модели: модель замолчала", answer))),
-                _ => Refused(HttpStatusCode.InternalServerError,
-                    $"сбой порта модели ({answer.Failure?.ToString() ?? "код не задан"})", answer),
-            },
-            _ => new InvalidOperationException($"Порт модели вернул итог без статуса ({answer.Status})."),
-        };
+            case LlmStatus.Ok or LlmStatus.Truncated:
+                return null;
+            case LlmStatus.Empty:
+                return LlmRequestException.NoResponse(new EmptyModelAnswerException());
+            case LlmStatus.Failed:
+                LlmFailure failure = answer.Failure ?? LlmFailure.Unknown;
+                if (failure == LlmFailure.Unknown)
+                    return Refused(HttpStatusCode.InternalServerError, "сбой порта модели (код не задан)", answer); // нечего нести: прочий сбой
+                if (!FailureRows.TryGetValue(failure, out Func<LlmAnswer, LlmRequestException>? row))
+                    throw new ArgumentOutOfRangeException(nameof(answer), failure, "Кода сбоя нет в таблице перевода ModelTranslation.FailureRows.");
+                LlmRequestException error = row(answer);
+                error.Data[FailureKey] = failure;
+                return error;
+            default:
+                return new InvalidOperationException($"Порт модели вернул итог без статуса ({answer.Status}).");
+        }
     }
+
+    /// <summary>Ключ <see cref="Exception.Data"/>: код сбоя контракта, переживший перевод в исключение старой формы.</summary>
+    public const string FailureKey = "LlmFailure";
+
+    /// <summary>
+    /// Код сбоя контракта → исключение старой формы: условный код HTTP (его различают старые вызывающие и
+    /// <c>RetryPolicy</c>) или «без ответа». Отказы без вызова модели и без пользы от повтора (режим, роль, схема) — без
+    /// HTTP и не повторяются. Новый код — новая строка; запасной ветки «прочее → 500» нет.
+    /// </summary>
+    private static readonly Dictionary<LlmFailure, Func<LlmAnswer, LlmRequestException>> FailureRows = new()
+    {
+        [LlmFailure.ContextOverflow] = a => Refused(HttpStatusCode.BadRequest, "context_length_exceeded: запрос не помещается в окно модели", a),
+        [LlmFailure.RateLimit] = a => Refused(HttpStatusCode.TooManyRequests, "превышен предел частоты запросов", a),
+        [LlmFailure.Access] = a => Refused(HttpStatusCode.Forbidden, "нет доступа: ключ, права или баланс", a),
+        [LlmFailure.ProviderRefusal] = a => Refused(HttpStatusCode.BadRequest, "провайдер отклонил запрос", a),
+        [LlmFailure.Network] = a => LlmRequestException.NoResponse(new HttpRequestException(WithText("порт модели: сбой сети", a))),
+        [LlmFailure.Cancelled] = a => LlmRequestException.NoResponse(new OperationCanceledException(WithText("порт модели: запрос отменен не вызывающим", a))),
+        [LlmFailure.Stalled] = a => LlmRequestException.NoResponse(new TimeoutException(WithText("порт модели: модель замолчала", a))),
+        [LlmFailure.Other] = a => Refused(HttpStatusCode.InternalServerError, "сбой порта модели", a),
+        [LlmFailure.InvalidOutput] = a => Refused(HttpStatusCode.InternalServerError, "ответ не того вида", a),
+        [LlmFailure.UnknownMode] = a => LlmRequestException.NotRetryable(WithText("порт модели: режима нет в матрице, модель не вызывалась", a)),
+        [LlmFailure.RoleUnavailable] = a => LlmRequestException.NotRetryable(WithText("порт модели: роль недоступна в режиме, модель не вызывалась", a)),
+        [LlmFailure.SchemaViolation] = a => LlmRequestException.NotRetryable(WithText("порт модели: ответ не подошел схеме и после повтора", a)),
+    };
 
     /// <summary>Расход контракта в расход старой формы.</summary>
     /// <param name="usage">Расход порта.</param>

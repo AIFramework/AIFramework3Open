@@ -1115,6 +1115,7 @@ namespace AI.LLM.Clients.Base
         public static AI.LLM.Clients.Base.LlmRequestException FromResponse(System.Net.HttpStatusCode statusCode, string body, System.Net.Http.Headers.RetryConditionHeaderValue retryAfter, string details, AI.LLM.Infrastructure.Resilience.RetryPolicy policy) { }
         public static AI.LLM.Clients.Base.LlmRequestException FromStreamFrame(string frame) { }
         public static AI.LLM.Clients.Base.LlmRequestException NoResponse(System.Exception cause, System.Exception details = null) { }
+        public static AI.LLM.Clients.Base.LlmRequestException NotRetryable(string message) { }
         public static string UpstreamCause(string body) { }
     }
 }

@@ -17,6 +17,22 @@
 | повтор в `OpenRouterLlmClient` (не JSON → исключить ячейку, спросить следующую) | свой автомат на ячейку | `SchemaCall.AskAsync(cellPort, ask, cell.SchemaDelivery)` на ячейку; `SchemaViolation` — следующая ячейка (`ModelFallback.Cures` = да), выключения ячейки нет |
 | `DecisionSchema.Read<T>` (разбор, 12 мест) | свой разбор и проверка | `SchemaCall.AskAsync(…)` дает проверенный `Text`, дальше `JsonSerializer.Deserialize<T>(answer.Text)` |
 
+### Код отказа доходит до вызывающего на любом входе (записка MAS, работа 4)
+
+Пустая цепочка «роль × режим» (`RoleUnavailable`) и неизвестный режим (`UnknownMode`) на пути порта и прежде давали свой код. Дефект был на переводе в старую форму: запасная ветка «прочее → 500» делала из них повторяемый сбой сервера, а обратный перевод — `Other`.
+
+| Вход | Было | Стало | Эталон |
+|---|---|---|---|
+| `port.AsLlmClient(role)`, все четыре `Send*` | `LlmRequestException` 500, `IsRetryable = true`; `RetryPolicy` повторял; код только в тексте | `LlmRequestException.NotRetryable` (без кода HTTP, `IsRetryable = false`, `Classify` → `Fatal`), код в `Exception.Data["LlmFailure"]`; одна попытка | `RefusalCodeTests.AsLlmClient_EverySend_SameCode_NotRetryable` |
+| движки `react` и `plan` (`EngineModels` → `AsLlmClient`) | `Failed/ModelFailure`, в `Unfinished` — `Other: …` | `RoleUnavailable: …` | `Engines_ReportTheCode_NotOther` |
+| порт над `AsLlmClient` | `Failed/Other`; `ModelFallback.Cures(Other)` — переход к следующей модели | `Failed/RoleUnavailable`, перехода нет | `PortOverAsLlmClient_SameCode_NoFallback` |
+| перевод «итог → исключение → итог» | `Cancelled`, `Stalled` → `Network`; `InvalidOutput`, `UnknownMode`, `RoleUnavailable`, `SchemaViolation` → `Other` | каждый заданный код возвращается собой (`ModelTranslation.FailureKey` в `Exception.Data`); незаданный — `Other`, как было. Следствие: порт над `AsLlmClient` при `Cancelled` больше не переходит к следующей модели (`Cures(Cancelled)` — нет, как у прямого порта) | `EveryFailure_SurvivesExceptionRoundTrip` |
+| `ModelTranslation.ToException` | `switch` с запасной веткой 500 | таблица `FailureRows`: код → исключение; кода нет в таблице — `ArgumentOutOfRangeException` (новый код = новая строка); `UnknownMode`, `RoleUnavailable`, `SchemaViolation` — «без HTTP, не повторять» | тот же круговой тест по всем значениям `LlmFailure` |
+
+Порт, поток и сторож (`Watched`) отдавали код и раньше — это закреплено тем же тестом (`Port_Stream_Watched_SameCode_NoModelCall`). Ноль вызовов модели — на всех входах. Новое добавлением: `LlmRequestException.NotRetryable(string)` (AI.LLM), `ModelTranslation.FailureKey`.
+
+Что изменится в MAS: свой обход цепочек MAS этим не задет. Если MAS зовет движки AIF или `AsLlmClient` над `ModelPort.Routed` — вместо `Other` придет `RoleUnavailable`/`UnknownMode`, и повтора не будет.
+
 ### Ответ модели по схеме: одна проверка, один извлекатель, один автомат (записка MAS, работа 2)
 
 | Место | Было | Стало | Эталон |
