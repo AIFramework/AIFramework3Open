@@ -497,6 +497,11 @@ namespace AI.Agents.Contracts.Models
         AI.Agents.Contracts.Models.ModelCapabilities Describe(AI.Agents.Contracts.Models.ModelRole role);
         System.Collections.Generic.IAsyncEnumerable<AI.Agents.Contracts.Models.LlmChunk> StreamAsync(AI.Agents.Contracts.Models.ModelAsk ask, System.Threading.CancellationToken cancellationToken = default);
     }
+    public static class JsonCandidates
+    {
+        public static System.Collections.Generic.IReadOnlyList<System.Text.Json.JsonElement> Extract(string? text) { }
+        public static string StripWrapping(string? text) { }
+    }
     public sealed record LlmAnswer : System.IEquatable<AI.Agents.Contracts.Models.LlmAnswer>
     {
         public LlmAnswer() { }
@@ -507,12 +512,15 @@ namespace AI.Agents.Contracts.Models
         public System.TimeSpan? RetryAfter { get; init; }
         public AI.Agents.Contracts.Models.Routing.RoutingOutcome? Routing { get; init; }
         public required AI.Agents.Contracts.Models.LlmStatus Status { get; init; }
+        public AI.Agents.Contracts.Models.StructuredOutcome? Structured { get; init; }
         public string? Text { get; init; }
         public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Tools.ToolCall>? ToolCalls { get; init; }
         public AI.Agents.Contracts.Models.ModelUsage? Usage { get; init; }
     }
     public static class LlmAnswers
     {
+        [System.Obsolete("Проверка «разбирается ли JSON» не сверяет схему. Ответ по схеме ведет SchemaCall." +
+            "AskAsync: проверка, повтор с замечанием, отказ SchemaViolation. Удаляется в 5.0.")]
         public static AI.Agents.Contracts.Models.LlmAnswer RequireJson(AI.Agents.Contracts.Models.LlmAnswer answer) { }
     }
     [System.Text.Json.Serialization.JsonDerivedType(typeof(AI.Agents.Contracts.Models.LlmChunk.Final), "Final")]
@@ -553,6 +561,7 @@ namespace AI.Agents.Contracts.Models
         Stalled = 9,
         UnknownMode = 10,
         RoleUnavailable = 11,
+        SchemaViolation = 12,
     }
     [System.Text.Json.Serialization.JsonConverter(typeof(AI.Agents.Contracts.StrictEnumConverter<AI.Agents.Contracts.Models.LlmStatus>))]
     public enum LlmStatus
@@ -603,12 +612,14 @@ namespace AI.Agents.Contracts.Models
     public sealed record ModelAsk : System.IEquatable<AI.Agents.Contracts.Models.ModelAsk>
     {
         public ModelAsk() { }
+        public AI.Agents.Contracts.Models.SchemaDelivery? Delivery { get; init; }
         public int? MaxTokens { get; init; }
         public required System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.ModelMessage> Messages { get; init; }
         public string? Mode { get; init; }
         public AI.Agents.Contracts.Models.ReasoningLevel? Reasoning { get; init; }
         public required AI.Agents.Contracts.Models.ModelRole Role { get; init; }
         public System.Text.Json.JsonElement? Schema { get; init; }
+        public string? SchemaName { get; init; }
         public string? TaskKind { get; init; }
         public double? Temperature { get; init; }
         public required AI.Agents.Contracts.Models.ToolMode ToolMode { get; init; }
@@ -665,11 +676,50 @@ namespace AI.Agents.Contracts.Models
         Medium = 4,
         High = 5,
     }
+    public sealed class ResponseSchema
+    {
+        public const int DefaultMaxDepth = 32;
+        public int MaxDepth { get; }
+        public string? Name { get; }
+        public System.Text.Json.JsonElement Source { get; }
+        public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.SchemaIssue> Check(System.Text.Json.JsonElement value) { }
+        public static AI.Agents.Contracts.Models.ResponseSchema Load(System.Text.Json.JsonElement schema, string? name = null, int maxDepth = 32) { }
+    }
+    public static class SchemaCall
+    {
+        public const string ToolName = "respond";
+        public static System.Threading.Tasks.Task<AI.Agents.Contracts.Models.LlmAnswer> AskAsync(AI.Agents.Contracts.Models.IModelPort port, AI.Agents.Contracts.Models.ModelAsk ask, AI.Agents.Contracts.Models.SchemaDelivery delivery, System.Threading.CancellationToken cancellationToken = default) { }
+    }
+    [System.Text.Json.Serialization.JsonConverter(typeof(AI.Agents.Contracts.StrictEnumConverter<AI.Agents.Contracts.Models.SchemaDelivery>))]
+    public enum SchemaDelivery
+    {
+        Unknown = 0,
+        NativeSchema = 1,
+        ToolCall = 2,
+        Text = 3,
+    }
+    public sealed record SchemaIssue : System.IEquatable<AI.Agents.Contracts.Models.SchemaIssue>
+    {
+        public SchemaIssue() { }
+        public string? Actual { get; init; }
+        public required string Expected { get; init; }
+        public required string Keyword { get; init; }
+        public required string Path { get; init; }
+        public override string ToString() { }
+    }
     public sealed record StreamWatch : System.IEquatable<AI.Agents.Contracts.Models.StreamWatch>
     {
         public StreamWatch() { }
         public required System.TimeSpan FirstChunk { get; init; }
         public System.TimeSpan? Idle { get; init; }
+    }
+    public sealed record StructuredOutcome : System.IEquatable<AI.Agents.Contracts.Models.StructuredOutcome>
+    {
+        public StructuredOutcome() { }
+        public required AI.Agents.Contracts.Models.SchemaDelivery Delivery { get; init; }
+        public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.SchemaIssue>? Issues { get; init; }
+        public bool Retried { get; init; }
+        public string? SchemaName { get; init; }
     }
     [System.Text.Json.Serialization.JsonConverter(typeof(AI.Agents.Contracts.StrictEnumConverter<AI.Agents.Contracts.Models.ToolMode>))]
     public enum ToolMode
@@ -839,6 +889,7 @@ namespace AI.Agents.Contracts.Models.Routing
         public AI.Agents.Contracts.Models.Routing.CellPrice? Price { get; }
         public string Provider { get; }
         public string ProviderModel { get; }
+        public AI.Agents.Contracts.Models.SchemaDelivery SchemaDelivery { get; }
         public bool SupportsTools { get; }
         public bool AllowedIn(string mode) { }
         public decimal? CostOf(AI.Agents.Contracts.Models.ModelUsage? usage) { }

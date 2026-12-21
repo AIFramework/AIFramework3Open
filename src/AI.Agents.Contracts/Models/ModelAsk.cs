@@ -32,13 +32,25 @@ public sealed record ModelAsk
     public string? ToolName { get; init; }
 
     /// <summary>
-    /// JSON Schema, по которой модель обязана ответить; <see langword="null"/>: ответ свободный. При схеме итог
-    /// <see cref="LlmStatus.Ok"/> значит, что <see cref="LlmAnswer.Text"/> — разбираемый JSON; ответ не JSON — итог
-    /// <see cref="LlmStatus.Failed"/> с кодом <see cref="LlmFailure.InvalidOutput"/>, пустой ответ —
-    /// <see cref="LlmStatus.Empty"/>, сбой провайдера — <see cref="LlmStatus.Failed"/> со своим кодом. Расход едет в
-    /// <see cref="LlmAnswer.Usage"/>, как у свободного ответа.
+    /// JSON Schema (подмножество <see cref="ResponseSchema"/>), по которой модель обязана ответить;
+    /// <see langword="null"/>: ответ свободный. При схеме итог <see cref="LlmStatus.Ok"/> значит, что
+    /// <see cref="LlmAnswer.Text"/> — JSON значения, прошедшего проверку схемы (<see cref="SchemaCall"/>); не прошло после
+    /// повтора — <see cref="LlmStatus.Failed"/> с кодом <see cref="LlmFailure.SchemaViolation"/> и перечнем в
+    /// <see cref="LlmAnswer.Structured"/>; обрыв — <see cref="LlmStatus.Truncated"/> без значения; пустой ответ —
+    /// <see cref="LlmStatus.Empty"/>; сбой провайдера — <see cref="LlmStatus.Failed"/> со своим кодом.
     /// </summary>
     public JsonElement? Schema { get; init; }
+
+    /// <summary>Имя схемы: в журнал и в <c>json_schema.name</c> провайдера; <see langword="null"/>: «response».</summary>
+    public string? SchemaName { get; init; }
+
+    /// <summary>
+    /// Способ выдачи ответа по схеме, уже выбранный тем, кто запустил <see cref="SchemaCall"/>. Задан — порт только
+    /// передает запрос (родной режим — <c>response_format</c>), не проверяет и не повторяет. <see langword="null"/> при
+    /// <see cref="Schema"/> — порт сам запускает <see cref="SchemaCall"/> со способом
+    /// <see cref="SchemaDelivery.NativeSchema"/>.
+    /// </summary>
+    public SchemaDelivery? Delivery { get; init; }
 
     /// <summary>Предел токенов ответа; <see langword="null"/>: предел выбирает реализация порта.</summary>
     public int? MaxTokens { get; init; }

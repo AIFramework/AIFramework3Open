@@ -96,39 +96,21 @@ public class StructuredJsonPolicyTests
         Assert.Single(decision.Actions);
     }
 
-    [Fact]
-    public void StructuredJsonPolicy_Parse_RepairsJsonTruncatedInsideStringValue()
+    /// <summary>
+    /// Оборванный по лимиту токенов шаг — отказ формата, а не достройка на глаз (решение владельца В3, записка MAS
+    /// 21.12): достроенное значение оборванного поля выглядело бы как настоящий аргумент инструмента.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"thought":"ищу конкурентов","action":"web_search","arg":"МойСклад позициони""")]
+    [InlineData("""{"thought":"данных достаточно","action":"final",""")]
+    [InlineData("{\"action\":\"web_search\",\"arg\":\"текст \\")]
+    public void StructuredJsonPolicy_Parse_TruncatedJson_IsMalformed_NotRepaired(string truncated)
     {
-        // Обрезка по лимиту токенов: объект не закрыт, значение оборвано на середине.
-        // Уцелевшие поля должны дать действие, а не «не удалось разобрать».
-        ReActDecision decision = StructuredJsonPolicy.Parse(
-            """{"thought":"ищу конкурентов","action":"web_search","arg":"МойСклад позициони""");
+        ReActDecision decision = StructuredJsonPolicy.Parse(truncated);
 
-        Assert.False(decision.IsMalformed);
-        ReActAction action = Assert.Single(decision.Actions);
-        Assert.Equal("web_search", action.ToolName);
-        Assert.StartsWith("МойСклад", action.Arguments);
-    }
-
-    [Fact]
-    public void StructuredJsonPolicy_Parse_RepairsJsonTruncatedAfterComma()
-    {
-        ReActDecision decision = StructuredJsonPolicy.Parse(
-            """{"thought":"данных достаточно","action":"final",""");
-
-        Assert.False(decision.IsMalformed);
-        Assert.True(decision.IsFinal);
-    }
-
-    [Fact]
-    public void StructuredJsonPolicy_Parse_RepairsJsonTruncatedOnEscape()
-    {
-        // Обрыв ровно на символе экрана: висячий '\' не должен ломать достроенную строку.
-        ReActDecision decision = StructuredJsonPolicy.Parse(
-            "{\"action\":\"web_search\",\"arg\":\"текст \\");
-
-        Assert.False(decision.IsMalformed);
-        Assert.Equal("web_search", Assert.Single(decision.Actions).ToolName);
+        Assert.True(decision.IsMalformed);
+        Assert.False(decision.IsFinal);
+        Assert.Empty(decision.Actions);
     }
 
     [Fact]

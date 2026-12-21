@@ -16,6 +16,7 @@ public static class LlmAnswers
     /// </summary>
     /// <param name="answer">Итог вызова с <see cref="ModelAsk.Schema"/>.</param>
     /// <returns>Тот же итог или итог со сбоем <see cref="LlmFailure.InvalidOutput"/>.</returns>
+    [Obsolete("Проверка «разбирается ли JSON» не сверяет схему. Ответ по схеме ведет SchemaCall.AskAsync: проверка, повтор с замечанием, отказ SchemaViolation. Удаляется в 5.0.")]
     public static LlmAnswer RequireJson(LlmAnswer answer)
     {
         ArgumentNullException.ThrowIfNull(answer);

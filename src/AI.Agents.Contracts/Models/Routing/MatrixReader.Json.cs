@@ -109,6 +109,25 @@ internal sealed partial class MatrixReader
         return null;
     }
 
+    /// <summary>Способы выдачи ответа по схеме, как они пишутся в книге.</summary>
+    private static readonly Dictionary<string, SchemaDelivery> Deliveries = new(StringComparer.Ordinal)
+    {
+        ["native_schema"] = SchemaDelivery.NativeSchema,
+        ["tool_call"] = SchemaDelivery.ToolCall,
+        ["text"] = SchemaDelivery.Text,
+    };
+
+    /// <summary>Способ выдачи ответа по схеме; поля нет — родной режим провайдера, как было до поля.</summary>
+    private SchemaDelivery Delivery(JsonElement obj, string at, string name)
+    {
+        if (!obj.TryGetProperty(name, out JsonElement value) || value.ValueKind == JsonValueKind.Null)
+            return SchemaDelivery.NativeSchema;
+        if (value.ValueKind == JsonValueKind.String && Deliveries.TryGetValue(value.GetString()!, out SchemaDelivery delivery))
+            return delivery;
+        Error(MatrixIssueKind.Missing, $"{at}.{name}", $"Поле {name} — одно из: {string.Join(", ", Deliveries.Keys)}.");
+        return SchemaDelivery.Unknown;
+    }
+
     /// <summary>Обязательный флаг: умолчания нет, решение о выходе наружу пишется явно.</summary>
     private bool? RequiredBool(JsonElement obj, string at, string name) =>
         Required(obj, at, name, out _) ? Bool(obj, at, name) : null;

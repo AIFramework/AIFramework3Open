@@ -64,12 +64,15 @@ public static partial class ModelTranslation
         }
 
         JsonElement? schema = null;
+        string? schemaName = null;
         switch (settings?.ResponseFormat)
         {
             case null:
                 break;
             case { Type: "json_schema", JsonSchema: { } definition }:
                 schema = definition.Schema.Clone();
+                schemaName = definition.Name == SchemaName ? null : definition.Name; // «response» — имя по умолчанию прямого перевода
+
                 if (definition.Strict == false)
                     lost?.Add("JsonSchemaDefinition.Strict");
                 break;
@@ -91,6 +94,7 @@ public static partial class ModelTranslation
             Tools = tools,
             ToolName = toolName,
             Schema = schema,
+            SchemaName = schemaName,
             MaxTokens = settings?.MaxTokens,
         };
     }

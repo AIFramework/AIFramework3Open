@@ -1,0 +1,221 @@
+{
+ "jsonschema": "4.26.0",
+ "verdicts": {
+  "A-valid": {
+   "valid": true,
+   "issues": []
+  },
+  "A-valid-all-slots": {
+   "valid": true,
+   "issues": []
+  },
+  "A-part-header": {
+   "valid": false,
+   "issues": [
+    {
+     "path": "$.pages[0].blocks[0].part",
+     "keyword": "enum"
+    }
+   ]
+  },
+  "A-number-without-source": {
+   "valid": false,
+   "issues": [
+    {
+     "path": "$.pages[0].blocks[0].slots.n",
+     "keyword": "oneOf"
+    },
+    {
+     "path": "$.pages[0].blocks[0].slots.n.imageId",
+     "keyword": "required"
+    },
+    {
+     "path": "$.pages[0].blocks[0].slots.n.items",
+     "keyword": "required"
+    },
+    {
+     "path": "$.pages[0].blocks[0].slots.n.kind",
+     "keyword": "const"
+    },
+    {
+     "path": "$.pages[0].blocks[0].slots.n.kind",
+     "keyword": "const"
+    },
+    {
+     "path": "$.pages[0].blocks[0].slots.n.kind",
+     "keyword": "const"
+    },
+    {
+     "path": "$.pages[0].blocks[0].slots.n.source",
+     "keyword": "required"
+    },
+    {
+     "path": "$.pages[0].blocks[0].slots.n.text",
+     "keyword": "required"
+    },
+    {
+     "path": "$.pages[0].blocks[0].slots.n.value",
+     "keyword": "additionalProperties"
+    },
+    {
+     "path": "$.pages[0].blocks[0].slots.n.value",
+     "keyword": "additionalProperties"
+    },
+    {
+     "path": "$.pages[0].blocks[0].slots.n.value",
+     "keyword": "additionalProperties"
+    }
+   ]
+  },
+  "A-col-13": {
+   "valid": false,
+   "issues": [
+    {
+     "path": "$.pages[0].blocks[0].place",
+     "keyword": "anyOf"
+    },
+    {
+     "path": "$.pages[0].blocks[0].place",
+     "keyword": "type"
+    },
+    {
+     "path": "$.pages[0].blocks[0].place.col",
+     "keyword": "maximum"
+    }
+   ]
+  },
+  "A-extra-html": {
+   "valid": false,
+   "issues": [
+    {
+     "path": "$.pages[0].blocks[0].html",
+     "keyword": "additionalProperties"
+    }
+   ]
+  },
+  "A-pages-empty": {
+   "valid": false,
+   "issues": [
+    {
+     "path": "$.pages",
+     "keyword": "minItems"
+    }
+   ]
+  },
+  "A-col-fraction": {
+   "valid": false,
+   "issues": [
+    {
+     "path": "$.pages[0].blocks[0].place",
+     "keyword": "anyOf"
+    },
+    {
+     "path": "$.pages[0].blocks[0].place",
+     "keyword": "type"
+    },
+    {
+     "path": "$.pages[0].blocks[0].place.col",
+     "keyword": "type"
+    }
+   ]
+  },
+  "A-group-too-deep": {
+   "valid": true,
+   "issues": []
+  },
+  "B-valid": {
+   "valid": true,
+   "issues": []
+  },
+  "B-valid-integer-as-float": {
+   "valid": true,
+   "issues": []
+  },
+  "B-four-questions": {
+   "valid": false,
+   "issues": [
+    {
+     "path": "$.questions",
+     "keyword": "maxItems"
+    }
+   ]
+  },
+  "B-as-is-without-blockIds": {
+   "valid": false,
+   "issues": [
+    {
+     "path": "$.outputs[0].plan[0].content",
+     "keyword": "anyOf"
+    },
+    {
+     "path": "$.outputs[0].plan[0].content.blockIds",
+     "keyword": "required"
+    },
+    {
+     "path": "$.outputs[0].plan[0].content.how",
+     "keyword": "enum"
+    }
+   ]
+  },
+  "B-format-doc": {
+   "valid": false,
+   "issues": [
+    {
+     "path": "$.outputs[0].format",
+     "keyword": "enum"
+    }
+   ]
+  },
+  "C-valid-style": {
+   "valid": true,
+   "issues": []
+  },
+  "C-valid-null": {
+   "valid": true,
+   "issues": []
+  },
+  "C-valid-emoji": {
+   "valid": true,
+   "issues": []
+  },
+  "C-empty-topic": {
+   "valid": false,
+   "issues": [
+    {
+     "path": "$.style",
+     "keyword": "required"
+    },
+    {
+     "path": "$.topic",
+     "keyword": "minLength"
+    }
+   ]
+  },
+  "C-not-object": {
+   "valid": false,
+   "issues": [
+    {
+     "path": "$",
+     "keyword": "type"
+    }
+   ]
+  },
+  "C-style-empty": {
+   "valid": false,
+   "issues": [
+    {
+     "path": "$.style",
+     "keyword": "anyOf"
+    },
+    {
+     "path": "$.style",
+     "keyword": "minLength"
+    },
+    {
+     "path": "$.style",
+     "keyword": "type"
+    }
+   ]
+  }
+ }
+}

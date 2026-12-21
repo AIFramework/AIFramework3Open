@@ -49,4 +49,10 @@ public sealed record LlmAnswer
     /// Как маршрутизатор матрицы дошел до ответа: ячейка и отметки; <see langword="null"/>: порт без матрицы.
     /// </summary>
     public Routing.RoutingOutcome? Routing { get; init; }
+
+    /// <summary>
+    /// Как прошел ответ по схеме (<see cref="ModelAsk.Schema"/>): способ выдачи, повтор, нарушения;
+    /// <see langword="null"/>: запрос без схемы.
+    /// </summary>
+    public StructuredOutcome? Structured { get; init; }
 }

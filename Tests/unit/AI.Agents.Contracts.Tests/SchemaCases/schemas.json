@@ -1,0 +1,78 @@
+{
+  "A": {
+    "$defs": {
+      "text": { "type": "string", "minLength": 1, "maxLength": 600 },
+      "slot": { "oneOf": [
+        { "type": "object", "required": ["kind", "text"], "additionalProperties": false,
+          "properties": { "kind": { "const": "text" }, "text": { "$ref": "#/$defs/text" } } },
+        { "type": "object", "required": ["kind", "items"], "additionalProperties": false,
+          "properties": { "kind": { "const": "list" }, "items": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "$ref": "#/$defs/text" } } } },
+        { "type": "object", "required": ["kind", "imageId"], "additionalProperties": false,
+          "properties": { "kind": { "const": "image" }, "imageId": { "type": "string", "minLength": 1, "maxLength": 64 },
+                          "caption": { "anyOf": [ { "$ref": "#/$defs/text" }, { "type": "null" } ] } } },
+        { "type": "object", "required": ["kind", "value", "source"], "additionalProperties": false,
+          "properties": { "kind": { "const": "number" }, "value": { "type": "number" }, "unit": { "type": "string", "maxLength": 16 },
+                          "source": { "type": "string", "minLength": 1, "maxLength": 120 } } }
+      ] },
+      "place": { "type": "object", "required": ["col", "row", "w", "h"], "additionalProperties": false,
+        "properties": { "col": { "type": "integer", "minimum": 1, "maximum": 12 }, "row": { "type": "integer", "minimum": 1, "maximum": 24 },
+                        "w": { "type": "integer", "minimum": 1, "maximum": 12 }, "h": { "type": "integer", "minimum": 1, "maximum": 24 } } },
+      "block": { "type": "object", "required": ["id", "part", "slots"], "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "maxLength": 32 },
+          "part": { "enum": ["hero", "benefits", "steps", "stat", "quote", "faq", "cta", "footer", "group"] },
+          "slots": { "type": "object", "additionalProperties": { "$ref": "#/$defs/slot" } },
+          "place": { "anyOf": [ { "$ref": "#/$defs/place" }, { "type": "null" } ] },
+          "style": { "type": "object", "additionalProperties": false,
+            "properties": { "tone": { "enum": ["plain", "accent", "dark"] }, "align": { "enum": ["start", "center"] }, "border": { "type": "boolean" } } },
+          "blocks": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/block" } }
+        } }
+    },
+    "type": "object", "required": ["kind", "title", "pages", "theme"], "additionalProperties": false,
+    "properties": {
+      "kind": { "enum": ["deck", "page", "text"] },
+      "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+      "theme": { "type": "object", "required": ["accent", "dark"], "additionalProperties": false,
+        "properties": { "accent": { "type": "string", "minLength": 7, "maxLength": 7 }, "dark": { "type": "boolean" },
+                        "density": { "enum": ["airy", "normal", "dense"] } } },
+      "pages": { "type": "array", "minItems": 1, "maxItems": 40,
+        "items": { "type": "object", "required": ["id", "blocks"], "additionalProperties": false,
+          "properties": { "id": { "type": "string", "minLength": 1, "maxLength": 32 },
+                          "blocks": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "$ref": "#/$defs/block" } } } } }
+    }
+  },
+  "B": {
+    "type": "object", "required": ["inputs", "outputs", "questions"], "additionalProperties": false,
+    "properties": {
+      "inputs": { "type": "array", "maxItems": 20,
+        "items": { "type": "object", "required": ["fileId", "roles"], "additionalProperties": false,
+          "properties": { "fileId": { "type": "string", "minLength": 1, "maxLength": 64 },
+                          "roles": { "type": "array", "minItems": 1, "maxItems": 2, "items": { "enum": ["material", "instruction", "sample", "edited"] } } } } },
+      "outputs": { "type": "array", "minItems": 1, "maxItems": 10,
+        "items": { "type": "object", "required": ["kind", "format", "title", "plan"], "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["deck", "page", "text", "sheet"] },
+            "format": { "enum": ["pptx", "pdf", "html", "docx", "md", "xlsx"] },
+            "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+            "plan": { "type": "array", "minItems": 1, "maxItems": 40,
+              "items": { "type": "object", "required": ["heading", "content"], "additionalProperties": false,
+                "properties": {
+                  "heading": { "type": "string", "minLength": 3, "maxLength": 120 },
+                  "content": { "anyOf": [
+                    { "type": "object", "required": ["how", "blockIds"], "additionalProperties": false,
+                      "properties": { "how": { "enum": ["as-is", "rewrite"] }, "blockIds": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "type": "string", "maxLength": 32 } } } },
+                    { "type": "object", "required": ["how"], "additionalProperties": false,
+                      "properties": { "how": { "enum": ["write", "by-task"] }, "taskNo": { "type": "integer", "minimum": 1, "maximum": 99 } } }
+                  ] } } } }
+          } } },
+      "questions": { "type": "array", "maxItems": 3,
+        "items": { "type": "object", "required": ["text", "suggested"], "additionalProperties": false,
+          "properties": { "text": { "type": "string", "minLength": 3, "maxLength": 200 }, "suggested": { "type": "string", "maxLength": 200 } } } }
+    }
+  },
+  "C": {
+    "type": "object", "required": ["topic", "style"], "additionalProperties": false,
+    "properties": { "topic": { "type": "string", "minLength": 1, "maxLength": 200 },
+                    "style": { "anyOf": [ { "type": "string", "minLength": 1, "maxLength": 200 }, { "type": "null" } ] } }
+  }
+}

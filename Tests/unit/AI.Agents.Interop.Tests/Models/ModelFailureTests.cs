@@ -127,6 +127,7 @@ public sealed class ModelFailureTests
             // Отказа маршрутизатора по режиму в старой форме нет: модель не вызывалась — прочий сбой (500).
             [LlmFailure.UnknownMode] = LlmFailure.Other,
             [LlmFailure.RoleUnavailable] = LlmFailure.Other,
+            [LlmFailure.SchemaViolation] = LlmFailure.Other,
         };
 
         Assert.Equal(Enum.GetValues<LlmFailure>().Order(), expected.Keys.Order());

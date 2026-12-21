@@ -15,7 +15,7 @@ internal sealed partial class MatrixReader
     private static readonly string[] ModelFields = ["cells"];
     private static readonly string[] CellFieldsV1 =
         ["provider", "providerModel", "price", "contextWindow", "maxOutputTokens", "supportsTools", "enabled", "admission", "cooldown"];
-    private static readonly string[] CellFieldsV2 = [.. CellFieldsV1, "modes"];
+    private static readonly string[] CellFieldsV2 = [.. CellFieldsV1, "modes", "schemaDelivery"];
     private static readonly string[] PriceFields = ["input", "cachedInput", "output", "currency"];
     private static readonly string[] AdmissionFields = ["maxCostPerCall", "roles", "taskKinds"];
     private static readonly string[] CooldownFields = ["failures", "seconds"];
@@ -188,6 +188,7 @@ internal sealed partial class MatrixReader
 
         bool supportsTools = Bool(cell, at, "supportsTools") ?? false;
         bool enabled = Bool(cell, at, "enabled") ?? true;
+        SchemaDelivery delivery = Delivery(cell, at, "schemaDelivery");
         CellAdmission admission = ReadAdmission(cell, at, price);
         CellCooldown? cooldown = ReadCooldown(cell, at);
         (IReadOnlyList<string> Modes, bool Outbound)? access = provider == null ? null : ReadAccess(cell, at, provider);
@@ -195,7 +196,7 @@ internal sealed partial class MatrixReader
         return _errors.Count > before || provider == null || providerModel == null || window == null || maxOutput == null || cooldown == null || access == null
             ? null
             : new ModelCell(modelId, provider, providerModel, price, window.Value, maxOutput.Value, supportsTools, enabled, admission, cooldown,
-                access.Value.Modes, access.Value.Outbound);
+                access.Value.Modes, access.Value.Outbound, delivery);
     }
 
     /// <summary>Режимы ячейки и выход наружу — от провайдера; поле <c>modes</c> ячейки может их только сузить.</summary>

@@ -141,24 +141,33 @@ public sealed class ModelAskSettingsTests
     }
 
     [Fact]
-    public async Task SchemaAnswer_NotJson_IsFailedInvalidOutput_WithUsage()
+    public async Task SchemaAnswer_NotJson_RetriedOnce_ThenSchemaViolation_WithUsageOfBoth()
     {
+        int calls = 0;
         var client = new FakeClient
         {
-            Respond = () => new ChatCompletionsResponse("Конечно! Вот ответ: {не json")
+            Respond = () =>
             {
-                Usage = new Usage { PromptTokens = 10, CompletionTokens = 5, TotalTokens = 15 },
+                calls++;
+                return new ChatCompletionsResponse("Конечно! Вот ответ: {не json")
+                {
+                    Usage = new Usage { PromptTokens = 10, CompletionTokens = 5, TotalTokens = 15 },
+                };
             },
         };
 
         LlmAnswer answer = await client.AsModelPort(ModelKit.Capabilities(), log: new CapturingLog().Logger)
             .AskAsync(Ask() with { Schema = Kit.Json("""{"type":"object"}"""), ToolMode = ToolMode.None });
 
+        Assert.Equal(2, calls);
         Assert.Equal(LlmStatus.Failed, answer.Status);
-        Assert.Equal(LlmFailure.InvalidOutput, answer.Failure);
+        Assert.Equal(LlmFailure.SchemaViolation, answer.Failure);
         Assert.Null(answer.Text);
-        Assert.Contains("{не json", answer.FailureText, StringComparison.Ordinal);
-        Assert.Equal(15, answer.Usage!.InputTokens + answer.Usage.OutputTokens);
+        Assert.Equal("json", Assert.Single(answer.Structured!.Issues!).Keyword);
+        Assert.True(answer.Structured.Retried);
+        Assert.Equal(30, answer.Usage!.InputTokens + answer.Usage.OutputTokens);
+        // Повтор несет замечание: ответ модели и перечень нарушений.
+        Assert.Contains(client.Messages, m => m.Content is string text && text.Contains("Ответ не подошел схеме", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -178,7 +187,9 @@ public sealed class ModelAskSettingsTests
         var failed = new LlmAnswer { Status = LlmStatus.Failed, Failure = LlmFailure.Access, Text = "x" };
         var truncated = new LlmAnswer { Status = LlmStatus.Truncated, Text = """{"a":""" };
 
+#pragma warning disable CS0618 // устаревший адаптер до 5.0 проверяется намеренно
         Assert.Same(failed, LlmAnswers.RequireJson(failed));
         Assert.Same(truncated, LlmAnswers.RequireJson(truncated));
+#pragma warning restore CS0618
     }
 }

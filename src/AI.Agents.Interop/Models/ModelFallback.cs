@@ -32,7 +32,7 @@ public static class ModelFallback
     public static bool Cures(LlmFailure failure) => failure switch
     {
         LlmFailure.RateLimit or LlmFailure.ProviderRefusal or LlmFailure.Access or LlmFailure.Network
-            or LlmFailure.Stalled or LlmFailure.InvalidOutput or LlmFailure.Other => true,
+            or LlmFailure.Stalled or LlmFailure.InvalidOutput or LlmFailure.SchemaViolation or LlmFailure.Other => true,
         LlmFailure.ContextOverflow or LlmFailure.Cancelled or LlmFailure.UnknownMode or LlmFailure.RoleUnavailable => false,
         _ => throw new ArgumentOutOfRangeException(nameof(failure), failure, "Код сбоя модели не задан или незнаком."),
     };

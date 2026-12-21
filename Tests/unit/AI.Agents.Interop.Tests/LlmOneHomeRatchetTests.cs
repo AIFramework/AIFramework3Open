@@ -28,14 +28,18 @@ public sealed class LlmOneHomeRatchetTests
     [
         // Извлечение JSON из ответа модели: поиск скобок в тексте или строгий разбор текста ответа. Было 6:
         // ReActJsonParser, PlanGenerator.ExtractJsonBlock, Agent.PromptFallback, StepVerdict.FromJson, JsonIsland,
-        // LlmAnswers.RequireJson.
-        new("json-extractors", @"case '\{'|IndexOf\('\{'|is not \('\{'|JsonDocument\.Parse\(answer\.Text\)|return FromJson\(text\)", Threshold: 6),
+        // LlmAnswers.RequireJson. Дом — JsonCandidates (работа 2). Порт без матрицы перешел на дом; RequireJson остался
+        // [Obsolete]-адаптером до 5.0, остальные четыре в AI.LLM и AI.Script.Llm (без ссылки на Contracts) — до Ш8 (В2 «в»).
+        new("json-extractors", @"case '\{'|IndexOf\('\{'|is not \('\{'|JsonDocument\.Parse\(answer\.Text\)|return FromJson\(text\)", Threshold: 6,
+            Home: "src/AI.Agents.Contracts/Models/JsonCandidates.cs"),
 
         // Снятие оград Markdown (```) с ответа модели. Было 3: Agent.PromptFallback, ReActJsonParser, ScriptPrompt.
-        new("code-fences", "\"```", Threshold: 3),
+        new("code-fences", "\"```", Threshold: 3, Home: "src/AI.Agents.Contracts/Models/JsonCandidates.cs"),
 
-        // Проверка значения по JSON Schema: чтение ключевого слова схемы (генераторы схем его пишут, а не читают). Было 0.
-        new("schema-validators", @"case ""additionalProperties""|TryGetProperty\(""additionalProperties""", Threshold: 0),
+        // Проверка значения по JSON Schema: чтение ключевого слова схемы (генераторы схем его пишут, а не читают). Было 0,
+        // дом — ResponseSchema.
+        new("schema-validators", @"case ""additionalProperties""|TryGetProperty\(""additionalProperties""", Threshold: 0,
+            Home: "src/AI.Agents.Contracts/Models/ResponseSchema.cs"),
     ];
 
     public static TheoryData<Mechanism> All()

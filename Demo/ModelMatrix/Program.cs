@@ -23,6 +23,7 @@ if (args is ["modes"])
     ("предел цены", Rules.PriceLimit),
     ("отказ политики", Rules.PolicyRefusal),
     ("порядок по замерам", Rules.OrderByMeasurements),
+    ("ответ по схеме", Schema.Run),
     ("весь конвейер", Pipeline.Run),
 ];
 

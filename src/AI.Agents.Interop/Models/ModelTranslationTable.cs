@@ -21,7 +21,8 @@ public static class ModelTranslationTable
             "без инструментов Auto и None — без ToolChoice; Unknown, Required и Named без инструментов — ArgumentException",
         ["ModelAsk.Tools"] = "GenerateSettings.Tools через ToolSpec → ToolDefinition; null или пусто → null",
         ["ModelAsk.ToolName"] = "ToolChoice.ForFunction; не из Tools или не при Named — ArgumentException",
-        ["ModelAsk.Schema"] = "GenerateSettings.ResponseFormat json_schema с именем «response», strict; null → без формата",
+        ["ModelAsk.Schema"] = "GenerateSettings.ResponseFormat json_schema, strict; null → без формата",
+        ["ModelAsk.SchemaName"] = "JsonSchemaDefinition.Name; null → «response»",
         ["ModelAsk.MaxTokens"] = "GenerateSettings.MaxTokens; null → значение начальных настроек порта",
         ["ModelAsk.Temperature"] = "GenerateSettings.Temperature; null → значение начальных настроек порта",
         ["ModelAsk.Reasoning"] =
@@ -139,6 +140,7 @@ public static class ModelTranslationTable
         ["ResponseFormat.Type"] = "json_schema → ModelAsk.Schema; другие — потеря в списке lost",
         ["ResponseFormat.JsonSchema"] = "ModelAsk.Schema",
         ["JsonSchemaDefinition.Schema"] = "ModelAsk.Schema",
+        ["JsonSchemaDefinition.Name"] = "ModelAsk.SchemaName; «response» (имя по умолчанию) → null",
         ["JsonSchemaDefinition.Strict"] = "контракт всегда строгий; Strict = false — потеря в списке lost",
 
         // ToolDefinition → ToolSpec
@@ -172,6 +174,9 @@ public static class ModelTranslationTable
             "порт над одним клиентом ставит одну модель на все роли; обратно роль задается при создании клиента",
         ["ModelAsk.TaskKind"] = "условие допуска ячеек матрицы; клиенту модели не передается",
         ["ModelAsk.Mode"] = "режим вызова для матрицы: какие провайдеры допустимы; клиенту модели не передается",
+        ["ModelAsk.Delivery"] =
+            "способ выдачи ответа по схеме уже выбран (SchemaCall): порт только передает Schema; null — порт сам зовет SchemaCall",
+        ["LlmAnswer.Structured"] = "заполняет SchemaCall: у старого клиента проверки схемы нет",
         ["LlmAnswer.Routing"] = "заполняет порт по матрице (ModelPort.Routed); у старого клиента ячеек нет",
         ["MessagePart.Text.Origin"] =
             "в старой форме происхождения нет; внешний текст уходит без обрамления (решение владельца, формат — Ф5); " +
@@ -214,7 +219,6 @@ public static class ModelTranslationTable
         ["GenerateSettings.Modalities"] = "то же, что TopP",
         ["GenerateSettings.IncludeUsage"] = "то же, что TopP; для стоимости у OpenRouter задается в начальных настройках порта",
         ["GenerateSettings.IncludeReasoning"] = "то же, что TopP",
-        ["JsonSchemaDefinition.Name"] = "в контракте у схемы нет имени; вперед — «response»",
         ["LLM.ToolCall.Type"] = "всегда function",
         ["LLM.ToolCall.Index"] = "номер в потоке; клиент собирает вызовы сам",
         ["ToolDefinition.Type"] = "всегда function",

@@ -10,8 +10,10 @@ public sealed class ModelCell
 {
     internal ModelCell(
         string modelId, string provider, string providerModel, CellPrice? price, int contextWindow, int maxOutputTokens,
-        bool supportsTools, bool enabled, CellAdmission admission, CellCooldown cooldown, IReadOnlyList<string> modes, bool outbound)
+        bool supportsTools, bool enabled, CellAdmission admission, CellCooldown cooldown, IReadOnlyList<string> modes, bool outbound,
+        SchemaDelivery schemaDelivery)
     {
+        SchemaDelivery = schemaDelivery;
         ModelId = modelId;
         Provider = provider;
         ProviderModel = providerModel;
@@ -55,6 +57,12 @@ public sealed class ModelCell
     /// запроса (в нем есть инструменты).
     /// </summary>
     public bool SupportsTools { get; }
+
+    /// <summary>
+    /// Как модель ячейки выдает ответ по схеме (поле книги <c>schemaDelivery</c>); нет поля —
+    /// <see cref="Models.SchemaDelivery.NativeSchema"/>. Провайдер отверг схему в родном режиме — меняйте это поле.
+    /// </summary>
+    public SchemaDelivery SchemaDelivery { get; }
 
     /// <summary>Ячейка включена; выключенная проверяется при загрузке, но в вызовы не идет.</summary>
     public bool Enabled { get; }

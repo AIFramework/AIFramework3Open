@@ -4,6 +4,42 @@
 формула, другое значение по умолчанию, отказ там, где раньше был ответ. Новые функции без
 изменения старых сюда не попадают. Свежие записи сверху.
 
+## 2026-12-21 — записка MAS: ответ по схеме, коды отказа, точная цепочка, показное имя модели
+
+### Что изменится в MAS
+
+Свои копии MAS заменяются функциями AIF; было → стало в одну строку.
+
+| Место MAS | Было | Стало |
+|---|---|---|
+| `LlmJson` (`StripCodeFences`, `ExtractJson`, `ExtractObject`; 11 файлов) | свой извлекатель JSON из ответа | `JsonCandidates.Extract(text)` (кандидаты по порядку; выбирает проверка схемы) |
+| `LlmJson.CompleteItems` | достройка оборванного массива на глаз | удаляется: обрыв по длине — `LlmStatus.Truncated` без значения и без повтора; оборванный шаг ReAct — отказ формата |
+| повтор в `OpenRouterLlmClient` (не JSON → исключить ячейку, спросить следующую) | свой автомат на ячейку | `SchemaCall.AskAsync(cellPort, ask, cell.SchemaDelivery)` на ячейку; `SchemaViolation` — следующая ячейка (`ModelFallback.Cures` = да), выключения ячейки нет |
+| `DecisionSchema.Read<T>` (разбор, 12 мест) | свой разбор и проверка | `SchemaCall.AskAsync(…)` дает проверенный `Text`, дальше `JsonSerializer.Deserialize<T>(answer.Text)` |
+
+### Ответ модели по схеме: одна проверка, один извлекатель, один автомат (записка MAS, работа 2)
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| ответ по схеме (`ModelAsk.Schema`) у порта над клиентом | `Ok`, если текст разбирается как JSON (схема не сверялась); иначе `Failed`, `InvalidOutput` | `SchemaCall`: проверка по схеме (`ResponseSchema`), один повтор с замечанием «поле $.x: ожидалось …, пришло …», затем `Failed`, `SchemaViolation` с перечнем в `LlmAnswer.Structured.Issues`; `Ok` — `Text` ровно JSON проверенного значения; расход по обеим попыткам | `SchemaAnswer_NotJson_RetriedOnce_ThenSchemaViolation_WithUsageOfBoth`, `SchemaCallTests` |
+| ответ по схеме через матрицу (`ModelPort.Routed`) | проверял порт ячейки (JSON ли); не JSON — `InvalidOutput`, следующая ячейка, сбой ячейки `Unavailable` (шел в счет выключения) | `SchemaCall` на каждую ячейку со способом ячейки; на ячейку не больше двух вызовов; `SchemaViolation` — следующая ячейка без выключения; цепочка кончилась — `SchemaViolation` с перечнем последней ячейки | `MatrixSchemaTests` (первая дважды неверна → вторая верна; все неверны; цепочка из одной ячейки; 5 нарушений подряд — ячейка доступна) |
+| поток с схемой | кадры текста, затем итог | один итоговый кадр после проверки: неверный кусок не показывается | `Stream_WithSchema_OneFinalFrame_CheckedValue` |
+| способ выдачи | только `response_format: json_schema` | поле ячейки книги `schemaDelivery`: `native_schema` (нет поля — оно же, как было), `tool_call`, `text`; незнакомое значение — ошибка загрузки | `CellDelivery_FromTheBook_ToolCall_And_NoFieldIsNative`, `UnknownDelivery_InTheBook_IsLoadError` |
+| провайдер отверг схему в родном режиме | `ProviderRefusal` | так же, без тихого перехода на другой способ: меняйте `schemaDelivery` ячейки в книге | `ProviderRejectsNativeSchema_IsItsRefusal_NoOtherDelivery` |
+| обрыв по длине при схеме | `Truncated` с куском JSON в `Text` | `Truncated`, `Text = null`, повтора нет | `TruncatedOrEmpty_NoRetry_NoValue` |
+| имя схемы у провайдера | всегда `response` | `ModelAsk.SchemaName`, нет — `response`; перевод обратно сохраняет имя | `ModelTranslationTable` |
+| `ReActJsonParser.TryParseObject` (шаг ReAct `StructuredJsonPolicy`) | оборванный по лимиту объект достраивался (`RepairTruncatedObject`): закрывалась строка и скобки, обрубок значения шел в аргумент инструмента | `null` → шаг `IsMalformed` (отказ формата); `RepairTruncatedObject` — `[Obsolete]`, удаляется в 5.0 (решение В3) | `StructuredJsonPolicy_Parse_TruncatedJson_IsMalformed_NotRepaired` (3 входа, прежде — 3 теста на достройку) |
+| `LlmAnswers.RequireJson` | правило ответа по схеме | `[Obsolete]`, поведение прежнее, удаляется в 5.0 | `RequireJson_LeavesNonOkAnswersAlone` |
+| `LlmFailure.InvalidOutput` | выдавался портом над клиентом | порты AIF с 4.3 не выдают; значение остается (В11) | — |
+
+Новое (добавлением, Contracts): `ResponseSchema` (`Load`, `Check`, `DefaultMaxDepth`), `SchemaIssue`, `SchemaDelivery`, `StructuredOutcome`, `JsonCandidates` (`Extract`, `StripWrapping`), `SchemaCall` (`AskAsync`, `ToolName`), `LlmFailure.SchemaViolation`, `ModelAsk.SchemaName`, `ModelAsk.Delivery`, `LlmAnswer.Structured`, `ModelCell.SchemaDelivery`.
+
+Подмножество схемы — договор с MAS: `type` (одна строка, `integer` тоже), `required`, `properties`, `additionalProperties`, `items`, `enum`, `const`, `oneOf`, `anyOf`, `minItems`, `maxItems`, `minLength`, `maxLength`, `minimum`, `maximum`, `$ref` на `#/$defs/…` (рекурсия разрешена). Прочие слова (`pattern`, `format`, `if/then/else`, `allOf`, `not`, `patternProperties`, `uniqueItems`, `default`, массив типов) — ошибка загрузки, а не пропуск. Предел вложенности значения — параметр `maxDepth` (32), глубже — нарушение `depth`. Длина строки — в символах Юникода (как у jsonschema), `integer` принимает `1.0`.
+
+Сверка с Python jsonschema 4.26 (draft 2020-12) — `Tests/unit/AI.Agents.Contracts.Tests/SchemaCases`: схемы А, Б, В главного чата (синтетика), 20 входов; вердикт совпадает на всех, названные нарушения (путь и слово) находят обе проверки. Предел глубины есть только у AIF: на этом входе jsonschema говорит «верно». Вердикты пересобираются `py SchemaCases/check_jsonschema.py`. Извлекатель — на обертках ` ```json `, ` ``` `, `<think>…</think>`, текст до и после, `}` внутри строки (`JsonCandidatesTests`).
+
+Храповик `LlmOneHomeRatchetTests`: дома — `JsonCandidates` (извлекатели и ограды), `ResponseSchema` (проверка схемы). Пороги прежние: извлекателей 6, оград 3, проверок 0. Порт без матрицы перешел на дом; `RequireJson` остается адаптером до 5.0; четыре копии в `AI.LLM` и `AI.Script.Llm` — до Ш8: стабильные пакеты не ссылаются на предварительный Contracts (В2 «в»).
+
 ## 2026-12-17 — версия 4.2.0
 
 ### Версия пакетов

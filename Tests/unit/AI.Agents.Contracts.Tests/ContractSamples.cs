@@ -36,7 +36,7 @@ internal static class ContractSamples
     /// Типы матрицы моделей, которые в JSON не читаются намеренно: ячейку и матрицу создает только
     /// <see cref="ModelMatrix.Load"/> после проверки (иначе политика порядка придумала бы ячейку чтением JSON), а
     /// остальные несут живую ячейку. Тест проверяет, что у ячейки и матрицы нет открытого конструктора, а прочие
-    /// типы здесь действительно несут ячейку.
+    /// типы здесь действительно несут ячейку. Схему ответа так же создает только ее загрузчик.
     /// </summary>
     public static readonly IReadOnlyDictionary<Type, string> LoaderOnly = new Dictionary<Type, string>
     {
@@ -45,6 +45,7 @@ internal static class ContractSamples
         [typeof(OrderRequest)] = "несет ячейки (CellCandidate)",
         [typeof(CellCandidate)] = "несет ячейку",
         [typeof(CellMeasurement)] = "несет ячейку",
+        [typeof(ResponseSchema)] = "создает только ResponseSchema.Load после проверки ключевых слов; данные — сама JSON Schema",
     };
 
     /// <summary>
@@ -196,6 +197,16 @@ internal static class ContractSamples
         [typeof(ModelMessage)] = [() => FullMessage()],
         [typeof(ModelAsk)] = [() => FullAsk()],
         [typeof(ModelUsage)] = [() => FullUsage()],
+        [typeof(SchemaIssue)] =
+        [
+            () => FullSchemaIssue(),
+            () => new SchemaIssue { Path = "$.code", Keyword = "required", Expected = "обязательное поле" },
+        ],
+        [typeof(StructuredOutcome)] =
+        [
+            () => FullStructured(),
+            () => new StructuredOutcome { Delivery = SchemaDelivery.NativeSchema },
+        ],
 
         // Models.Routing
         [typeof(CellPrice)] = [() => new CellPrice { InputPer1M = 0.10m, CachedInputPer1M = 0.025m, OutputPer1M = 0.40m, Currency = "USD" }],
@@ -666,6 +677,8 @@ internal static class ContractSamples
         Tools = [FullSpec()],
         ToolName = "get_rate",
         Schema = Json("""{"type":"object"}"""),
+        SchemaName = "rate",
+        Delivery = SchemaDelivery.ToolCall,
         MaxTokens = 512,
         TaskKind = "extract",
         Mode = "work",
@@ -685,6 +698,17 @@ internal static class ContractSamples
         Model = "provider/model-1",
         Usage = FullUsage(),
         Routing = FullRouting(),
+        Structured = FullStructured(),
+    };
+
+    private static StructuredOutcome FullStructured() => new()
+    {
+        SchemaName = "rate", Delivery = SchemaDelivery.ToolCall, Retried = true, Issues = [FullSchemaIssue()],
+    };
+
+    private static SchemaIssue FullSchemaIssue() => new()
+    {
+        Path = "$.code", Keyword = "enum", Expected = "одно из [USD, EUR]", Actual = "RUB",
     };
 
     private static RoutingOutcome FullRouting() => new() { Cell = "m-small@alpha", Marks = [RoutingMark.SubstitutionUnchecked] };

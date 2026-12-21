@@ -33,7 +33,7 @@ namespace AI.Agents.Interop.Models;
 /// </remarks>
 public static partial class ModelTranslation
 {
-    /// <summary>Имя схемы ответа в <c>ResponseFormat</c>: в контракте у схемы имени нет, а старой форме оно нужно.</summary>
+    /// <summary>Имя схемы ответа в <c>ResponseFormat</c>, когда <see cref="ModelAsk.SchemaName"/> не задано: старой форме оно нужно.</summary>
     public const string SchemaName = "response";
 
     /// <summary>Схема параметров инструмента без параметров: старая форма разрешает <c>null</c>, контракт — только объект.</summary>
@@ -161,7 +161,7 @@ public static partial class ModelTranslation
         };
 
         settings.ResponseFormat = ask.Schema is { } schema
-            ? ResponseFormat.CreateJsonSchema(SchemaName, schema.GetRawText())
+            ? ResponseFormat.CreateJsonSchema(ask.SchemaName ?? SchemaName, schema.GetRawText())
             : null;
 
         if (ask.MaxTokens is int maxTokens)

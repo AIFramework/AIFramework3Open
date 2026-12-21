@@ -90,14 +90,13 @@ internal static class ReActJsonParser
     }
 
     /// <summary>
-    /// Разбирает текст в JSON-объект; <c>null</c>, если ничего пригодного нет.
-    /// Несбалансированный объект (обрезка ответа по лимиту токенов) пробует достроить —
-    /// см. <see cref="RepairTruncatedObject"/>.
+    /// Разбирает текст в JSON-объект; <c>null</c>, если ничего пригодного нет. Несбалансированный объект (обрезка
+    /// ответа по лимиту токенов) — тоже <c>null</c>: оборванный шаг — отказ формата, а не достройка (с 4.3).
     /// </summary>
     /// <param name="text">Сырой ответ модели.</param>
     public static JsonDocument TryParseObject(string text)
     {
-        string json = ExtractObject(text) ?? RepairTruncatedObject(text);
+        string json = ExtractObject(text);
         if (json == null)
             return null;
 
@@ -123,6 +122,7 @@ internal static class ReActJsonParser
     /// </summary>
     /// <param name="text">Сырой ответ модели.</param>
     /// <returns>Валидно закрытый объект либо <c>null</c>, если чинить нечего или не вышло.</returns>
+    [Obsolete("Достройка оборванного JSON выдает неполное значение за настоящее. С 4.3 разбор шага ReAct ее не зовет: оборванный шаг — отказ формата. Удаляется в 5.0.")]
     public static string RepairTruncatedObject(string text)
     {
         string value = StripCodeFences(text);

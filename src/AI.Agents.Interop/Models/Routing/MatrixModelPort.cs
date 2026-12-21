@@ -65,7 +65,9 @@ internal sealed class MatrixModelPort : IModelPort
         await foreach (ModelCell cell in call.CellsAsync(cancellationToken).ConfigureAwait(false))
         {
             long started = _time.GetTimestamp();
-            LlmAnswer answer = await _ports[cell].AskAsync(ask, cancellationToken).ConfigureAwait(false);
+            LlmAnswer answer = await (OwnsSchema(ask)
+                ? SchemaCall.AskAsync(_ports[cell], ask, cell.SchemaDelivery, cancellationToken)
+                : _ports[cell].AskAsync(ask, cancellationToken)).ConfigureAwait(false);
             if (await call.AttemptAsync(cell, answer, started, firstFrame: null, shown: false, cancellationToken).ConfigureAwait(false))
                 return call.Final();
         }
@@ -75,6 +77,13 @@ internal sealed class MatrixModelPort : IModelPort
 
     public async IAsyncEnumerable<LlmChunk> StreamAsync(ModelAsk ask, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
+        if (OwnsSchema(ask))
+        {
+            // Значение по схеме отдается целиком после проверки: показанный кусок неверного ответа не забрать назад.
+            yield return new LlmChunk.Final { Answer = await AskAsync(ask, cancellationToken).ConfigureAwait(false) };
+            yield break;
+        }
+
         var call = new Call(this, ask);
         if (call.Refusal is { } refusal)
         {
@@ -110,6 +119,9 @@ internal sealed class MatrixModelPort : IModelPort
 
         yield return new LlmChunk.Final { Answer = call.Final() };
     }
+
+    /// <summary>Схема есть, способ выдачи не выбран: автомат по схеме идет на каждую ячейку со способом ячейки.</summary>
+    private static bool OwnsSchema(ModelAsk ask) => ask.Schema != null && ask.Delivery == null;
 
     /// <summary>
     /// Возможности первой допустимой ячейки роли: в режиме <see cref="ModelMatrix.DefaultMode"/>, а если там роль
@@ -237,7 +249,9 @@ internal sealed class MatrixModelPort : IModelPort
             if (answer.Status == LlmStatus.Failed)
             {
                 bool cured = ModelFallback.TryNext(answer);
-                CellFailure? failure = !cured ? null : shown ? CellFailure.StreamBroken : FailureOf(answer.Failure!.Value);
+                // Ответ не по схеме — дело схемы и модели, а не исправности ячейки: дальше по цепочке, но без выключения.
+                CellFailure? failure = !cured || answer.Failure == LlmFailure.SchemaViolation ? null
+                    : shown ? CellFailure.StreamBroken : FailureOf(answer.Failure!.Value);
                 return (failure, cured && !shown, answer);
             }
 
