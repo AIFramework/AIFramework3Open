@@ -367,3 +367,5 @@ obj-light/
 .claude/settings.local.json
 .claude/worktrees/
 /Docs/reports
+# Локальные пути сессий к отчётам и разведке (отчёты хранятся вне репозитория)
+/CLAUDE.local.md

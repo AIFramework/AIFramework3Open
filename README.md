@@ -537,6 +537,8 @@ dotnet test Tests/unit/AI.LLM.UnitTests/AI.LLM.UnitTests.csproj -c Release
 | [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Сторонний код и пакеты NuGet: авторы, лицензии, где лежит и в какой пакет входит. |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md) | Правила сообщества и сообщение об уязвимостях. |
 
+Отчёты сессий хранятся вне репозитория.
+
 ---
 
 ## Лицензия и атрибуция
