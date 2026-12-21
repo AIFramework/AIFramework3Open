@@ -1,0 +1,36 @@
+answer personal - → m-small@alpha, m-small@beta, m-small@local, m-large@beta
+answer personal quick → m-small@alpha, m-small@beta, m-small@local, m-large@beta
+answer personal draft → m-small@beta, m-small@local, m-large@beta
+answer personal other → m-small@beta, m-large@beta
+answer work - → m-large@beta, m-small@beta, m-small@local
+answer work quick → m-large@beta, m-small@beta, m-small@local
+answer work draft → m-large@beta, m-small@beta, m-small@local
+answer work other → m-large@beta, m-small@beta
+answer contour - → m-small@local
+answer contour quick → m-small@local
+answer contour draft → m-small@local
+answer contour other → нет допустимой ячейки
+judge personal - → m-judge@beta, m-small@alpha, m-small@beta, m-small@local
+judge personal quick → m-judge@beta, m-small@alpha, m-small@beta, m-small@local
+judge personal draft → m-judge@beta, m-small@beta, m-small@local
+judge personal other → m-judge@beta, m-small@beta
+judge work - → m-judge@beta
+judge work quick → m-judge@beta
+judge work draft → m-judge@beta
+judge work other → m-judge@beta
+judge contour - → m-judge@local
+judge contour quick → m-judge@local
+judge contour draft → m-judge@local
+judge contour other → m-judge@local
+draft personal - → отказ RoleUnavailable
+draft personal quick → отказ RoleUnavailable
+draft personal draft → отказ RoleUnavailable
+draft personal other → отказ RoleUnavailable
+draft work - → m-small@local
+draft work quick → m-small@local
+draft work draft → m-small@local
+draft work other → нет допустимой ячейки
+draft contour - → m-small@local
+draft contour quick → m-small@local
+draft contour draft → m-small@local
+draft contour other → нет допустимой ячейки
