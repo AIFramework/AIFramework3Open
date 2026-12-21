@@ -46,7 +46,7 @@ internal static class ChainMatrix
                     string id = $"{role.Name}#{i}:{slots[i].Model}";
                     ids.Add(id);
                     ports[id + "@" + Provider] = slots[i].Port;
-                    WriteModel(json, id, slots[i].Model, role.Name);
+                    WriteModel(json, id, slots[i].Model);
                 }
 
                 order[role.Name] = ids;
@@ -98,7 +98,7 @@ internal static class ChainMatrix
             json.WriteStartObject(model);
             json.WriteStartArray("cells");
             foreach (string provider in providers)
-                WriteCell(json, provider, model, role.Name);
+                WriteCell(json, provider, model);
             json.WriteEndArray();
             json.WriteEndObject();
             json.WriteEndObject();
@@ -115,16 +115,17 @@ internal static class ChainMatrix
         return (matrix, cell => ports[cell.Provider]);
     }
 
-    private static void WriteModel(Utf8JsonWriter json, string id, string model, string role)
+    private static void WriteModel(Utf8JsonWriter json, string id, string model)
     {
         json.WriteStartObject(id);
         json.WriteStartArray("cells");
-        WriteCell(json, Provider, model, role);
+        WriteCell(json, Provider, model);
         json.WriteEndArray();
         json.WriteEndObject();
     }
 
-    private static void WriteCell(Utf8JsonWriter json, string provider, string model, string role)
+    /// <summary>Ячейка без условий допуска: id модели свой у каждой роли, сужать ячейку по роли незачем.</summary>
+    private static void WriteCell(Utf8JsonWriter json, string provider, string model)
     {
         json.WriteStartObject();
         json.WriteString("provider", provider);
@@ -133,11 +134,6 @@ internal static class ChainMatrix
         // «Без предела»: окно вмещает любой вход плюс ответ до половины int (окно = вход + предел ответа).
         json.WriteNumber("maxOutputTokens", int.MaxValue / 2);
         json.WriteBoolean("supportsTools", true);
-        json.WriteStartObject("admission");
-        json.WriteStartArray("roles");
-        json.WriteStringValue(role);
-        json.WriteEndArray();
-        json.WriteEndObject();
         json.WriteStartObject("cooldown");
         json.WriteNumber("failures", int.MaxValue);
         json.WriteNumber("seconds", 1);

@@ -1,0 +1,30 @@
+{
+  "aif": {
+    "schemaVersion": 2,
+    "modes": { "work": { "outboundAllowed": true }, "contour": { "outboundAllowed": false } },
+    "providers": {
+      "alpha": { "outbound": true, "modes": ["work"] },
+      "local": { "outbound": false, "modes": ["work", "contour"] }
+    },
+    "models": {
+      "m-small": {
+        "cells": [
+          { "provider": "alpha", "providerModel": "alpha/m-small", "contextWindow": 32768, "maxOutputTokens": 4096, "cooldown": { "failures": 3, "seconds": 60 } },
+          { "provider": "local", "providerModel": "m-small-q4", "contextWindow": 32768, "maxOutputTokens": 4096, "cooldown": { "failures": 3, "seconds": 60 } }
+        ]
+      },
+      "m-large": {
+        "cells": [
+          { "provider": "alpha", "providerModel": "alpha/m-large", "contextWindow": 131072, "maxOutputTokens": 8192, "cooldown": { "failures": 3, "seconds": 60 } }
+        ]
+      }
+    },
+    "chains": {
+      "write": { "work": ["m-large", "m-small"], "contour": ["m-small"] }
+    },
+    "taskKinds": ["doc-text", "doc-layout"],
+    "taskChains": {
+      "write": { "work": { "doc-text": ["m-small"] }, "contour": { "doc-text": ["m-small"] } }
+    }
+  }
+}

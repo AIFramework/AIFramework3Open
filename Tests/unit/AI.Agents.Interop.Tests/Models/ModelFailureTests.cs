@@ -125,6 +125,7 @@ public sealed class ModelFailureTests
             [LlmFailure.UnknownMode] = LlmFailure.UnknownMode,
             [LlmFailure.RoleUnavailable] = LlmFailure.RoleUnavailable,
             [LlmFailure.SchemaViolation] = LlmFailure.SchemaViolation,
+            [LlmFailure.UndeclaredTaskKind] = LlmFailure.UndeclaredTaskKind,
             // Незаданный код нести нечего: прочий сбой, как раньше.
             [LlmFailure.Unknown] = LlmFailure.Other,
         };

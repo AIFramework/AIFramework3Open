@@ -24,6 +24,7 @@ if (args is ["modes"])
     ("отказ политики", Rules.PolicyRefusal),
     ("порядок по замерам", Rules.OrderByMeasurements),
     ("ответ по схеме", Schema.Run),
+    ("точная цепочка по виду задачи", TaskChains.Run),
     ("весь конвейер", Pipeline.Run),
 ];
 

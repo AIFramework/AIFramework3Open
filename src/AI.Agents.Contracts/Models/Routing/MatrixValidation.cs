@@ -88,4 +88,34 @@ public enum MatrixIssueKind
     /// этого провайдера могла бы попасть в цепочку такого режима.
     /// </summary>
     OutboundInClosedMode,
+
+    /// <summary>Ошибка (схема 2): вид задачи точной цепочки (<c>taskChains</c>) не объявлен в <c>taskKinds</c>.</summary>
+    UndeclaredTaskKind,
+
+    /// <summary>
+    /// Ошибка: два значения под одним ключом — повтор имени свойства JSON в <c>chains</c> или <c>taskChains</c> или
+    /// повтор вида в <c>taskKinds</c>. Иначе одно из двух молча потерялось бы.
+    /// </summary>
+    DuplicateKey,
+
+    /// <summary>Ошибка (схема 2): точная цепочка у роли, которой нет в <c>chains</c>: не к чему вернуться без вида.</summary>
+    ExactWithoutGeneral,
+
+    /// <summary>
+    /// Ошибка (схема 2): точная цепочка пуста. Точная строка задает модели вида; закрыть роль в режиме — пустая общая
+    /// цепочка.
+    /// </summary>
+    EmptyExactChain,
+
+    /// <summary>
+    /// Ошибка (схема 2): в одной книге точные цепочки и сужение ячеек по виду (<c>admission.taskKinds</c>) — два места
+    /// одного выбора.
+    /// </summary>
+    ExactWithCellTaskKinds,
+
+    /// <summary>
+    /// Предупреждение: поле устарело (непустые <c>admission.roles</c>, <c>admission.taskKinds</c>) — работает до 5.0, в
+    /// тексте сказано, чем заменить.
+    /// </summary>
+    Deprecated,
 }

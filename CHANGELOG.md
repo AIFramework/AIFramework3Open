@@ -16,6 +16,26 @@
 | `LlmJson.CompleteItems` | достройка оборванного массива на глаз | удаляется: обрыв по длине — `LlmStatus.Truncated` без значения и без повтора; оборванный шаг ReAct — отказ формата |
 | повтор в `OpenRouterLlmClient` (не JSON → исключить ячейку, спросить следующую) | свой автомат на ячейку | `SchemaCall.AskAsync(cellPort, ask, cell.SchemaDelivery)` на ячейку; `SchemaViolation` — следующая ячейка (`ModelFallback.Cures` = да), выключения ячейки нет |
 | `DecisionSchema.Read<T>` (разбор, 12 мест) | свой разбор и проверка | `SchemaCall.AskAsync(…)` дает проверенный `Text`, дальше `JsonSerializer.Deserialize<T>(answer.Text)` |
+| `ProviderBook.ChainFor` (`Admits(role, kind)` по ячейкам) | свой обход цепочки и допуска | `book.Matrix.ChainFor(role, mode, kind)`: `.Refusal` — отказ без вызова, иначе `.Cells` — ячейки, уже допущенные в режиме |
+| книга `models.json`: `admission.taskKinds` у ячеек | сужение ячейки по виду | `taskKinds` раздела + точные строки `taskChains`; перевод с тем же выбором посчитан скриптом по книге (в отчете сессии). Виды, которые MAS передает, но в `taskKinds` нет, станут отказом `UndeclaredTaskKind` — объявите их |
+
+### Точная цепочка по виду задачи (записка MAS, работа 1)
+
+Задача: (роль, режим, вид или ничего) → одна цепочка моделей. Инвариант: у ключа «роль × режим × вид | без вида» одна строка, выбирает ее одна функция — точная, иначе общая. Книга без новых полей ведет себя как прежде: снимок выбора ячеек (роли × режимы × {без вида, виды из `admission`, незнакомый}) снят до правки отдельным коммитом и совпал после (`ChainChoiceSnapshotTests`).
+
+| Место | Было | Стало | Эталон |
+|---|---|---|---|
+| выбор строки | цепочку (`ChainOf`) и допуск ячеек (`Admits`) порт складывал сам, продукт — своим обходом | `ModelMatrix.ChainFor(role, mode, taskKind)` → `ChainRow`: точная строка `taskChains`, иначе общая; ячейки уже допущены в режиме (включены, провайдер допущен). `MatrixModelPort` берет строку этой же функцией один раз и из точной в общую не переходит | `TaskChainTests` |
+| вид не объявлен (книга с `taskKinds`) | — (раздела не было) | `LlmFailure.UndeclaredTaskKind`, модель не вызывается; `AsLlmClient` — `NotRetryable`; `ModelFallback.Cures` — нет | `UndeclaredKind_RefusedByCode_NoModelCall` |
+| вид объявлен, точной строки нет; книга без `taskKinds` | — | общая строка | `ChainFor_DeclaredKindWithoutExactRow_TakesGeneralRow`, `BookWithoutTaskKinds_AnyKind_TakesGeneralRow` |
+| контур | внешние ячейки отсекал порт | `ChainFor` их не отдает: внешний провайдер в данных книги в строку режима без выхода наружу не попадает | `Contour_ExternalProviderInData_NotReturned` |
+| повтор ключа JSON в `chains`/`taskChains`, вида в `taskKinds` | молча бралось последнее значение | ошибка загрузки `DuplicateKey` (В8) | `Load_DuplicateJsonKey_IsError` |
+| ошибки книги | — | `UndeclaredTaskKind`, `ExactWithoutGeneral`, `EmptyExactChain`, `ExactWithCellTaskKinds` (точные строки и `admission.taskKinds` в одной книге), `UnknownMode` и `UnknownModel` в точной строке — с путем и причиной | `Load_BrokenTaskChains_ErrorWithReason` |
+| `admission.roles`, `admission.taskKinds` | условие допуска | работают до 5.0, при загрузке — предупреждение `Deprecated`; `CellAdmission.Roles`, `TaskKinds`, `Admits` — `[Obsolete]`-адаптер над внутренними полями (AIF их не зовет: храповик устаревшего — 0) | `Load_OldCellNarrowing_WorksWithDeprecatedWarning` |
+| `ModelPort.Routed(chains)` (старые цепочки) | писал ячейке `admission.roles` своей роли | не пишет: id модели и так свой у роли | эталон выбора и тесты старых цепочек |
+| журнал и итог | — | `RoutingDecision.ChainTaskKind`, `RoutingOutcome.ChainTaskKind`: какая строка взята (`null` — общая) | `ChosenRow_InJournalAndOutcome` |
+
+Новое добавлением: `ModelMatrix.ChainFor`, `ModelMatrix.TaskKinds`, `ChainRow`, `LlmFailure.UndeclaredTaskKind`, `MatrixIssueKind` (`UndeclaredTaskKind`, `DuplicateKey`, `ExactWithoutGeneral`, `EmptyExactChain`, `ExactWithCellTaskKinds`, `Deprecated`). `CellAdmission.Roles` и `TaskKinds` больше не `required` (не заданы — пусто): создание и чтение прежние. Чтение цепочек вынесено из `MatrixReader` в свой класс `MatrixChainReader`; `MatrixReader` — 445 строк вместо 525 (правило 500 строк на объект). Пример: `ModelMatrixDemo` → «точная цепочка по виду задачи».
 
 ### Код отказа доходит до вызывающего на любом входе (записка MAS, работа 4)
 

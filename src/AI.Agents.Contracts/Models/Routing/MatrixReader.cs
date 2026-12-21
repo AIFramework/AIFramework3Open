@@ -9,7 +9,7 @@ namespace AI.Agents.Contracts.Models.Routing;
 internal sealed partial class MatrixReader
 {
     private static readonly string[] SectionFieldsV1 = ["schemaVersion", "models", "chains"];
-    private static readonly string[] SectionFieldsV2 = ["schemaVersion", "modes", "providers", "models", "chains"];
+    private static readonly string[] SectionFieldsV2 = ["schemaVersion", "modes", "providers", "models", "chains", "taskKinds", "taskChains"];
     private static readonly string[] ModeFields = ["outboundAllowed"];
     private static readonly string[] ProviderFields = ["outbound", "modes"];
     private static readonly string[] ModelFields = ["cells"];
@@ -19,7 +19,7 @@ internal sealed partial class MatrixReader
     private static readonly string[] PriceFields = ["input", "cachedInput", "output", "currency"];
     private static readonly string[] AdmissionFields = ["maxCostPerCall", "roles", "taskKinds"];
     private static readonly string[] CooldownFields = ["failures", "seconds"];
-    private static readonly MatrixMode WorkMode = new() { Name = ModelMatrix.DefaultMode, OutboundAllowed = true };
+    internal static readonly MatrixMode WorkMode = new() { Name = ModelMatrix.DefaultMode, OutboundAllowed = true };
 
     private readonly List<MatrixIssue> _errors = [];
     private readonly List<MatrixIssue> _warnings = [];
@@ -59,7 +59,7 @@ internal sealed partial class MatrixReader
         IReadOnlyList<MatrixProvider> providers = _v1
             ? [.. cells.Select(c => c.Provider).Distinct(StringComparer.Ordinal).Select(p => new MatrixProvider { Name = p, Outbound = true, Modes = [ModelMatrix.DefaultMode] })]
             : [.. _providers.Values];
-        Dictionary<string, Dictionary<string, string[]>> chains = _v1 ? ReadChainsV1(aif, at, cells) : ReadChainsV2(aif, at, cells);
+        MatrixChains chains = new MatrixChainReader(this, _v1, _modes, _brokenModels, cells).Read(aif, at);
         CheckCurrencies(cells, at);
         return new ModelMatrix(version, cells, _modes, providers, chains, _warnings);
     }
@@ -240,12 +240,12 @@ internal sealed partial class MatrixReader
     private CellAdmission ReadAdmission(JsonElement cell, string at, CellPrice? price)
     {
         if (!cell.TryGetProperty("admission", out JsonElement admission) || admission.ValueKind == JsonValueKind.Null)
-            return new CellAdmission { Roles = [], TaskKinds = [] };
+            return new CellAdmission();
         at += ".admission";
         if (admission.ValueKind != JsonValueKind.Object)
         {
             Error(MatrixIssueKind.Missing, at, "Условия допуска должны быть объектом.");
-            return new CellAdmission { Roles = [], TaskKinds = [] };
+            return new CellAdmission();
         }
 
         Fields(admission, at, AdmissionFields);
@@ -254,7 +254,17 @@ internal sealed partial class MatrixReader
             : null;
         if (limit != null && price == null)
             Error(MatrixIssueKind.Contradiction, at + ".maxCostPerCall", "Предел стоимости без цены ячейки: стоимость не с чем сравнить.");
-        return new CellAdmission { MaxCostPerCall = limit, Roles = Strings(admission, at, "roles"), TaskKinds = Strings(admission, at, "taskKinds") };
+        string[] roles = Strings(admission, at, "roles");
+        string[] kinds = Strings(admission, at, "taskKinds");
+        Deprecated(roles, at + ".roles", "у каждой роли своя цепочка в chains — сужение ячейки по роли не нужно");
+        Deprecated(kinds, at + ".taskKinds", "виды — в taskKinds раздела, их модели — точные цепочки taskChains");
+        return new CellAdmission { MaxCostPerCall = limit, LegacyRoles = roles, LegacyTaskKinds = kinds };
+    }
+
+    private void Deprecated(string[] values, string at, string instead)
+    {
+        if (values.Length > 0)
+            _warnings.Add(new MatrixIssue { Kind = MatrixIssueKind.Deprecated, Path = at, Message = $"Поле устарело и удаляется в 5.0: {instead}." });
     }
 
     private CellCooldown? ReadCooldown(JsonElement cell, string at)
@@ -272,96 +282,6 @@ internal sealed partial class MatrixReader
         return failures is >= 1 && seconds is > 0
             ? new CellCooldown { FailuresBeforeCooldown = failures.Value, Cooldown = TimeSpan.FromSeconds((double)seconds.Value) }
             : null;
-    }
-
-    /// <summary>Схема 1: <c>"роль": [модели]</c> — цепочка режима <see cref="ModelMatrix.DefaultMode"/>; пустая — ошибка, как было.</summary>
-    private Dictionary<string, Dictionary<string, string[]>> ReadChainsV1(JsonElement aif, string at, List<ModelCell> cells)
-    {
-        var chains = new Dictionary<string, Dictionary<string, string[]>>(StringComparer.Ordinal);
-        if (!Object(aif, at, "chains", out JsonElement list))
-            return chains;
-        if (!list.EnumerateObject().Any())
-            Error(MatrixIssueKind.EmptyChain, at + ".chains", "Не задано ни одной цепочки.");
-
-        foreach (JsonProperty chain in list.EnumerateObject())
-        {
-            string chainAt = $"{at}.chains.{chain.Name}";
-            string[] models = Strings(list, at + ".chains", chain.Name);
-            if (models.Length == 0)
-            {
-                Error(MatrixIssueKind.EmptyChain, chainAt, $"У роли {chain.Name} пустая цепочка.");
-                continue;
-            }
-
-            CheckChain(chain.Name, WorkMode, models, chainAt, cells);
-            chains[chain.Name] = new Dictionary<string, string[]>(StringComparer.Ordinal) { [ModelMatrix.DefaultMode] = models };
-        }
-
-        return chains;
-    }
-
-    /// <summary>Схема 2: <c>"роль": { "режим": [модели] }</c>; каждая пара объявлена, пустая цепочка — роль в режиме недоступна.</summary>
-    private Dictionary<string, Dictionary<string, string[]>> ReadChainsV2(JsonElement aif, string at, List<ModelCell> cells)
-    {
-        var chains = new Dictionary<string, Dictionary<string, string[]>>(StringComparer.Ordinal);
-        if (!Object(aif, at, "chains", out JsonElement list))
-            return chains;
-        if (!list.EnumerateObject().Any())
-            Error(MatrixIssueKind.EmptyChain, at + ".chains", "Не задано ни одной цепочки.");
-
-        foreach (JsonProperty role in list.EnumerateObject())
-        {
-            string roleAt = $"{at}.chains.{role.Name}";
-            if (!Named(role, roleAt, "роли"))
-                continue;
-
-            var byMode = new Dictionary<string, string[]>(StringComparer.Ordinal);
-            foreach (JsonProperty pair in role.Value.EnumerateObject())
-            {
-                string pairAt = $"{roleAt}.{pair.Name}";
-                MatrixMode? mode = _modes.FirstOrDefault(m => m.Name == pair.Name);
-                if (mode == null)
-                {
-                    Error(MatrixIssueKind.UnknownMode, pairAt, $"Режима {pair.Name} нет в разделе modes.");
-                    continue;
-                }
-
-                if (pair.Value.ValueKind != JsonValueKind.Array)
-                {
-                    Error(MatrixIssueKind.Missing, pairAt, "Цепочка должна быть массивом идентификаторов моделей; пустой массив — роль в режиме недоступна.");
-                    continue;
-                }
-
-                string[] models = Strings(role.Value, roleAt, pair.Name);
-                CheckChain(role.Name, mode, models, pairAt, cells);
-                byMode[mode.Name] = models;
-            }
-
-            foreach (MatrixMode mode in _modes.Where(m => !role.Value.TryGetProperty(m.Name, out _)))
-                Error(MatrixIssueKind.UndeclaredPair, $"{roleAt}.{mode.Name}",
-                    $"Не объявлена цепочка роли {role.Name} в режиме {mode.Name}; если роль в режиме недоступна, задайте пустую цепочку [].");
-            chains[role.Name] = byMode;
-        }
-
-        return chains;
-    }
-
-    private void CheckChain(string role, MatrixMode mode, string[] models, string at, List<ModelCell> cells)
-    {
-        HashSet<string> known = [.. cells.Select(c => c.ModelId)];
-        for (int i = 0; i < models.Length; i++)
-        {
-            string modelAt = $"{at}[{i}]";
-            if (System.Array.IndexOf(models, models[i]) != i)
-                Error(MatrixIssueKind.Contradiction, modelAt, $"Модель {models[i]} стоит в цепочке роли {role} дважды.");
-            else if (!known.Contains(models[i]) && !_brokenModels.Contains(models[i]))
-                Error(MatrixIssueKind.UnknownModel, modelAt, $"Модели {models[i]} нет в разделе models.");
-            else if (!_brokenModels.Contains(models[i])
-                     && !cells.Any(c => c.ModelId == models[i] && c.Enabled && c.Admission.Admits(role, null) && c.AllowedIn(mode.Name)))
-                Error(MatrixIssueKind.NoAdmissibleCells, modelAt, _v1
-                    ? $"У модели {models[i]} нет включенной ячейки, допустимой для роли {role}."
-                    : $"У модели {models[i]} нет включенной ячейки, допустимой для роли {role} в режиме {mode.Name}.");
-        }
     }
 
     private void CheckCurrencies(List<ModelCell> cells, string at)

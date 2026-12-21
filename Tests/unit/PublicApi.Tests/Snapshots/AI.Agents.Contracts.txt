@@ -562,6 +562,7 @@ namespace AI.Agents.Contracts.Models
         UnknownMode = 10,
         RoleUnavailable = 11,
         SchemaViolation = 12,
+        UndeclaredTaskKind = 13,
     }
     [System.Text.Json.Serialization.JsonConverter(typeof(AI.Agents.Contracts.StrictEnumConverter<AI.Agents.Contracts.Models.LlmStatus>))]
     public enum LlmStatus
@@ -737,8 +738,13 @@ namespace AI.Agents.Contracts.Models.Routing
     {
         public CellAdmission() { }
         public decimal? MaxCostPerCall { get; init; }
-        public required System.Collections.Generic.IReadOnlyList<string> Roles { get; init; }
-        public required System.Collections.Generic.IReadOnlyList<string> TaskKinds { get; init; }
+        [System.Obsolete("Сужение по роли — цепочка роли (chains): у каждой роли свои модели. Удаляется в 5" +
+            ".0.")]
+        public System.Collections.Generic.IReadOnlyList<string> Roles { get; init; }
+        [System.Obsolete("Сужение по виду задачи — точная цепочка (taskChains), выбор — ModelMatrix.ChainFo" +
+            "r. Удаляется в 5.0.")]
+        public System.Collections.Generic.IReadOnlyList<string> TaskKinds { get; init; }
+        [System.Obsolete("Выбор ячеек — ModelMatrix.ChainFor(role, mode, taskKind).Cells. Удаляется в 5.0.")]
         public bool Admits(string role, string? taskKind) { }
     }
     public sealed record CellCandidate : System.IEquatable<AI.Agents.Contracts.Models.Routing.CellCandidate>
@@ -803,6 +809,17 @@ namespace AI.Agents.Contracts.Models.Routing
         public System.TimeSpan? TimeToFirstToken { get; init; }
         public double? TokensPerSecond { get; init; }
     }
+    public sealed record ChainRow : System.IEquatable<AI.Agents.Contracts.Models.Routing.ChainRow>
+    {
+        public ChainRow() { }
+        public required System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.ModelCell> Cells { get; init; }
+        public required string Mode { get; init; }
+        public required System.Collections.Generic.IReadOnlyList<string> Models { get; init; }
+        public AI.Agents.Contracts.Models.LlmFailure? Refusal { get; init; }
+        public string? RefusalText { get; init; }
+        public required AI.Agents.Contracts.Models.ModelRole Role { get; init; }
+        public string? TaskKind { get; init; }
+    }
     public interface ICellMeasurements
     {
         System.Threading.Tasks.ValueTask RecordAsync(AI.Agents.Contracts.Models.Routing.CellMeasurement measurement, System.Threading.CancellationToken cancellationToken);
@@ -852,6 +869,12 @@ namespace AI.Agents.Contracts.Models.Routing
         UnknownProvider = 10,
         UndeclaredPair = 11,
         OutboundInClosedMode = 12,
+        UndeclaredTaskKind = 13,
+        DuplicateKey = 14,
+        ExactWithoutGeneral = 15,
+        EmptyExactChain = 16,
+        ExactWithCellTaskKinds = 17,
+        Deprecated = 18,
     }
     public sealed record MatrixMode : System.IEquatable<AI.Agents.Contracts.Models.Routing.MatrixMode>
     {
@@ -904,9 +927,11 @@ namespace AI.Agents.Contracts.Models.Routing
         public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.MatrixProvider> Providers { get; }
         public System.Collections.Generic.IReadOnlyCollection<string> Roles { get; }
         public int SchemaVersion { get; }
+        public System.Collections.Generic.IReadOnlyList<string> TaskKinds { get; }
         public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.MatrixIssue> Warnings { get; }
         public AI.Agents.Contracts.Models.Routing.ModelCell Cell(string name) { }
         public System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.ModelCell> CellsOf(string modelId) { }
+        public AI.Agents.Contracts.Models.Routing.ChainRow ChainFor(AI.Agents.Contracts.Models.ModelRole role, string? mode, string? taskKind) { }
         public System.Collections.Generic.IReadOnlyList<string> ChainOf(AI.Agents.Contracts.Models.ModelRole role) { }
         public System.Collections.Generic.IReadOnlyList<string> ChainOf(AI.Agents.Contracts.Models.ModelRole role, string mode) { }
         public AI.Agents.Contracts.Models.Routing.MatrixMode? FindMode(string? name) { }
@@ -938,6 +963,7 @@ namespace AI.Agents.Contracts.Models.Routing
     {
         public RoutingDecision() { }
         public required System.DateTimeOffset At { get; init; }
+        public string? ChainTaskKind { get; init; }
         public required string ModelId { get; init; }
         public required System.Collections.Generic.IReadOnlyList<string> Offered { get; init; }
         public required System.Collections.Generic.IReadOnlyList<string> Ordered { get; init; }
@@ -959,6 +985,7 @@ namespace AI.Agents.Contracts.Models.Routing
     {
         public RoutingOutcome() { }
         public required string Cell { get; init; }
+        public string? ChainTaskKind { get; init; }
         public required System.Collections.Generic.IReadOnlyList<AI.Agents.Contracts.Models.Routing.RoutingMark> Marks { get; init; }
     }
 }

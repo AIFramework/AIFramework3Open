@@ -107,7 +107,9 @@ public sealed class ModelMatrixTests
             chains["judge"] = new JsonArray("m-huge");
             chains["see"] = new JsonArray("m-small", "m-small");
 
-            // m-large допустима только для decide и write: в цепочке plan у нее нет допустимой ячейки.
+            // m-large сужена устаревшим admission.roles (работает до 5.0) до decide и write: в цепочке plan у нее нет
+            // допустимой ячейки.
+            MatrixKit.Cell(root, "m-large", 0)["admission"]!["roles"] = new JsonArray("decide", "write");
             chains["plan"] = new JsonArray("m-large");
         });
 

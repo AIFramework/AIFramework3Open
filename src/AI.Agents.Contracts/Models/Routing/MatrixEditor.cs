@@ -115,8 +115,8 @@ public static class MatrixEditor
     private static string Admission(CellAdmission admission) =>
         string.Join("; ",
             admission.MaxCostPerCall is { } limit ? "предел " + limit.ToString(CultureInfo.InvariantCulture) + " за вызов" : "без предела цены",
-            admission.Roles.Count == 0 ? "любые роли" : "роли " + string.Join(", ", admission.Roles),
-            admission.TaskKinds.Count == 0 ? "любые задачи" : "задачи " + string.Join(", ", admission.TaskKinds));
+            admission.LegacyRoles.Count == 0 ? "любые роли" : "роли " + string.Join(", ", admission.LegacyRoles),
+            admission.LegacyTaskKinds.Count == 0 ? "любые задачи" : "задачи " + string.Join(", ", admission.LegacyTaskKinds));
 
     private static string Ms(TimeSpan? time) => time is { } t ? ((int)t.TotalMilliseconds).ToString(CultureInfo.InvariantCulture) + " мс" : "—";
 }

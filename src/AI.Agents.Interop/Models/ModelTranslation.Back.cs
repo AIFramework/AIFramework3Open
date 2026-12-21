@@ -306,6 +306,7 @@ public static partial class ModelTranslation
         [LlmFailure.InvalidOutput] = a => Refused(HttpStatusCode.InternalServerError, "ответ не того вида", a),
         [LlmFailure.UnknownMode] = a => LlmRequestException.NotRetryable(WithText("порт модели: режима нет в матрице, модель не вызывалась", a)),
         [LlmFailure.RoleUnavailable] = a => LlmRequestException.NotRetryable(WithText("порт модели: роль недоступна в режиме, модель не вызывалась", a)),
+        [LlmFailure.UndeclaredTaskKind] = a => LlmRequestException.NotRetryable(WithText("порт модели: вид задачи не объявлен в книге, модель не вызывалась", a)),
         [LlmFailure.SchemaViolation] = a => LlmRequestException.NotRetryable(WithText("порт модели: ответ не подошел схеме и после повтора", a)),
     };
 

@@ -65,4 +65,10 @@ public enum LlmFailure
     /// не считается: модель исправна для других схем.
     /// </summary>
     SchemaViolation,
+
+    /// <summary>
+    /// Вид задачи (<see cref="ModelAsk.TaskKind"/>) не объявлен в книге моделей, хотя перечень видов (<c>taskKinds</c>) в
+    /// ней есть: опечатка или вид, которого книга не знает. Модель не вызывалась; повтор не поможет.
+    /// </summary>
+    UndeclaredTaskKind,
 }

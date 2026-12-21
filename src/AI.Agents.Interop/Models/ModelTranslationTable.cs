@@ -112,7 +112,7 @@ public static class ModelTranslationTable
         ["LlmAnswer.Failure"] =
             "LlmRequestException по таблице ModelTranslation.FailureRows, код — в Data[\"LlmFailure\"]: ContextOverflow — 400 с " +
             "признаком переполнения, RateLimit — 429, Access — 403, ProviderRefusal — 400, Network, Cancelled и Stalled — без " +
-            "ответа, Other и InvalidOutput — 500, UnknownMode, RoleUnavailable и SchemaViolation — без HTTP и без повтора " +
+            "ответа, Other и InvalidOutput — 500, UnknownMode, RoleUnavailable, SchemaViolation и UndeclaredTaskKind — без HTTP и без повтора " +
             "(NotRetryable), null — 500 без кода",
         ["LlmAnswer.FailureText"] =
             "дописывается к сообщению LlmRequestException после причины; вперед — текст исключения клиента, отказ " +

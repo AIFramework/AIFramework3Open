@@ -13,7 +13,7 @@ internal sealed partial class MatrixReader
     }
 
     /// <summary>Именованный объект раздела (модель, режим, провайдер, роль): непустое имя, значение — объект.</summary>
-    private bool Named(JsonProperty property, string at, string what)
+    internal bool Named(JsonProperty property, string at, string what)
     {
         if (string.IsNullOrWhiteSpace(property.Name))
         {
@@ -27,7 +27,7 @@ internal sealed partial class MatrixReader
         return false;
     }
 
-    private static bool Has(JsonElement obj, string name) => obj.TryGetProperty(name, out _);
+    internal static bool Has(JsonElement obj, string name) => obj.TryGetProperty(name, out _);
 
     private bool Required(JsonElement obj, string at, string name, out JsonElement value)
     {
@@ -37,7 +37,7 @@ internal sealed partial class MatrixReader
         return false;
     }
 
-    private bool Object(JsonElement obj, string at, string name, out JsonElement value)
+    internal bool Object(JsonElement obj, string at, string name, out JsonElement value)
     {
         if (!Required(obj, at, name, out value))
             return false;
@@ -132,7 +132,7 @@ internal sealed partial class MatrixReader
     private bool? RequiredBool(JsonElement obj, string at, string name) =>
         Required(obj, at, name, out _) ? Bool(obj, at, name) : null;
 
-    private string[] Strings(JsonElement obj, string at, string name)
+    internal string[] Strings(JsonElement obj, string at, string name)
     {
         if (!obj.TryGetProperty(name, out JsonElement value) || value.ValueKind == JsonValueKind.Null)
             return [];

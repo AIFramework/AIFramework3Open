@@ -131,9 +131,8 @@ internal sealed class MatrixModelPort : IModelPort
     {
         MatrixMode[] modes = [.. _matrix.Modes.OrderBy(m => m.Name == ModelMatrix.DefaultMode ? 0 : 1)];
         foreach (MatrixMode mode in modes)
-            foreach (ModelCell cell in _matrix.ChainOf(role, mode.Name).SelectMany(_matrix.CellsOf))
-                if (cell.Enabled && cell.AllowedIn(mode.Name) && cell.Admission.Admits(role.Name, null))
-                    return _ports[cell].Describe(role);
+            if (_matrix.ChainFor(role, mode.Name, taskKind: null).Cells is [ModelCell first, ..])
+                return _ports[first].Describe(role);
         throw new InvalidOperationException($"Роль {role} недоступна ни в одном режиме матрицы: все ее цепочки пусты.");
     }
 
@@ -141,7 +140,7 @@ internal sealed class MatrixModelPort : IModelPort
     private sealed class Call(MatrixModelPort port, ModelAsk ask)
     {
         private readonly ModelAsk _ask = ask ?? throw new ArgumentNullException(nameof(ask));
-        private readonly MatrixMode? _mode = port._matrix.FindMode(ask.Mode);
+        private readonly ChainRow _row = port._matrix.ChainFor(ask.Role, ask.Mode, ask.TaskKind);
         private readonly long _inputEstimate = (port._options.InputEstimate ?? RoutingOptions.EstimateInputTokens)(ask);
         private readonly List<RoutingMark> _marks = [];
         private readonly List<(decimal? Cost, string? Currency)> _costs = [];
@@ -150,14 +149,10 @@ internal sealed class MatrixModelPort : IModelPort
         private ModelCell? _lastCell;
 
         /// <summary>
-        /// Итог без вызова модели: режима нет в матрице или роль в нем недоступна; <see langword="null"/> — можно звать.
+        /// Итог без вызова модели (<see cref="ChainRow.Refusal"/>): режима нет, вид не объявлен, роль в режиме недоступна;
+        /// <see langword="null"/> — можно звать.
         /// </summary>
-        public LlmAnswer? Refusal =>
-            _mode == null
-                ? Refused(LlmFailure.UnknownMode, $"Режима «{_ask.Mode}» нет в матрице моделей; режимы: {string.Join(", ", port._matrix.Modes)}.")
-                : port._matrix.ChainOf(_ask.Role, _mode.Name).Count == 0
-                    ? Refused(LlmFailure.RoleUnavailable, $"Роль {_ask.Role} недоступна в режиме {_mode.Name}: цепочка пуста.")
-                    : null;
+        public LlmAnswer? Refusal => _row.Refusal is { } failure ? Refused(failure, _row.RefusalText!) : null;
 
         /// <summary>Ячейки по порядку вызова; следующая модель планируется, только когда до нее дошло.</summary>
         public async IAsyncEnumerable<ModelCell> CellsAsync([EnumeratorCancellation] CancellationToken cancellationToken)
@@ -165,9 +160,9 @@ internal sealed class MatrixModelPort : IModelPort
             ModelCell? nearest = null;
             DateTimeOffset nearestUntil = DateTimeOffset.MaxValue;
             bool admissibleSeen = false;
-            foreach (string model in port._matrix.ChainOf(_ask.Role, _mode!.Name))
+            foreach (IGrouping<string, ModelCell> model in _row.Cells.GroupBy(c => c.ModelId, StringComparer.Ordinal))
             {
-                ModelCell[] admissible = [.. port._matrix.CellsOf(model).Where(Admits)];
+                ModelCell[] admissible = [.. model.Where(Fits)];
                 admissibleSeen |= admissible.Length > 0;
                 var available = new List<ModelCell>();
                 foreach (ModelCell cell in admissible)
@@ -181,13 +176,13 @@ internal sealed class MatrixModelPort : IModelPort
 
                 if (available.Count == 0)
                     continue;
-                foreach (ModelCell cell in await OrderAsync(model, available, cancellationToken).ConfigureAwait(false))
+                foreach (ModelCell cell in await OrderAsync(model.Key, available, cancellationToken).ConfigureAwait(false))
                     yield return cell;
             }
 
             if (!admissibleSeen)
                 throw new InvalidOperationException(
-                    $"В матрице нет допустимой ячейки для вызова роли {_ask.Role} в режиме {_mode.Name}: условия допуска, инструменты, окно контекста или предел ответа.");
+                    $"В матрице нет допустимой ячейки для вызова роли {_ask.Role} в режиме {_row.Mode}: условия допуска, инструменты, окно контекста или предел ответа.");
             if (_last == null && nearest != null)
             {
                 _marks.Add(RoutingMark.AllCellsCooling);
@@ -231,15 +226,13 @@ internal sealed class MatrixModelPort : IModelPort
             {
                 Model = last.Model ?? _lastCell!.ProviderModel,
                 Usage = _spent == null ? null : _spent with { Cost = cost },
-                Routing = new RoutingOutcome { Cell = _lastCell!.Name, Marks = [.. _marks.Distinct()] },
+                Routing = new RoutingOutcome { Cell = _lastCell!.Name, Marks = [.. _marks.Distinct()], ChainTaskKind = _row.TaskKind },
             };
         }
 
-        private bool Admits(ModelCell cell) =>
-            cell.Enabled
-            && cell.AllowedIn(_mode!.Name)
-            && cell.Admission.Admits(_ask.Role.Name, _ask.TaskKind)
-            && (_ask.Tools is not { Count: > 0 } || cell.SupportsTools)
+        /// <summary>Требования запроса к ячейке строки; допуск в режиме уже проверил <see cref="ModelMatrix.ChainFor"/>.</summary>
+        private bool Fits(ModelCell cell) =>
+            (_ask.Tools is not { Count: > 0 } || cell.SupportsTools)
             && (_ask.MaxTokens == null || _ask.MaxTokens <= cell.MaxOutputTokens)
             && _inputEstimate + (_ask.MaxTokens ?? cell.MaxOutputTokens) <= cell.ContextWindow; // без предела ответ может занять предел ячейки
 
@@ -331,7 +324,7 @@ internal sealed class MatrixModelPort : IModelPort
                 {
                     Role = _ask.Role,
                     TaskKind = _ask.TaskKind,
-                    Mode = _mode!.Name,
+                    Mode = _row.Mode,
                     InputTokens = _inputEstimate,
                     ExpectedOutputTokens = _ask.MaxTokens,
                     ExpectedCacheShare = RoutingOptions.CacheShare(_ask),
@@ -356,6 +349,7 @@ internal sealed class MatrixModelPort : IModelPort
                     Ordered = [.. ordered.Select(c => c.Name)],
                     Refusal = refusal,
                     PolicyAsked = asked,
+                    ChainTaskKind = _row.TaskKind,
                 }, cancellationToken).ConfigureAwait(false);
             return ordered;
         }

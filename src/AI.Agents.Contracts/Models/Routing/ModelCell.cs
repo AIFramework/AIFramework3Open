@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace AI.Agents.Contracts.Models.Routing;
 
 /// <summary>Ячейка матрицы: одна модель у одного провайдера со своей ценой и условиями допуска.</summary>
@@ -131,18 +133,41 @@ public sealed record CellAdmission
     /// <summary>Предел стоимости одного вызова в валюте ячейки; <see langword="null"/>: без предела.</summary>
     public decimal? MaxCostPerCall { get; init; }
 
-    /// <summary>Роли, для которых ячейка допустима; пусто — любые.</summary>
-    public required IReadOnlyList<string> Roles { get; init; }
+    /// <summary>Роли, для которых ячейка допустима; пусто — любые. Не задано — пусто.</summary>
+    [Obsolete("Сужение по роли — цепочка роли (chains): у каждой роли свои модели. Удаляется в 5.0.")]
+    [AllowNull]
+    public IReadOnlyList<string> Roles { get => LegacyRoles; init => LegacyRoles = value ?? []; }
 
-    /// <summary>Виды задач (<see cref="ModelAsk.TaskKind"/>); пусто — любые.</summary>
-    public required IReadOnlyList<string> TaskKinds { get; init; }
+    /// <summary>Виды задач (<see cref="ModelAsk.TaskKind"/>); пусто — любые. Не задано — пусто.</summary>
+    [Obsolete("Сужение по виду задачи — точная цепочка (taskChains), выбор — ModelMatrix.ChainFor. Удаляется в 5.0.")]
+    [AllowNull]
+    public IReadOnlyList<string> TaskKinds { get => LegacyTaskKinds; init => LegacyTaskKinds = value ?? []; }
 
     /// <summary>Допустима ли ячейка для роли и вида задачи.</summary>
     /// <param name="role">Роль вызова.</param>
     /// <param name="taskKind">Вид задачи; <see langword="null"/> — не задан (подходит любой ячейке).</param>
-    public bool Admits(string role, string? taskKind) =>
-        (Roles.Count == 0 || Roles.Contains(role, StringComparer.Ordinal))
-        && (TaskKinds.Count == 0 || taskKind == null || TaskKinds.Contains(taskKind, StringComparer.Ordinal));
+    [Obsolete("Выбор ячеек — ModelMatrix.ChainFor(role, mode, taskKind).Cells. Удаляется в 5.0.")]
+    public bool Admits(string role, string? taskKind) => LegacyAdmits(role, taskKind);
+
+    /// <summary>Текст записи без устаревших свойств-адаптеров: старое сужение печатается из хранилища.</summary>
+    private bool PrintMembers(System.Text.StringBuilder builder)
+    {
+        builder.Append("MaxCostPerCall = ").Append(MaxCostPerCall)
+            .Append(", Roles = [").AppendJoin(", ", LegacyRoles)
+            .Append("], TaskKinds = [").AppendJoin(", ", LegacyTaskKinds).Append(']');
+        return true;
+    }
+
+    /// <summary>Старое сужение (до 5.0): хранилище открытого адаптера <c>Roles</c>.</summary>
+    internal IReadOnlyList<string> LegacyRoles { get; init; } = [];
+
+    /// <summary>Старое сужение (до 5.0): хранилище открытого адаптера <c>TaskKinds</c>.</summary>
+    internal IReadOnlyList<string> LegacyTaskKinds { get; init; } = [];
+
+    /// <summary>Старое сужение ячейки по роли и виду; читает его только <see cref="ModelMatrix.ChainFor"/> (до 5.0).</summary>
+    internal bool LegacyAdmits(string role, string? taskKind) =>
+        (LegacyRoles.Count == 0 || LegacyRoles.Contains(role, StringComparer.Ordinal))
+        && (LegacyTaskKinds.Count == 0 || taskKind == null || LegacyTaskKinds.Contains(taskKind, StringComparer.Ordinal));
 }
 
 /// <summary>Правило выключения ячейки.</summary>

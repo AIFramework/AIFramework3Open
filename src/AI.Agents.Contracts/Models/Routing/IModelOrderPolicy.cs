@@ -242,6 +242,9 @@ public sealed record RoutingDecision
 
     /// <summary>Политика вызывалась (без замеров — нет).</summary>
     public bool PolicyAsked { get; init; }
+
+    /// <summary>Вид задачи строки цепочки (<see cref="ChainRow.TaskKind"/>); <see langword="null"/> — взята общая цепочка роли.</summary>
+    public string? ChainTaskKind { get; init; }
 }
 
 /// <summary>
@@ -255,6 +258,9 @@ public sealed record RoutingOutcome
 
     /// <summary>Отметки маршрутизатора.</summary>
     public required IReadOnlyList<RoutingMark> Marks { get; init; }
+
+    /// <summary>Вид задачи строки цепочки (<see cref="ChainRow.TaskKind"/>); <see langword="null"/> — взята общая цепочка роли.</summary>
+    public string? ChainTaskKind { get; init; }
 }
 
 /// <summary>Отметка маршрутизатора в итоге вызова.</summary>

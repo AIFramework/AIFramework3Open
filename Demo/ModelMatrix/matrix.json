@@ -11,7 +11,7 @@
             "contextWindow": 131072,
             "maxOutputTokens": 8192,
             "supportsTools": true,
-            "admission": { "maxCostPerCall": 0.05, "roles": [], "taskKinds": [] },
+            "admission": { "maxCostPerCall": 0.05 },
             "cooldown": { "failures": 2, "seconds": 30 }
           },
           {
@@ -21,7 +21,7 @@
             "contextWindow": 65536,
             "maxOutputTokens": 4096,
             "supportsTools": false,
-            "admission": { "maxCostPerCall": null, "roles": [], "taskKinds": [] },
+            "admission": { "maxCostPerCall": null },
             "cooldown": { "failures": 1, "seconds": 60 }
           }
         ]
@@ -35,7 +35,7 @@
             "contextWindow": 200000,
             "maxOutputTokens": 16384,
             "supportsTools": true,
-            "admission": { "maxCostPerCall": 1.00, "roles": ["decide", "write"], "taskKinds": [] },
+            "admission": { "maxCostPerCall": 1.00 },
             "cooldown": { "failures": 3, "seconds": 60 }
           }
         ]

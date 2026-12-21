@@ -23,10 +23,15 @@ namespace AI.Agents.Contracts.Models.Routing;
 /// запрещен.
 /// </para>
 /// <para>
+/// Необязательно (схема 2): <c>"taskKinds": [ "&lt;вид&gt;", … ]</c> — перечень видов задач, и
+/// <c>"taskChains": { "&lt;роль&gt;": { "&lt;режим&gt;": { "&lt;вид&gt;": [ "&lt;id&gt;", … ] } } }</c> — точные
+/// цепочки. Строку выбирает <see cref="ChainFor"/>: точная, иначе общая. Повтор ключа JSON в цепочках — ошибка.
+/// </para>
+/// <para>
 /// Ячейка: <c>provider</c>, <c>providerModel</c>, <c>price</c> (необязательно: <c>input</c>, <c>cachedInput</c>,
 /// <c>output</c> за 1 млн токенов и <c>currency</c>), <c>contextWindow</c>, <c>maxOutputTokens</c>,
 /// <c>supportsTools</c> (по умолчанию false), <c>enabled</c> (по умолчанию true), <c>admission</c> (необязательно:
-/// <c>maxCostPerCall</c>, <c>roles</c>, <c>taskKinds</c>), <c>cooldown</c> (<c>failures</c>, <c>seconds</c>),
+/// <c>maxCostPerCall</c>; устаревшие до 5.0 <c>roles</c>, <c>taskKinds</c>), <c>cooldown</c> (<c>failures</c>, <c>seconds</c>),
 /// <c>modes</c> (только схема 2, необязательно: сужает режимы провайдера). Незнакомое поле — ошибка: опечатка не
 /// должна тихо выключать условие.
 /// </para>
@@ -44,6 +49,8 @@ public sealed class ModelMatrix
     public const string DefaultMode = "work";
 
     private readonly Dictionary<string, Dictionary<string, string[]>> _chains;
+    private readonly Dictionary<ChainKey, string[]> _taskChains;
+    private readonly HashSet<string>? _taskKinds;
     private readonly Dictionary<string, ModelCell[]> _cellsByModel;
     private readonly Dictionary<string, ModelCell> _cellsByName;
     private readonly Dictionary<string, MatrixMode> _modesByName;
@@ -53,7 +60,7 @@ public sealed class ModelMatrix
         IReadOnlyList<ModelCell> cells,
         IReadOnlyList<MatrixMode> modes,
         IReadOnlyList<MatrixProvider> providers,
-        Dictionary<string, Dictionary<string, string[]>> chains,
+        MatrixChains chains,
         IReadOnlyList<MatrixIssue> warnings)
     {
         SchemaVersion = schemaVersion;
@@ -61,7 +68,10 @@ public sealed class ModelMatrix
         Modes = modes;
         Providers = providers;
         Warnings = warnings;
-        _chains = chains;
+        TaskKinds = chains.TaskKinds ?? [];
+        _chains = chains.General;
+        _taskChains = chains.Exact;
+        _taskKinds = chains.TaskKinds == null ? null : new HashSet<string>(chains.TaskKinds, StringComparer.Ordinal);
         _cellsByModel = cells.GroupBy(c => c.ModelId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToArray(), StringComparer.Ordinal);
         _cellsByName = cells.ToDictionary(c => c.Name, StringComparer.Ordinal);
         _modesByName = modes.ToDictionary(m => m.Name, StringComparer.Ordinal);
@@ -84,6 +94,9 @@ public sealed class ModelMatrix
 
     /// <summary>Роли, у которых есть цепочки.</summary>
     public IReadOnlyCollection<string> Roles => _chains.Keys;
+
+    /// <summary>Виды задач, объявленные в книге (<c>taskKinds</c>), в порядке файла; раздела нет — пусто.</summary>
+    public IReadOnlyList<string> TaskKinds { get; }
 
     /// <summary>Читает раздел <c>aif</c> файла продукта и проверяет его.</summary>
     /// <param name="json">Текст файла продукта.</param>
@@ -124,6 +137,44 @@ public sealed class ModelMatrix
         return byMode.TryGetValue(mode ?? "", out string[]? chain)
             ? chain
             : throw new ArgumentException($"Режима «{mode}» нет в матрице.", nameof(mode));
+    }
+
+    /// <summary>
+    /// Единственный выбор строки цепочек: точная строка (роль, режим, вид) из <c>taskChains</c>, иначе общая (роль,
+    /// режим) из <c>chains</c>. Из точной в общую не переходят: кончилась точная — кончился вызов.
+    /// </summary>
+    /// <param name="role">Роль.</param>
+    /// <param name="mode">Режим; <see langword="null"/> — <see cref="DefaultMode"/>.</param>
+    /// <param name="taskKind">
+    /// Вид задачи; <see langword="null"/> — общая строка. Вид объявлен, а точной строки нет — общая строка. Книга без
+    /// раздела <c>taskKinds</c> — любой вид идет в общую строку. Вид не объявлен в книге с разделом — отказ
+    /// <see cref="LlmFailure.UndeclaredTaskKind"/>.
+    /// </param>
+    /// <returns>
+    /// Строка с ячейками, уже допущенными в режиме, или отказ без вызова модели: режима нет
+    /// (<see cref="LlmFailure.UnknownMode"/>), вид не объявлен, цепочка пуста (<see cref="LlmFailure.RoleUnavailable"/>).
+    /// </returns>
+    /// <exception cref="ArgumentException">У роли нет цепочек в книге.</exception>
+    public ChainRow ChainFor(ModelRole role, string? mode, string? taskKind)
+    {
+        string modeName = mode ?? DefaultMode;
+        var row = new ChainRow { Role = role, Mode = modeName, Models = [], Cells = [] };
+        if (!_modesByName.ContainsKey(modeName))
+            return row with { Refusal = LlmFailure.UnknownMode, RefusalText = $"Режима «{modeName}» нет в матрице моделей; режимы: {string.Join(", ", Modes)}." };
+        IReadOnlyList<string> general = ChainOf(role, modeName);
+        if (taskKind != null && _taskKinds != null && !_taskKinds.Contains(taskKind))
+            return row with { Refusal = LlmFailure.UndeclaredTaskKind, RefusalText = $"Вида задачи «{taskKind}» нет в книге моделей; виды: {string.Join(", ", TaskKinds)}." };
+
+        bool exact = _taskChains.TryGetValue(new ChainKey(role.Name!, modeName, taskKind), out string[]? exactModels);
+        IReadOnlyList<string> models = exactModels ?? general;
+        if (models.Count == 0)
+            return row with { Refusal = LlmFailure.RoleUnavailable, RefusalText = $"Роль {role} недоступна в режиме {modeName}: цепочка пуста." };
+        return row with
+        {
+            TaskKind = exact ? taskKind : null,
+            Models = models,
+            Cells = [.. models.SelectMany(CellsOf).Where(c => c.Enabled && c.AllowedIn(modeName) && c.Admission.LegacyAdmits(role.Name!, taskKind))],
+        };
     }
 
     /// <summary>Ячейки модели в порядке файла (статический порядок), включая выключенные.</summary>

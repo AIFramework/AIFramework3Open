@@ -45,6 +45,7 @@ internal static class ContractSamples
         [typeof(OrderRequest)] = "несет ячейки (CellCandidate)",
         [typeof(CellCandidate)] = "несет ячейку",
         [typeof(CellMeasurement)] = "несет ячейку",
+        [typeof(ChainRow)] = "создает только ModelMatrix.ChainFor; несет ячейки",
         [typeof(ResponseSchema)] = "создает только ResponseSchema.Load после проверки ключевых слов; данные — сама JSON Schema",
     };
 
@@ -212,8 +213,10 @@ internal static class ContractSamples
         [typeof(CellPrice)] = [() => new CellPrice { InputPer1M = 0.10m, CachedInputPer1M = 0.025m, OutputPer1M = 0.40m, Currency = "USD" }],
         [typeof(CellAdmission)] =
         [
+#pragma warning disable CS0618 // образец заполняет и устаревшие свойства: JSON старой книги читается до 5.0
             () => new CellAdmission { MaxCostPerCall = 0.05m, Roles = ["decide"], TaskKinds = ["extract"] },
-            () => new CellAdmission { Roles = [], TaskKinds = [] },
+#pragma warning restore CS0618
+            () => new CellAdmission(),
         ],
         [typeof(MatrixMode)] =
         [
@@ -244,6 +247,7 @@ internal static class ContractSamples
             {
                 At = Moment, Role = ModelRole.Decide, ModelId = "m-small", Offered = ["m-small@alpha", "m-small@beta"],
                 Ordered = ["m-small@beta", "m-small@alpha"], Refusal = PolicyRefusal.Timeout, PolicyAsked = true,
+                ChainTaskKind = "extract",
             },
         ],
         [typeof(RoutingOutcome)] = [() => FullRouting()],
@@ -711,7 +715,8 @@ internal static class ContractSamples
         Path = "$.code", Keyword = "enum", Expected = "одно из [USD, EUR]", Actual = "RUB",
     };
 
-    private static RoutingOutcome FullRouting() => new() { Cell = "m-small@alpha", Marks = [RoutingMark.SubstitutionUnchecked] };
+    private static RoutingOutcome FullRouting() =>
+        new() { Cell = "m-small@alpha", Marks = [RoutingMark.SubstitutionUnchecked], ChainTaskKind = "extract" };
 
     private static MatrixIssue FullIssue() => new()
     {

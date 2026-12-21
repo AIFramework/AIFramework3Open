@@ -18,7 +18,7 @@ internal static class MatrixKit
                     "provider": "alpha", "providerModel": "vendor/m-small-v2",
                     "price": { "input": 0.10, "cachedInput": 0.025, "output": 0.40, "currency": "USD" },
                     "contextWindow": 131072, "maxOutputTokens": 8192, "supportsTools": true,
-                    "admission": { "maxCostPerCall": 0.05, "roles": [], "taskKinds": [] },
+                    "admission": { "maxCostPerCall": 0.05 },
                     "cooldown": { "failures": 2, "seconds": 60 }
                   },
                   {
@@ -35,7 +35,7 @@ internal static class MatrixKit
                     "provider": "gamma", "providerModel": "vendor/m-large",
                     "price": { "input": 2.00, "cachedInput": 0.50, "output": 8.00, "currency": "USD" },
                     "contextWindow": 200000, "maxOutputTokens": 16384, "supportsTools": true,
-                    "admission": { "maxCostPerCall": 1.00, "roles": ["decide", "write"], "taskKinds": [] },
+                    "admission": { "maxCostPerCall": 1.00 },
                     "cooldown": { "failures": 3, "seconds": 60 }
                   }
                 ]
